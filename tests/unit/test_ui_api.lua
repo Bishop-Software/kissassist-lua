@@ -9,7 +9,7 @@ local M = {}
 -- Every file in modules/ui/. A new one must be added here to be scanned.
 M.FILES = {
     'bard', 'cc', 'combat', 'healing', 'helpers', 'pull', 'settings', 'spells',
-    'status', 'support',
+    'status', 'support', 'zonelists',
 }
 
 -- Commands the GUI may send: plugin commands, not kissassist ones.

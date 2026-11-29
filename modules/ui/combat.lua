@@ -3,6 +3,7 @@
 local Helpers    = require('modules.ui.helpers')
 local Control    = require('modules.control')
 local Roles      = require('modules.roles')
+local ZoneLists  = require('modules.ui.zonelists')
 local Config     = Helpers.Config
 local checkbox   = Helpers.checkbox
 local set        = Helpers.set
@@ -540,6 +541,7 @@ function CombatUI.drawBurn()
     local newBurnIdx, burnChanged = ImGui.Combo('Burn Named##burnnamed', burnNamedIdx, burnNamedLabels)
     if burnChanged then set('Burn', 'BurnAllNamed', newBurnIdx - 1) end
     ImGui.PopItemWidth()
+    ZoneLists.drawBurn(s)  -- the watch list Burn Named uses
 
     ImGui.Spacing()
     ImGui.Separator()

@@ -5,6 +5,7 @@ local checkbox = Helpers.checkbox
 local set      = Helpers.set
 local setText  = Helpers.setText
 local intInput = Helpers.intInput
+local ZoneLists = require('modules.ui.zonelists')
 
 local MEZ_MODE_LABELS = { 'Off', 'Single + AE', 'Single only', 'AE only' }
 
@@ -92,6 +93,8 @@ function CC.drawCC()
 
                 ImGui.EndTable()
             end
+            ImGui.Spacing()
+            ZoneLists.drawMezImmune(s)
             ImGui.EndTabItem()
         end
 
@@ -118,6 +121,8 @@ function CC.drawCC()
                     setText('Charm', 'CharmSpell', charmSpell)
                 end
                 ImGui.PopItemWidth()
+                ImGui.Spacing()
+                ZoneLists.drawCharmImmune(s)
                 ImGui.EndTabItem()
             end
         end
