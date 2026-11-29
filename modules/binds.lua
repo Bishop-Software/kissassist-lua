@@ -277,7 +277,7 @@ local function onToggleVariable(varName, val, extra)
         end
         return
     end
-    if msg == 'waithere' then return end
+    if msg == 'waithere' or not info then return end
     if info.shown then
         printf('\ay>> Setting: (%s) to (%s)', varName, info.shown)
         return
@@ -310,7 +310,7 @@ local function onChangeVarInt(a1, a2, a3)
         end
         return
     end
-    if msg == 'waithere' then return end
+    if msg == 'waithere' or not info then return end
     if info.shown then
         printf('\ayChanging %s to %s', name, info.shown)
         return

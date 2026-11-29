@@ -47,8 +47,13 @@ end
 
 -- #298: decide a dualmana/dualend entry. Returns nil while the Dual buff is on me
 -- (skip), else the plain tag ('mana' / 'end') and the threshold to hand to it.
+---@param p2 string
+---@param threshold string
+---@param buffOnMe boolean
+---@return string|nil tag
+---@return string threshold
 function Buffs._dualRegen(p2, threshold, buffOnMe)
-    if buffOnMe then return nil end
+    if buffOnMe then return nil, threshold end
     return (p2 == 'dualmana') and 'mana' or 'end', threshold
 end
 
