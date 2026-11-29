@@ -61,6 +61,15 @@ local function mustStop()
     return _state.session.iAmDead or mq.TLO.Me.Hovering() or moveBlocked()
 end
 
+-- Pure. A walk back to camp that wasn't forced stops once ReturnToCamp goes
+-- off (/kactl mode manual, /camphere off, a chase, /stayhere on the others),
+-- so a script's own nav isn't fought by one already under way (#370; the mac
+-- never re-checks: mac:3377, 3521-3546). A forced return (forceFlag 1: the
+-- puller after a pull, checkForCombat, summon corpse) keeps walking.
+function Movement.campOffStopsWalk(returnToCamp, forceFlag)
+    return not returnToCamp and (forceFlag or 0) == 0
+end
+
 local function isPullerRole(role)
     return role == 'puller' or role == 'pullertank' or role == 'pullerpettank'
 end
@@ -125,6 +134,11 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
     local role = _state.session.role
 
     if not mv.returnToCamp and (forceFlag or 0) == 0 then return end
+    -- Leave the walk back: dead, hovering, paused, holding, or (not forced)
+    -- ReturnToCamp turned off since it started (#370).
+    local function campOff() return Movement.campOffStopsWalk(mv.returnToCamp, forceFlag) end
+    local function stopWalk() return mustStop() or campOff() end
+    local function walkBlocked() return moveBlocked() or campOff() end
     if mv.campX == 0 and mv.campY == 0 then return end
     if moveBlocked() then return end
     if forcedTargetAlive() then return end
@@ -172,7 +186,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
             local x1, y1 = math.floor(mq.TLO.Me.X()), math.floor(mq.TLO.Me.Y())
             while true do
                 mq.doevents()
-                if mustStop() then
+                if stopWalk() then
                     if mq.TLO.Navigation.Active() then mq.cmd('/squelch /nav stop') end
                     return
                 end
@@ -181,7 +195,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
 
                 while true do
                     mq.delay(50)
-                    if mq.TLO.Me.Hovering() or moveBlocked() then break end
+                    if mq.TLO.Me.Hovering() or walkBlocked() then break end
                     local cx = math.floor(mq.TLO.Me.X())
                     local cy = math.floor(mq.TLO.Me.Y())
                     if mq.TLO.Me.Stunned() then
@@ -227,7 +241,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
             mq.cmdf('/squelch /play %s reverse nodoor smart', _state.session.pullPath)
             while true do
                 mq.doevents()
-                if mustStop() then
+                if stopWalk() then
                     if mq.TLO.AdvPath.State() then mq.cmd('/squelch /play off') end
                     return
                 end
@@ -242,14 +256,14 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
     elseif _state.pull.moveUse == 'nav' then
         -- Non-puller MQ2Nav return to camp (mac:3521-3546)
         mq.doevents()
-        if mustStop() then
+        if stopWalk() then
             if mq.TLO.Navigation.Active() then mq.cmd('/squelch /nav stop') end
             return
         end
         if not mq.TLO.Me.Mount.ID() and mq.TLO.Me.Sitting() then mq.cmd('/stand') end
         mq.cmdf('/squelch /nav locxyz %f %f %f', mv.campX, mv.campY, mv.campZ)
         while true do
-            if mustStop() then
+            if stopWalk() then
                 if mq.TLO.Navigation.Active() then mq.cmd('/squelch /nav stop') end
                 return
             end
@@ -282,7 +296,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
     local _y1     = mv.campY + 20
 
     while true do
-        if mustStop() then
+        if stopWalk() then
             mq.cmd('/squelch /moveto off')
             return
         end
@@ -334,11 +348,14 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
         mq.cmdf('/squelch /moveto loc %f %f %f mdist 15', campYRandom, campXRandom, mv.campZ)
         local uwExp = os.clock() + 20
         while dist2D(campYRandom, campXRandom, mq.TLO.Me.Y(), mq.TLO.Me.X()) > 15
-              and os.clock() < uwExp and not moveBlocked() do
+              and os.clock() < uwExp and not walkBlocked() do
             mq.delay(50)
         end
         if mq.TLO.MoveTo.Moving() then mq.cmd('/squelch /moveto off') end
     end
+
+    -- Stopped during the underwater approach: no settle, face or second moveto
+    if walkBlocked() then return end
 
     -- Settle, face, restore pitch
     mq.delay(200, function() return not mq.TLO.Me.Moving() end)
@@ -355,7 +372,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
         mq.cmdf('/squelch /moveto loc %f %f %f mdist 15', mv.campY, mv.campX, mv.campZ)
         local uwExp2 = os.clock() + 30
         while dist2D(mv.campY, mv.campX, mq.TLO.Me.Y(), mq.TLO.Me.X()) > 15
-              and os.clock() < uwExp2 and not moveBlocked() do
+              and os.clock() < uwExp2 and not walkBlocked() do
             mq.delay(50)
         end
         if mq.TLO.MoveTo.Moving() then mq.cmd('/squelch /moveto off') end
