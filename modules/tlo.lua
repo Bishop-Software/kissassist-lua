@@ -8,6 +8,7 @@
 --   ${KissAssist.LastResult}  outcome of the last /kactl: 'ok' or 'error: <why>' (#363)
 --   ${KissAssist.Target}      forced target's spawn ID (/kactl target), 0 when none (#364)
 --   ${KissAssist.Hold}        TRUE while holding position (/kactl hold) (#364)
+--   ${KissAssist.PullHold}    TRUE while pulls are paused (/kactl pullhold) (#350)
 -- The macro registers no TLO, so the name can't clash with kissassist.mac.
 local mq      = require('mq')
 local Control = require('modules.control')
@@ -29,6 +30,7 @@ Tlo.members = {
     LastResult = function() return 'string', Control.lastResult or '' end,
     Target     = function() return 'int', (_state.combat and _state.combat.forcedTargetID) or 0 end,
     Hold       = function() return 'bool', _state.session.hold == true end,
+    PullHold   = function() return 'bool', (_state.pull and _state.pull.hold) == true end,
 }
 
 function Tlo.init(state)

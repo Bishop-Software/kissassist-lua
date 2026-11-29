@@ -78,7 +78,7 @@ local DMZ_ZONES = {[345]=true,[344]=true,[202]=true,[203]=true,[279]=true,[151]=
 State.misc.dmz = DMZ_ZONES[mq.TLO.Zone.ID()] ~= nil
 
 -- Seed campZone at startup so pet, pull, AFK, and burn systems aren't blocked
--- before the user runs /makecamphere (mirrors .mac DeclareOuters behavior).
+-- before a camp is set (mirrors .mac DeclareOuters behavior).
 State.movement.campZone = mq.TLO.Zone.ID()
 
 -- Load config (resolves INI filename; full migration in step 1.4b)
@@ -179,7 +179,7 @@ _G.KAState = State
 
 local isPullerRole = require('modules.pull.util').isPullerRole
 if isPullerRole(State.session.role) then
-    printf('\ayCamp not set — run \at/makecamphere\ay before pulling.')
+    printf('\ayCamp not set — click \atCamp Here\ay or run \at/kactl mode camp here\ay before pulling.')
 end
 
 -- Main loop — phase order mirrors kissassist.mac Sub Main while(1) block (mac:360-456).

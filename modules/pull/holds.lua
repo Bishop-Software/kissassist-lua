@@ -175,7 +175,7 @@ function Holds.holdReasons()
         add(string.format('%s role does not pull', s.session.role or '?'))
     end
     if (s.movement.campX or 0) == 0 and (s.movement.campY or 0) == 0 then
-        add('no camp set (/makecamphere)')
+        add('no camp set (Camp Here, /kactl mode camp here)')
     end
     if s.pull.hold then add('Pull is switched off') end
     if s.dps and s.dps.paused then add('paused (/backoff)') end
