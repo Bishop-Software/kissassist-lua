@@ -3,6 +3,7 @@
 
 local mq      = require('mq')
 local Control = require('modules.control')
+local PullUtil = require('modules.pull.util')
 
 local AF_LABELS = { [0]='OFF', [1]='RANGED', [2]='PAUSED' }
 local AF_COLORS = {
@@ -102,7 +103,7 @@ function Status.drawStatus()
     local isPuller = ({ puller=true, pullertank=true, pullerpettank=true,
                         hunter=true, hunterpettank=true })[s.session.role or '']
     if isPuller and (mv.campX or 0) == 0 and (mv.campY or 0) == 0 then
-        ImGui.TextColored(1.0, 0.2, 0.2, 1.0, 'No Camp Set — run /makecamphere')
+        ImGui.TextColored(1.0, 0.2, 0.2, 1.0, 'No Camp Set — click Camp Here')
     else
         local rtc = mv.returnToCamp and '  [RTC]' or ''
         ImGui.Text(string.format('Camp: (%.0f, %.0f, %.0f)', mv.campY or 0, mv.campX or 0, mv.campZ or 0))
@@ -126,11 +127,18 @@ function Status.drawStatus()
         ImGui.TextColored(1.0, 0.6, 0.2, 1.0, charmName)
     end
 
-    -- Row 6 (only when set): /kactl hold and /kactl target (#364)
+    -- Row 6 (only when set): /kactl hold, /kactl pullhold (#350, puller roles,
+    -- so mini mode shows it without the Pull tab) and /kactl target (#364)
     local forced = s.combat.forcedTargetID or 0
+    local pullsPaused = s.pull.hold and PullUtil.isPullerRole(s.session.role)
+    -- HOLD and PULLS PAUSED share a line; the forced target goes beside HOLD
+    -- alone, else on its own line.
     if s.session.hold then
         ImGui.TextColored(1.0, 0.6, 0.2, 1.0, 'HOLD')
-        if forced > 0 then ImGui.SameLine(C2) end
+        if pullsPaused or forced > 0 then ImGui.SameLine(C2) end
+    end
+    if pullsPaused then
+        ImGui.TextColored(1.0, 0.6, 0.2, 1.0, 'PULLS PAUSED')
     end
     if forced > 0 then
         local forcedName = (mq.TLO.Spawn(forced).CleanName() or '?'):sub(1, 20)
@@ -173,8 +181,11 @@ function Status.drawCampButtons()
     local paused  = s.dps.paused
     local kaPaused = s.session.paused
     local mv       = s.movement
-    local camping  = mv.returnToCamp
     local hasCamp  = (mv.campX or 0) ~= 0 or (mv.campY or 0) ~= 0
+    -- Camping needs a camp spot too: puller roles start with ReturnToCamp on
+    -- but no camp until one is set, and then the group button must offer
+    -- Camp Here, not Break Camp.
+    local camping  = mv.returnToCamp and hasCamp
     -- [2] is a function. The movement buttons call Control.setMode; the rest
     -- queue a /kactl verb with Control.defer, which runs it on the main loop
     -- (a verb may wait, and that can't happen inside the ImGui frame) (#360).
@@ -216,6 +227,16 @@ function Status.drawCampButtons()
           tip = kaPaused and 'Paused: click to resume all automation (/kactl pause off)'
               or 'Pause all automation; commands and this window keep working (/kactl pause on)' },
     }
+    -- Pause / resume pulls (#350), puller roles only: highlighted while paused.
+    if PullUtil.isPullerRole(s.session.role) then
+        local pullHeld = s.pull.hold == true
+        table.insert(buttons, #buttons, {
+            pullHeld and 'Resume Pulls##pullhold' or 'Pause Pulls##pullhold',
+            function() Control.defer('pullhold', { pullHeld and 'off' or 'on' }) end,
+            color = pullHeld and { 0.8, 0.45, 0.1, 1.0 } or nil,
+            tip = pullHeld and 'Pulls paused: click to start pulling again (/kactl pullhold off)'
+                or 'Stop starting new pulls; a pull under way finishes (/kactl pullhold on)' })
+    end
 
     local spacing = styleX('ItemSpacing', 8)
     local pad     = styleX('FramePadding', 4) * 2

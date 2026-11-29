@@ -5,7 +5,8 @@
 -- mac's commands (backoff, burn, ignore, switch, ma, cast, debug, buff, ini,
 -- set PullRanking, list toobuff, info, parse) and the once-per-session
 -- deprecation notice on the mac's commands (3b); the forced target and hold, with
--- ${KissAssist.Target} / ${KissAssist.Hold} (phase 4, #364); Control.run; and that the
+-- ${KissAssist.Target} / ${KissAssist.Hold} (phase 4, #364); pullhold with
+-- ${KissAssist.PullHold} (#350); Control.run; and that the
 -- Lua-only commands are no longer bound. (mode is in test_camp_toggle; ui needs
 -- the ImGui window and is covered in game.)
 local M = {}
@@ -193,6 +194,29 @@ function M.run(TH, MockMQ)
     TH.assert_false(kactl('hold', '1'), 'hold 1 rejected (strict)')
     TH.assert_eq(#cfg.sets, 0, 'hold is never saved')
     MockMQ.cmd = savedCmd
+
+    -- ── pullhold (#350) ─────────────────────────────────────────────────────
+    cfg.sets = {}
+    state.pull.hold = false
+    TH.assert_false(select(2, Tlo2.members.PullHold()), '${KissAssist.PullHold} FALSE at start')
+    TH.assert_true(kactl('pullhold', 'on'), 'pullhold on')
+    TH.assert_true(state.pull.hold, 'pullhold on: pull.hold set')
+    TH.assert_true(select(2, Tlo2.members.PullHold()), '${KissAssist.PullHold} TRUE while paused')
+    TH.assert_false(Control.setPullHold(true), 'pullhold on twice: nothing changes')
+    TH.assert_true(kactl('pullhold', 'toggle'), 'pullhold toggle')
+    TH.assert_false(state.pull.hold, 'pullhold toggle: resumed')
+    TH.assert_true(kactl('pullhold', 'toggle'), 'pullhold toggle again')
+    TH.assert_true(state.pull.hold, 'pullhold toggle: paused again')
+    TH.assert_true(kactl('pullhold', 'off'), 'pullhold off')
+    TH.assert_false(state.pull.hold, 'pullhold off: resumed')
+    -- the same flag as /togglevariable PullHold and the Pull tab checkbox
+    TH.assert_true(kactl('set', 'PullHold', 'on'), 'set PullHold on')
+    TH.assert_true(select(2, Tlo2.members.PullHold()), 'set PullHold and pullhold share pull.hold')
+    TH.assert_true(kactl('pullhold', 'toggle'), 'pullhold toggle after set PullHold')
+    TH.assert_false(state.pull.hold, 'pullhold toggle reads the shared flag')
+    TH.assert_false(kactl('pullhold'), 'pullhold needs on, off or toggle')
+    TH.assert_false(kactl('pullhold', '1'), 'pullhold 1 rejected (strict)')
+    TH.assert_eq(#cfg.sets, 0, 'pullhold is never saved')
     package.loaded['modules.tlo'] = nil
 
     -- ── charm ───────────────────────────────────────────────────────────────

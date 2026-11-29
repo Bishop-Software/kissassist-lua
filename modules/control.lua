@@ -6,6 +6,7 @@
 --   Control.set(name, value, opts)   a variable (phase 1, #361)
 --   Control.setMode(mode, opts)      manual / camp / chase (phase 2, #362)
 --   Control.setHold(on)              hold position, keep fighting (phase 4, #364)
+--   Control.setPullHold(on)          pause / resume pulling (#350)
 --   /kactl mode ...                  Control.command
 --
 -- Neither prints its own result: they return ok, msg, info and the caller
@@ -487,7 +488,8 @@ end
 -- ${KissAssist.LastResult} holds the outcome of the last /kactl: 'ok' or
 -- 'error: <why>'.
 --
--- Verbs live where their code is: this file registers mode, set, pause and stop;
+-- Verbs live where their code is: this file registers mode, set, pause, hold,
+-- pullhold and stop;
 -- modules/binds.lua registers target, charm, medley, list and test;
 -- modules/ui.lua registers ui. Control.verb(name, usage, run) adds one;
 -- run(words) gets the words after the verb ('verbose' removed) and returns
@@ -728,6 +730,33 @@ Control.verb('hold', 'hold on|off|toggle', function(words)
     if on == nil then return false, err end
     Control.setHold(on)
     return true, on and 'holding' or 'hold off'
+end)
+
+-- ── pullhold ─────────────────────────────────────────────────────────────────
+--   /kactl pullhold on|off|toggle   pause / resume pulling (#350): pull.hold,
+--   the same flag as the Pull tab's Pull checkbox and /togglevariable PullHold.
+--   Only stops the next pull; a pull under way finishes. Runtime only, never
+--   saved ([Pull] PullHold sets the start-up value).
+
+-- Set the pull hold. Returns true when it changed.
+function Control.setPullHold(on)
+    on = on == true
+    if (_state.pull.hold == true) == on then return false end
+    Control.set('PullHold', on)
+    if on then
+        printf('\ayPulls paused.\aw Use \at/kactl pullhold off\aw to resume.')
+    else
+        printf('\agPulls resumed.')
+    end
+    return true
+end
+
+Control.verb('pullhold', 'pullhold on|off|toggle', function(words)
+    if #words ~= 1 then return false, 'expects on, off or toggle' end
+    local on, err = Control.onOff(words[1], _state.pull.hold == true)
+    if on == nil then return false, err end
+    Control.setPullHold(on)
+    return true, on and 'pulls paused' or 'pulls resumed'
 end)
 
 Control.verb('stop', 'stop', function(words)
