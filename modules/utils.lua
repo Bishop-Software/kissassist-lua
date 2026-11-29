@@ -87,21 +87,123 @@ function Utils.zoneKey()
     return key
 end
 
+-- The mac's LoadIni writes a help sentence as each zone list's default value
+-- (mac:14886, 14922-14924), e.g. 'List up to 25 mobs. Use full names i.e. a green
+-- snake,a blue tiger,a wide eye ooze or NULL'. Its commas would make fake
+-- entries ('a blue tiger', and 'Helias' on MobsToBurn). The mac treats a list
+-- holding it as empty (Find[null], mac:8254, 12905, 14944; 'all for all',
+-- 14941). Here the sentence is dropped and any names added after it are kept.
+-- Other values are returned unchanged.
+function Utils.stripListPlaceholder(raw)
+    if type(raw) ~= 'string' or raw:sub(1, 10):lower() ~= 'list up to' then return raw end
+    local lraw = raw:lower()
+    local _, last = lraw:find('or all for all mobs', 1, true)
+    if not last then _, last = lraw:find('or null', 1, true) end
+    if not last then return raw end
+    return (raw:sub(last + 1):gsub('^[%s,]+', ''))
+end
+
+-- The keys the mac seeds with its help sentence, and the value an empty one gets.
+-- The mac's LoadIni only writes its default when the key is missing, so a key
+-- holding NULL / all keeps the sentence from coming back.
+local PLACEHOLDER_KEYS = {
+    { 'MobsToPull', 'all' }, { 'MobsToIgnore', 'NULL' }, { 'MezImmune', 'NULL' }, { 'MobsToBurn', 'NULL' },
+}
+
+-- Rewrite this zone's lists that hold the mac's help sentence: the names added
+-- after it, or NULL / all. Called at startup and after zoning, before the lists
+-- load. read(key) and run(cmd) are injectable for tests. Returns how many keys
+-- were rewritten.
+function Utils.cleanZoneListPlaceholders(infoFile, zoneKey, read, run)
+    if not infoFile or infoFile == '' or not zoneKey or zoneKey == '' then return 0 end
+    read = read or function(key) return mq.TLO.Ini(infoFile, zoneKey, key)() end
+    run  = run or mq.cmd
+    local n = 0
+    for _, k in ipairs(PLACEHOLDER_KEYS) do
+        local key, empty = k[1], k[2]
+        local v = read(key)
+        local clean = Utils.stripListPlaceholder(v)
+        if v and clean ~= v then
+            run(string.format('/ini "%s" "%s" "%s" "%s"', infoFile, zoneKey, key, clean ~= '' and clean or empty))
+            n = n + 1
+        end
+    end
+    return n
+end
+
 -- Read a zone list (MobsToPull, MobsToIgnore, MobsToBurn, CharmImmune, ...) from
 -- KissAssist_Info.ini. Uses the mac-style section first, then falls back to the
 -- short-name section that older Lua builds wrote to, so those lists aren't lost.
+-- The mac's help sentence is dropped (stripListPlaceholder), which can leave ''.
 -- Returns nil when neither section has the key.
 function Utils.zoneIniGet(infoFile, zoneKey, key)
     if not infoFile or infoFile == '' or not zoneKey or zoneKey == '' then return nil end
     local v = mq.TLO.Ini(infoFile, zoneKey, key)()
-    if v ~= nil and v ~= '' then return v end
+    if v ~= nil and v ~= '' then return Utils.stripListPlaceholder(v) end
     local legacy = (mq.TLO.Zone.ShortName() or '') .. (mq.TLO.Me.InInstance() and '_I' or '')
     if legacy ~= '' and legacy ~= zoneKey then
         v = mq.TLO.Ini(infoFile, legacy, key)()
-        if v ~= nil and v ~= '' then return v end
+        if v ~= nil and v ~= '' then return Utils.stripListPlaceholder(v) end
     end
     return nil
 end
+
+-- Zone lists (MobsToPull, MobsToIgnore, MezImmune, MobsToBurn, CharmImmune) are
+-- comma lists in KissAssist_Info.ini. An entry is matched ignoring case,
+-- surrounding spaces and MobsToPull's ':' pull-first mark (#347).
+local function listKey(s)
+    return (tostring(s or ''):gsub(':', '')):match('^%s*(.-)%s*$'):lower()
+end
+
+-- The trimmed entries of a zone list, as written; {} for '', 'null' and 'all'.
+-- Splits on ',' and on '|', which the pull lists also accept (pull/util.lua
+-- inNameList); a list rewritten by listRemove / listSetFirst uses ','.
+function Utils.splitList(raw)
+    local out = {}
+    raw = tostring(raw or '')
+    local lraw = raw:lower()
+    if lraw == '' or lraw == 'null' or lraw == 'all' then return out end
+    for entry in raw:gmatch('[^,|]+') do
+        entry = entry:match('^%s*(.-)%s*$')
+        if entry ~= '' then out[#out + 1] = entry end
+    end
+    return out
+end
+
+-- Remove name from a zone list. The other entries are kept as written (MezImmune
+-- '*' wildcards, ':' marks). Returns the new list, emptyValue when nothing is
+-- left ('all' for MobsToPull, 'null' for the others), and whether name was found.
+function Utils.listRemove(raw, name, emptyValue)
+    local key = listKey(name)
+    local kept, found = {}, false
+    for _, entry in ipairs(Utils.splitList(raw)) do
+        if key ~= '' and listKey(entry) == key then
+            found = true
+        else
+            kept[#kept + 1] = entry
+        end
+    end
+    if not found then return raw, false end
+    return #kept > 0 and table.concat(kept, ',') or emptyValue, true
+end
+
+-- Set or clear MobsToPull's ':' pull-first mark on name's entry. Returns the new
+-- list and whether name was found.
+function Utils.listSetFirst(raw, name, on)
+    local key = listKey(name)
+    local out, found = {}, false
+    for _, entry in ipairs(Utils.splitList(raw)) do
+        if key ~= '' and listKey(entry) == key then
+            found = true
+            entry = (entry:gsub(':', '')):match('^%s*(.-)%s*$')
+            if on then entry = ':' .. entry end
+        end
+        out[#out + 1] = entry
+    end
+    if not found then return raw, false end
+    return table.concat(out, ','), true
+end
+
 function Utils.setTimer(seconds) return os.clock() + seconds end
 
 -- The pet hold command for this character (mac:14828-14834): /pet ghold (greater
