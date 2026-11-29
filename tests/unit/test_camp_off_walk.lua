@@ -53,6 +53,7 @@ function M.run(TH, MockMQ)
     local state = setup(Movement, 'assist', true)
     setWorld(MockMQ, true)
     -- ReturnToCamp goes off once the walk has started (a command run while it waits)
+    ---@diagnostic disable-next-line: duplicate-set-field
     MockMQ.delay = function() state.movement.returnToCamp = false end
     Movement.doWeMove(0, 'test')
     TH.assert_true(MockMQ.cmdMatched('^/squelch /nav locxyz'), 'non-puller: the walk back started')
@@ -64,6 +65,7 @@ function M.run(TH, MockMQ)
     state = setup(Movement, 'assist', false)
     local navLeft = 3
     setWorld(MockMQ, function() navLeft = navLeft - 1; return navLeft > 0 end)
+    ---@diagnostic disable-next-line: duplicate-set-field
     MockMQ.delay = function() end
     Movement.doWeMove(1, 'test')
     TH.assert_true(MockMQ.cmdMatched('^/squelch /nav locxyz'), 'forced: the walk back started with camp off')
@@ -83,6 +85,7 @@ function M.run(TH, MockMQ)
     MockMQ.reset()
     state = setup(Movement, 'pullertank', true)
     setWorld(MockMQ, true)
+    ---@diagnostic disable-next-line: duplicate-set-field
     MockMQ.delay = function() state.movement.returnToCamp = false end
     Movement.doWeMove(0, 'test')
     TH.assert_true(MockMQ.cmdMatched('^/squelch /nav locxyz'), 'puller: the walk back started')
