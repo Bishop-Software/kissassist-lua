@@ -686,7 +686,7 @@ Control.verb('set', 'set <name> <value>|toggle [save]', function(words)
         opts.save, opts.section, name = true, section, key
     end
     local ok, msg, info = Control.set(name, value, opts)
-    if not ok then return false, SET_ERRORS[msg] or msg end
+    if not ok or not info then return false, SET_ERRORS[msg] or msg end
     if info.shown then return true, string.format('%s = %s', name, info.shown) end
     return true, string.format('%s = %s', name, tostring(info.now))
 end)
