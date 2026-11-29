@@ -8,22 +8,22 @@ Two complementary test approaches: **unit tests** (pure Lua, no active character
 
 Unit tests run entirely inside MQ without needing combat or group members. They cover pure logic, state defaults, and condition evaluation using a mock `mq` module — no real EverQuest state is accessed.
 
-### How to run
+### Running the unit tests
 
 Start any character in EverQuest, then:
 
-```
+```text
 /lua run kissassist-lua test
 ```
 
 kissassist does **not** need to be running. The test runner is a standalone script.
 
-### What they cover
+### What the unit tests cover
 
 Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lua` file must be added to that list or it won't run.**
 
 | File | What is tested |
-|---|---|
+| --- | --- |
 | `unit/test_state.lua` | All `State.*` sub-tables exist with correct default values and array sizes |
 | `unit/test_utils.lua` | `timerExpired()` / `setTimer()` math; `setFlag` / `setAll` helpers |
 | `unit/test_helpers_module.lua` | `dist2D`, `applyDAMod` (all DAMod forms: `+N`, `-N`, absolute, empty) |
@@ -57,8 +57,8 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_afk_camp_on_death.lua` | CampOnDeath camp-out (#243); while soft-paused the stranger and GM holds are skipped but GM end/unload/quit still run (#353) |
 | `unit/test_pause.lua` | Soft pause (#353): `Pause.set` is idempotent, stops attack/melee/stick/nav/moveto/advpath/pet/medley and resets combat when pausing, turns MQ2Melee back on when resuming (not while backed off); `loadSettings` (`*WhilePaused`); `warnAggro` throttle |
 | `unit/test_tlo.lua` | `${KissAssist}` TLO (#353): member values, registration through a faked `mq.DataType` / `mq.AddTopLevelObject`, name already in use, unregister |
-| `unit/test_control.lua` | `Control.set` (`modules/control.lua`, the one setter): every INI key the GUI sets resolves to its state field; value conversion (booleans, numbers, `on`/off, CastingInterruptOn 62); saving under a section; side effects (TargetSwitchingOn MA-only, MaxRadius leash, BuffsOn 2 group pets, DPSOn 2, ChaseAssist, ReturnToCamp new camp, waithere, GroupWatch routing); 3c (#363): text settings kept as typed, the compound settings (MezSpell/MezAESpell spell|count, PullLevel, PullPause, UseMQ2Melee 0/1/2 incl. no plugin), StickHow re-resolve, XTarHealList applied, AutoHide drops the old [General] key, AFK MQ2Posse radius; `Control.defer` / `runDeferred` (the GUI's buttons run on the main loop); `Control.setEntries` (every list saves its entries and size key and is reloaded by its module; gems/GoM read when used; unknown list, bad entries); `/togglevariable` and `/changevarint` adapters |
-| `unit/test_kactl.lua` | `/kactl` verbs (#363): the router and `${KissAssist.LastResult}`; `set` (values, `toggle`, `save` under the INI section found in the default config, no value rejected); `pause on|off|toggle`; `stop`; `target <id>|clear` (bad ID changes nothing; sets the forced target, #364; a PC or a PC's pet refused, an NPC's pet accepted; `${KissAssist.Target}`); `hold on|off|toggle` (drops our stick, leaves nav/moveto alone, never saved; `${KissAssist.Hold}`); `pullhold on|off|toggle` (#350: shares `pull.hold` with `set PullHold`, never saved; `${KissAssist.PullHold}`); `charm on|off|toggle`, `keep`, `set`, `reset`; `medley quiet` (sent only on a change); `list burn|charmimmune add`; `test` (queued for the main loop); 3b replacements for the mac's commands (`backoff`, `burn`, `ignore <id>|clear`, `switch` non-MA only, `ma` group only with `group`, `cast` name + trailing ID, `debug`, `buff now`, `ini write`, `set PullRanking` rebuilds the pull list, `list toobuff`, `info`, `parse`); `Control.run` leaves LastResult alone; the deprecation notice (once per session, names the variable for `/togglevariable`/`/changevarint`, off with `LegacyCmdNotice`); the Lua-only commands they replace (`/kapause`, `/kastop`, `/katest`, `/charmon`, ...) are no longer bound |
+| `unit/test_control.lua` | `Control.set` (`modules/control.lua`, the one setter): every INI key the GUI sets resolves to its state field; value conversion (booleans, numbers, `on`/off, CastingInterruptOn 62); saving under a section; side effects (TargetSwitchingOn MA-only, MaxRadius leash, BuffsOn 2 group pets, DPSOn 2, ChaseAssist, ReturnToCamp new camp, waithere, GroupWatch routing); 3c (#363): text settings kept as typed, the compound settings (MezSpell/MezAESpell `spell\|count`, PullLevel, PullPause, UseMQ2Melee 0/1/2 incl. no plugin), StickHow re-resolve, XTarHealList applied, AutoHide drops the old [General] key, AFK MQ2Posse radius; `Control.defer` / `runDeferred` (the GUI's buttons run on the main loop); `Control.setEntries` (every list saves its entries and size key and is reloaded by its module; gems/GoM read when used; unknown list, bad entries); `/togglevariable` and `/changevarint` adapters |
+| `unit/test_kactl.lua` | `/kactl` verbs (#363): the router and `${KissAssist.LastResult}`; `set` (values, `toggle`, `save` under the INI section found in the default config, no value rejected); `pause on\|off\|toggle`; `stop`; `target <id>\|clear` (bad ID changes nothing; sets the forced target, #364; a PC or a PC's pet refused, an NPC's pet accepted; `${KissAssist.Target}`); `hold on\|off\|toggle` (drops our stick, leaves nav/moveto alone, never saved; `${KissAssist.Hold}`); `pullhold on\|off\|toggle` (#350: shares `pull.hold` with `set PullHold`, never saved; `${KissAssist.PullHold}`); `charm on\|off\|toggle`, `keep`, `set`, `reset`; `medley quiet` (sent only on a change); `list burn\|charmimmune add`; `test` (queued for the main loop); 3b replacements for the mac's commands (`backoff`, `burn`, `ignore <id>\|clear`, `switch` non-MA only, `ma` group only with `group`, `cast` name + trailing ID, `debug`, `buff now`, `ini write`, `set PullRanking` rebuilds the pull list, `list toobuff`, `info`, `parse`); `Control.run` leaves LastResult alone; the deprecation notice (once per session, names the variable for `/togglevariable`/`/changevarint`, off with `LegacyCmdNotice`); the Lua-only commands they replace (`/kapause`, `/kastop`, `/katest`, `/charmon`, ...) are no longer bound |
 | `unit/test_forced_target.lua` | The forced target in target selection (#364): `Util.forcedTarget` clears a dead or despawned target; `getCombatTarget` (MA) and `assist` (non-MA) lock onto it 300 away, ahead of their own pick and a pulled mob; `combatTargetCheck` keeps it against the group assist target and TargetSwitchingOn; backoff still wins (re-locks with `setTarget` 2); once it dies normal picking resumes. Engaging it: `rangeCheck` counts it in range 300 away; `closeInOnForced` moves to melee range (MaxRangeTo - 2), not while holding, a caster only for line of sight, and stops when the forced target is cleared mid-move; `doWeMove` doesn't walk back to camp while it's alive. |
 | `unit/test_hold.lua` | `/kactl hold` (#364): `doWeMove` / `doWeChase` don't move; `zAxisCheck` doesn't press down; `checkStick` attacks but doesn't close the gap or stick (MQ2Melee: `/attack on`, not `/killthis`); `castWhat` returns `CAST_NO_RESULT` for a spell with a cast time while moving, without `/nav stop`. Hold cases also in `test_pull_hold` ("holding position" reason) and `test_cantsee` (no move back into sight). |
 | `unit/test_ui_api.lua` | The GUI uses the control API only (#363 phase 3c): scans every `modules/ui/*.lua` for `Config.set` / `Config.save` and for `mq.cmd`/`mq.cmdf` other than a plugin's own command (`/medley`); a new file in `modules/ui/` must be added to its `FILES` list |
@@ -67,7 +67,7 @@ Counts change as tests are added; the runner prints the current total.
 
 ### Expected output
 
-```
+```text
 [TEST] Starting KissAssist unit test suite...
 [PASS] test_state                 n/n
 [PASS] test_utils                 n/n
@@ -81,11 +81,11 @@ Counts change as tests are added; the runner prints the current total.
 
 Integration tests run from **within a live kissassist session**. They issue slash commands via `mq.cmd()`, yield with `mq.delay()` to let the deferred bind execute, then assert against the live `State` table.
 
-### How to run
+### Running the integration tests
 
 Start kissassist normally, then use `/kactl test` (the run is queued and starts on the next main-loop pass):
 
-```
+```text
 /kactl test all              ← runs all seven suites in sequence
 /kactl test debug_cmds       ← run one suite
 /kactl test toggle_cmds
@@ -98,10 +98,10 @@ Start kissassist normally, then use `/kactl test` (the run is queued and starts 
 
 All tests save and restore any state they modify — it is safe to run in-game while the character is active.
 
-### What they cover
+### What the integration tests cover
 
 | File | Assertions | What is tested |
-|---|---|---|
+| --- | --- | --- |
 | `integration/test_debug_cmds.lua` | 12 | `/debug on/off`, `/debug combat on/off`, `/debug all on/off`, `/kisscheck` and `/zoneinfo` no-crash |
 | `integration/test_toggle_cmds.lua` | 56 | `/togglevariable` on bool (`dpsOn`, `meleeOn`) and number (`healsOn`); DPSOn 0/1/2 (`dpsOnOoc`); `/changevarint` for `assistAt` and `campRadius`; unknown-var no-crash guard; `/kactl pause` on/off/toggle (no argument rejected), `/kactl set MeleeOn` off/toggle/no value, `/kactl backoff` on/off, `/kactl debug combat` on/off, `/kactl ignore clear` and `${KissAssist.Paused}` / `.State` / `${KissAssist}` (#353, pauses briefly, so run it out of combat); `/kactl hold` on/toggle/no argument with `${KissAssist.Hold}`; `/kactl target` on the nearest NPC (when there is one) with `${KissAssist.Target}`, refused on myself, `clear` (#364) |
 | `integration/test_camp_cmds.lua` | 21 | `/makecamphere` sets `returnToCamp`, clears `chaseAssist`, captures current coords; `/kactl mode manual` keeps the spot; `/kactl mode camp resume` goes back to it (nothing with no camp); `/kactl mode camp here`; `/kactl mode chase <name>`; bad arguments change nothing; `${KissAssist.Mode}`. `/stayhere`, `/chaseme` and other group/others forms aren't run (they would move the live group's boxes) |
@@ -110,14 +110,14 @@ All tests save and restore any state they modify — it is safe to run in-game w
 | `integration/test_switchtarget.lua` | 11 | `/kactl target clear` and `<id>` (the nearest NPC, when there is one) update the aggro/combat target fields and set the forced target (#364); myself (a PC) is refused and changes nothing; a bad ID or no argument changes nothing; `${KissAssist.LastResult}` ok / error |
 | `integration/test_recent.lua` | 15–16 | Recent PRs without a fight (#246): mac aliases in `MacroQuest.ini` (delete list and KissTell gone, `/ktdismount` kept); window title = parsed `WinTitleText`; CheckStuckGems leaves a normal client alone, Origin/CastingWindow lookups resolve; `petHoldCommand` follows the live Companion's Discipline rank; `stopMoving` returns at once when still; with a pet and PetHoldOn, the pet is really on hold/ghold. Re-sets the window title; puts the pet on hold if PetHoldOn |
 
-**Total: ~81 integration assertions**
+Total: about 81 integration assertions.
 
 ---
 
 ## Infrastructure
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `tests/run_tests.lua` | Unit test runner — runs the suites in its explicit list (register new `unit/test_*.lua` files there) |
 | `tests/mock_mq.lua` | Programmable fake `mq` module: stubbed TLO, `cmd`, `parse`, `event`, `bind`, `delay`. No `DataType` / `AddTopLevelObject`; `test_tlo` adds fakes and removes them again |
 | `tests/test_helpers.lua` | Assert utilities used by both unit and integration tests: `assert_eq`, `assert_true`, `assert_false`, `assert_near`, `assert_raises`, `printSummary` |
