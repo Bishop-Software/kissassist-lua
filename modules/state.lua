@@ -105,6 +105,7 @@ local State = {
         meleeOn            = false,
         namedCheck         = false,
         namedWatchList     = {},
+        burnListRaw        = 'null',   -- this zone's MobsToBurn as written in KissAssist_Info.ini (UI)
         petTargetSwitch    = false,    -- set from INI [General] PetTargetSwitch
         targetSwitchingOn  = false,
         losBeforeCombat    = false,    -- [General] LOSBeforeCombat: move for line of sight first

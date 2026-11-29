@@ -505,22 +505,19 @@ local function onAddPull(name)
         name = mq.TLO.Target.CleanName() or ''
         if name == '' then
             printf('\ay/addpull [mobname] — no argument and no target')
-            return
+            return false, 'no name and no target'
         end
     end
     local iniFile = state.session.infoFileName
     local zone    = state.session.zoneName
     if not iniFile or iniFile == '' or not zone or zone == '' then
         printf('\ay/addpull: zone not available yet')
-        return
+        return false, 'zone not available yet'
     end
     local existing = Utils.zoneIniGet(iniFile, zone, 'MobsToPull') or ''
-    local lname = name:lower()
-    for entry in (existing .. ','):gmatch('([^,]+),') do
-        if entry:match('^%s*(.-)%s*$'):gsub(':', ''):lower() == lname then
-            printf('\ay%s is already on the pull list.', name)
-            return
-        end
+    if select(2, Utils.listRemove(existing, name, 'all')) then
+        printf('\ay%s is already on the pull list.', name)
+        return true, name .. ' is already on the pull list'
     end
     local updated = (existing == '' or existing == 'all' or existing == 'null')
         and name or (existing .. ',' .. name)
@@ -528,6 +525,7 @@ local function onAddPull(name)
     require('modules.pull').setRanking(state.pull.ranking, true)
     mq.cmdf('/ini "%s" "%s" "MobsToPull" "%s"', iniFile, zone, updated)
     printf('\ayAdded \at%s\ay to pull list.', name)
+    return true, 'added ' .. name .. ' to the pull list'
 end
 
 -- Mirrors Bind_AddToIgnore (kissassist.mac:8266). Appends name to zone-scoped MobsToIgnore
@@ -539,7 +537,7 @@ local function onAddIgnore(name, byID)
         local sp = mq.TLO.Spawn('id ' .. id)
         if id <= 0 or (sp.Type() or ''):upper() ~= 'NPC' then
             printf('\ayNo NPCs with ID: (%s) detected. Nothing added to list.', tostring(name))
-            return
+            return false, 'no NPC with ID ' .. tostring(name)
         end
         local list = state.pull.mobsToIgnoreByID or 'null'
         if list == 'null' or list == '' then list = '|' end
@@ -547,34 +545,32 @@ local function onAddIgnore(name, byID)
             state.pull.mobsToIgnoreByID = list .. id .. '|'
             printf('\ayIgnoring \at%s\ay (ID %d) for this session.', sp.CleanName() or '?', id)
         end
-        return
+        return true, 'ignoring ID ' .. id
     end
     if not name or name == '' then
         name = mq.TLO.Target.CleanName() or ''
         if name == '' then
             printf('\ay/addignore [mobname] — no argument and no target')
-            return
+            return false, 'no name and no target'
         end
     end
     local iniFile = state.session.infoFileName
     local zone    = state.session.zoneName
     if not iniFile or iniFile == '' or not zone or zone == '' then
         printf('\ay/addignore: zone not available yet')
-        return
+        return false, 'zone not available yet'
     end
     local existing = Utils.zoneIniGet(iniFile, zone, 'MobsToIgnore') or ''
-    local lname = name:lower()
-    for entry in (existing .. ','):gmatch('([^,]+),') do
-        if entry:match('^%s*(.-)%s*$'):lower() == lname then
-            printf('\ay%s is already on the ignore list.', name)
-            return
-        end
+    if select(2, Utils.listRemove(existing, name, 'null')) then
+        printf('\ay%s is already on the ignore list.', name)
+        return true, name .. ' is already on the ignore list'
     end
     local updated = (existing == '' or existing == 'null')
         and name or (existing .. ',' .. name)
     state.pull.mobsToIgnore = updated
     mq.cmdf('/ini "%s" "%s" "MobsToIgnore" "%s"', iniFile, zone, updated)
     printf('\ayAdded \at%s\ay to ignore list.', name)
+    return true, 'added ' .. name .. ' to the ignore list'
 end
 
 -- Mirrors Sub Bind_AddMezImmune (kissassist.mac:8226).
@@ -585,7 +581,7 @@ local function onAddMezImmune(_mti)
     local tType = (mq.TLO.Target.Type() or ''):lower()
     if tID == 0 or tType ~= 'npc' then
         printf('--AddMezImmune: Target an NPC to add to the mez immune list.')
-        return
+        return false, 'target an NPC first'
     end
     local name = mq.TLO.Target.CleanName() or ''
     -- Strip named-mob '#' prefix
@@ -594,19 +590,20 @@ local function onAddMezImmune(_mti)
     name = name:match("^(.+)'s corpse$") or name:match("^(.+) corpse$") or name
     if name == '' then
         printf('--AddMezImmune: Could not resolve mob name for target.')
-        return
+        return false, 'no name for the target'
     end
     local sID = tostring(tID)
     local ids = state.mez.immuneIDs or ''
     if ids:find('|' .. sID, 1, true) then
         printf('>> %s (ID:%d) is already on the mez immune list.', name, tID)
-        return
+        return true, name .. ' is already on the mez immune list'
     end
     state.mez.immuneIDs = ids .. '|' .. sID
     -- The name goes on this zone's MezImmune list: Info INI, state and alert
     -- list 4, so it takes effect at once (modules/mez.lua).
     require('modules.mez').addImmuneName(name)
     printf('\ay>> Mez Immune -> %s <- ID:%d Added to immune list.', name, tID)
+    return true, 'added ' .. name .. ' to the mez immune list'
 end
 
 -- /kactl charm on|off|toggle [save], charm keep on|off|toggle [save], charm set,
@@ -679,17 +676,106 @@ local function addBurn(name)
     local zone    = state.session.zoneName
     if not iniFile or iniFile == '' or not zone or zone == '' then return false, 'zone not available yet' end
     local existing = Utils.zoneIniGet(iniFile, zone, 'MobsToBurn') or ''
-    local lname = name:lower()
-    for entry in (existing .. ','):gmatch('([^,]+),') do
-        if entry:match('^%s*(.-)%s*$'):lower() == lname then
-            return true, name .. ' is already on the burn list'
-        end
+    if select(2, Utils.listRemove(existing, name, 'null')) then
+        return true, name .. ' is already on the burn list'
     end
-    local updated = (existing == '' or existing == 'null')
-        and name or (existing .. ',' .. name)
-    state.combat.namedWatchList[#state.combat.namedWatchList + 1] = lname
+    local entries = Utils.splitList(existing)  -- '' / 'null' / 'NULL' -> {}
+    entries[#entries + 1] = name
+    local updated = table.concat(entries, ',')
+    require('modules.combat.settings').setBurnList(state, updated)
     mq.cmdf('/ini "%s" "%s" "MobsToBurn" "%s"', iniFile, zone, updated)
     return true, 'added ' .. name .. ' to the burn list'
+end
+
+-- Drop the IDs of spawns named name from a '|id|id' runtime immune list (the
+-- mez and charm ones), so removing a name also ends the session's immunity.
+-- Returns the new list and how many IDs were dropped.
+local function dropIdsNamed(ids, name)
+    local lname, kept, dropped = name:lower(), {}, 0
+    for id in tostring(ids or ''):gmatch('(%d+)') do
+        local n = (mq.TLO.Spawn('id ' .. id).CleanName() or ''):gsub('^#', '')
+        if n:lower() == lname then
+            dropped = dropped + 1
+        else
+            kept[#kept + 1] = id
+        end
+    end
+    return #kept > 0 and ('|' .. table.concat(kept, '|')) or '', dropped
+end
+
+-- The five zone lists in KissAssist_Info.ini (#347): INI key, the value written
+-- when the list is empty, how a new list text reaches the live state, and for
+-- the immune lists the state table and field of the session's '|id' list.
+local ZONE_LISTS = {
+    pull = { key = 'MobsToPull', empty = 'all', apply = function(v)
+        state.pull.mobsToPullRaw = v
+        require('modules.pull').setRanking(state.pull.ranking, true)
+    end },
+    ignore = { key = 'MobsToIgnore', empty = 'null', apply = function(v)
+        state.pull.mobsToIgnore = v
+    end },
+    burn = { key = 'MobsToBurn', empty = 'null', apply = function(v)
+        require('modules.combat.settings').setBurnList(state, v)
+    end },
+    mezimmune = { key = 'MezImmune', empty = 'null', ids = { 'mez', 'immuneIDs' }, apply = function(v)
+        local Mez = require('modules.mez')
+        local names = Mez.parseImmuneList(v)
+        state.mez.immuneList = table.concat(names, ',')
+        for _, c in ipairs(Mez.alertCommands(names)) do mq.cmd(c) end  -- alert list 4
+    end },
+    charmimmune = { key = 'CharmImmune', empty = 'null', ids = { 'charm', 'immuneIds' }, apply = function(v)
+        state.charm.immuneList = v:lower() == 'null' and '' or v
+    end },
+}
+
+-- Write a zone list's new text to the Info INI and the live state.
+local function writeZoneList(z, iniFile, zone, updated)
+    mq.cmdf('/ini "%s" "%s" "%s" "%s"', iniFile, zone, z.key, updated)
+    z.apply(updated)
+end
+
+local function zoneListFile()
+    local iniFile, zone = state.session.infoFileName, state.session.zoneName
+    if not iniFile or iniFile == '' or not zone or zone == '' then return nil end
+    return iniFile, zone
+end
+
+-- /kactl list <list> remove <name>: take name off this zone's list. Neither the
+-- mac nor its binds can remove an entry (#347). For the immune lists it also
+-- drops the session IDs of spawns with that name (CharmImmune keeps only those
+-- when AACharmImmune is off).
+local function zoneListRemove(list, name)
+    if not name or name == '' then return false, 'expects a name' end
+    local z = ZONE_LISTS[list]
+    local iniFile, zone = zoneListFile()
+    if not iniFile then return false, 'zone not available yet' end
+    local updated, found = Utils.listRemove(Utils.zoneIniGet(iniFile, zone, z.key), name, z.empty)
+    local dropped = 0
+    if z.ids then
+        local tbl, field = state[z.ids[1]], z.ids[2]
+        tbl[field], dropped = dropIdsNamed(tbl[field], name)
+    end
+    if not found and dropped == 0 then return false, name .. ' is not on the ' .. list .. ' list' end
+    if found then writeZoneList(z, iniFile, zone, updated) end
+    printf('\ayRemoved \at%s\ay from the %s list.', name, list)
+    return true, 'removed ' .. name .. ' from the ' .. list .. ' list'
+end
+
+-- /kactl list pull first <name> on|off: set or clear the ':' mark that Pull
+-- Ranking pulls first (mac:15064).
+local function pullFirst(arg)
+    local name, word = tostring(arg or ''):match('^(.-)%s+(%S+)$')
+    word = word and word:lower()
+    if not name or name == '' or (word ~= 'on' and word ~= 'off') then
+        return false, 'expects <name> on|off'
+    end
+    local z = ZONE_LISTS.pull
+    local iniFile, zone = zoneListFile()
+    if not iniFile then return false, 'zone not available yet' end
+    local updated, found = Utils.listSetFirst(Utils.zoneIniGet(iniFile, zone, z.key), name, word == 'on')
+    if not found then return false, name .. ' is not on the pull list' end
+    writeZoneList(z, iniFile, zone, updated)
+    return true, name .. ' pull first ' .. word
 end
 
 -- /kactl list <list> <action> [name]. LISTS[list][action](name) -> ok, msg.
@@ -747,11 +833,7 @@ local function onZoneInfo()
     printf('MobsToPullFirst: %s', state.pull.mobsToPullFirst)
     printf('MobsToPull:      %s', state.pull.mobsToPull)
     printf('Pull Ranking:    %s', state.pull.ranking and 'on' or 'off')
-    local infoFile = state.session.infoFileName or ''
-    local zone     = state.session.zoneName     or ''
-    local burnList = (infoFile ~= '' and zone ~= '')
-        and (mq.TLO.Ini(infoFile, zone, 'MobsToBurn')() or 'null') or 'null'
-    printf('MobsToBurn:      %s', burnList)
+    printf('MobsToBurn:      %s', state.combat.burnListRaw or 'null')
     printf('-------------------------------------------------------------------------')
 end
 
@@ -1185,8 +1267,9 @@ function Binds.register(s, b, cast, combat, config, _comms)
     local function addOnly(fn, takesName)
         return { add = function(name)
             if name and not takesName then return false, 'adds the target; no name' end
-            fn(name)
-            return true, 'added'
+            local ok, msg = fn(name)
+            if ok == nil then return true, 'added' end  -- /addfriend reports nothing
+            return ok, msg
         end }
     end
     LISTS.pull      = addOnly(onAddPull, true)
@@ -1201,6 +1284,11 @@ function Binds.register(s, b, cast, combat, config, _comms)
         end
     end
     LISTS.toobuff = { add = tb('add'), remove = tb('remove'), clear = tb('clear'), reset = tb('reset') }
+    -- remove for the five zone lists, and pull first (#347).
+    for list in pairs(ZONE_LISTS) do
+        LISTS[list].remove = function(name) return zoneListRemove(list, name) end
+    end
+    LISTS.pull.first = pullFirst
 
     -- Script control: /kactl <verb> [args] (modules/control.lua, #360). The
     -- verbs whose code lives here; mode, set, pause and stop are in control.lua,
@@ -1209,7 +1297,8 @@ function Binds.register(s, b, cast, combat, config, _comms)
     Control.verb('target', 'target <id>|clear', kactlTarget)
     Control.verb('charm',  'charm on|off|toggle | keep on|off|toggle  [save] | set | reset', kactlCharm)
     Control.verb('medley', 'medley quiet on|off|toggle', kactlMedley)
-    Control.verb('list',   'list burn|charmimmune|pull|ignore|mezimmune|friend add [name] | toobuff add|remove|clear|reset [<id>]', kactlList)
+    Control.verb('list',   'list pull|ignore|burn|mezimmune|charmimmune add [name] | <list> remove <name>'
+        .. ' | pull first <name> on|off | friend add | toobuff add|remove|clear|reset [<id>]', kactlList)
     Control.verb('test',   'test <suite>|all', kactlTest)
     Control.verb('backoff', 'backoff on|off|toggle [wait]', kactlBackoff)
     Control.verb('burn',    'burn [<id>]', kactlBurn)

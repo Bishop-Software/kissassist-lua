@@ -71,12 +71,17 @@ function Settings.loadNamedList(state)
     local infoFile = state.session.infoFileName or ''
     local zone     = state.session.zoneName     or ''
     local rawBurn  = Utils.zoneIniGet(infoFile, zone, 'MobsToBurn') or ''
+    Settings.setBurnList(state, rawBurn)
+end
+
+-- Set the MobsToBurn list from its INI text: burnListRaw as written (for the UI)
+-- and namedWatchList lowercased. Also used by /kactl list burn add|remove.
+function Settings.setBurnList(state, raw)
+    local entries = Utils.splitList(raw)
+    state.combat.burnListRaw    = #entries > 0 and table.concat(entries, ',') or 'null'
     state.combat.namedWatchList = {}
-    for entry in (rawBurn .. ','):gmatch('([^,]+),') do
-        local e = entry:match('^%s*(.-)%s*$')
-        if e ~= '' and e:lower() ~= 'null' then
-            state.combat.namedWatchList[#state.combat.namedWatchList + 1] = e:lower()
-        end
+    for _, e in ipairs(entries) do
+        state.combat.namedWatchList[#state.combat.namedWatchList + 1] = e:lower()
     end
 end
 

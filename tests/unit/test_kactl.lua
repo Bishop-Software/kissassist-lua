@@ -252,7 +252,7 @@ function M.run(TH, MockMQ)
     -- ── list ────────────────────────────────────────────────────────────────
     TH.assert_false(kactl('list', 'burn', 'add', 'a mob'), 'list burn add: fails before the zone is known')
     TH.assert_false(kactl('list', 'nolist', 'add'), 'list: unknown list fails')
-    TH.assert_false(kactl('list', 'burn', 'remove'), 'list: only add for now')
+    TH.assert_false(kactl('list', 'burn', 'remove'), 'list remove: needs a name')
     MockMQ.set('TLO.Target.ID', 0)
     TH.assert_false(kactl('list', 'charmimmune', 'add'), 'list charmimmune add: needs an NPC target')
     MockMQ.set('TLO.Target.ID', 42)
@@ -260,6 +260,80 @@ function M.run(TH, MockMQ)
     MockMQ.set('TLO.Target.CleanName', 'a mob')
     TH.assert_true(kactl('list', 'charmimmune', 'add'), 'list charmimmune add (was /addcimmune)')
     TH.assert_eq(state.charm.immuneIds, '|42', 'charmimmune: ID on the runtime list')
+
+    -- ── list remove, pull first, add results (#347) ─────────────────────────
+    do
+        local ini = { MobsToPull = 'a mob,:A Rat', MobsToIgnore = 'a bat', MobsToBurn = 'Big Boss,a mob',
+                      MezImmune = 'a rat,a *', CharmImmune = 'null' }
+        MockMQ.set('TLO.Ini', function(_, _, key) return function() return ini[key] end end)
+        -- 42 is 'a mob', 43 'a rat'
+        MockMQ.set('TLO.Spawn', function(q)
+            local id = tonumber(tostring(q):match('id (%d+)'))
+            return { CleanName = function() return id == 42 and 'a mob' or 'a rat' end }
+        end)
+        local savedPullMod = package.loaded['modules.pull']
+        local ranked = 0
+        package.loaded['modules.pull'] = { setRanking = function() ranked = ranked + 1 end }
+        state.session.infoFileName, state.session.zoneName = 'KissAssist_Info.ini', 'Testzone'
+        state.pull.mobsToPullRaw, state.pull.mobsToIgnore = ini.MobsToPull, ini.MobsToIgnore
+        state.mez = { immuneList = 'a rat,a *', immuneIDs = '|43|42' }
+        state.charm.immuneList = ''
+
+        TH.assert_true(kactl('list', 'pull', 'remove', 'a', 'rat'), 'list pull remove a rat')
+        TH.assert_true(MockMQ.cmdCalled('/ini "KissAssist_Info.ini" "Testzone" "MobsToPull" "a mob"'),
+            'pull remove: the INI key rewritten without the entry')
+        TH.assert_eq(state.pull.mobsToPullRaw, 'a mob', 'pull remove: live list updated')
+        TH.assert_eq(ranked, 1, 'pull remove: pull list rebuilt (ranking)')
+        TH.assert_false(kactl('list', 'pull', 'remove', 'a', 'bat'), 'pull remove: not on the list fails')
+        TH.assert_eq(Control.lastResult, 'error: a bat is not on the pull list', 'pull remove: reason')
+        ini.MobsToPull = 'a mob'
+        TH.assert_true(kactl('list', 'pull', 'remove', 'A', 'MOB'), 'pull remove: last entry, any case')
+        TH.assert_true(MockMQ.cmdCalled('/ini "KissAssist_Info.ini" "Testzone" "MobsToPull" "all"'),
+            'pull remove: an empty pull list is written as all')
+
+        ini.MobsToPull = 'a mob,a rat'
+        TH.assert_true(kactl('list', 'pull', 'first', 'a', 'rat', 'on'), 'list pull first a rat on')
+        TH.assert_eq(state.pull.mobsToPullRaw, 'a mob,:a rat', 'pull first on: ":" mark added')
+        ini.MobsToPull = 'a mob,:a rat'
+        TH.assert_true(kactl('list', 'pull', 'first', 'a', 'rat', 'off'), 'list pull first a rat off')
+        TH.assert_eq(state.pull.mobsToPullRaw, 'a mob,a rat', 'pull first off: mark cleared')
+        TH.assert_false(kactl('list', 'pull', 'first', 'a', 'rat'), 'pull first: needs on|off')
+        TH.assert_false(kactl('list', 'pull', 'first', 'a', 'bat', 'on'), 'pull first: not on the list fails')
+        TH.assert_false(kactl('list', 'ignore', 'first', 'a', 'bat', 'on'), 'first is pull only')
+
+        TH.assert_true(kactl('list', 'ignore', 'remove', 'a', 'bat'), 'list ignore remove')
+        TH.assert_eq(state.pull.mobsToIgnore, 'null', 'ignore remove: last entry -> null')
+
+        TH.assert_true(kactl('list', 'burn', 'remove', 'big', 'boss'), 'list burn remove')
+        TH.assert_eq(state.combat.burnListRaw, 'a mob', 'burn remove: list as written updated')
+        TH.assert_true(#state.combat.namedWatchList == 1 and state.combat.namedWatchList[1] == 'a mob',
+            'burn remove: named watch list rebuilt')
+
+        TH.assert_true(kactl('list', 'mezimmune', 'remove', 'a', 'rat'), 'list mezimmune remove')
+        TH.assert_eq(state.mez.immuneList, 'a *', 'mezimmune remove: live list updated')
+        TH.assert_eq(state.mez.immuneIDs, '|42', "mezimmune remove: a rat's session ID dropped")
+        TH.assert_true(MockMQ.cmdCalled('/squelch /alert clear 4') and MockMQ.cmdCalled('/squelch /alert add 4 "a "'),
+            'mezimmune remove: alert list 4 rebuilt')
+
+        -- CharmImmune with AACharmImmune off: only the session ID is there
+        TH.assert_true(kactl('list', 'charmimmune', 'remove', 'a', 'mob'), 'charmimmune remove: session ID only')
+        TH.assert_eq(state.charm.immuneIds, '', 'charmimmune remove: ID dropped')
+        TH.assert_false(MockMQ.cmdMatched('"CharmImmune"'), 'charmimmune remove: INI untouched when not listed there')
+        TH.assert_false(kactl('list', 'charmimmune', 'remove', 'a', 'mob'), 'charmimmune remove: nothing left fails')
+
+        -- an add reports "already listed" in its result (was always 'added')
+        ini.MobsToPull = 'a mob,:a rat'
+        local ok, msg = kactl('list', 'pull', 'add', ':a', 'rat')
+        TH.assert_true(ok, 'pull add of a listed mob')
+        TH.assert_eq(msg, ':a rat is already on the pull list', 'pull add: duplicate seen with a ":" mark')
+        ini.MobsToIgnore = 'null'
+        ok, msg = kactl('list', 'ignore', 'add', 'a', 'bat')
+        TH.assert_true(ok, 'list ignore add')
+        TH.assert_eq(msg, 'added a bat to the ignore list', 'ignore add: result passed through')
+
+        package.loaded['modules.pull'] = savedPullMod
+        state.session.infoFileName, state.session.zoneName = '', ''
+    end
 
     -- ── test ────────────────────────────────────────────────────────────────
     TH.assert_true(kactl('test', 'camp_cmds'), 'test camp_cmds')

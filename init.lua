@@ -74,6 +74,8 @@ local _CHARM_CLASSES = {DRU=true, ENC=true, NEC=true, BRD=true}
 State.session.iAmAMezClass   = _MEZ_CLASSES[_cls]   ~= nil
 State.session.iAmACharmClass = _CHARM_CLASSES[_cls] ~= nil
 State.session.zoneName  = Utils.zoneKey()  -- KissAssist_Info.ini section, same rules as the mac
+-- Replace the mac's help sentence in this zone's lists before they load (#347).
+Utils.cleanZoneListPlaceholders(State.session.infoFileName, State.session.zoneName)
 local DMZ_ZONES = {[345]=true,[344]=true,[202]=true,[203]=true,[279]=true,[151]=true,[33506]=true}
 State.misc.dmz = DMZ_ZONES[mq.TLO.Zone.ID()] ~= nil
 
@@ -219,6 +221,7 @@ while not State.terminate do
     -- combat, as the mac's Event_Zoned does (mac:11124-11130).
     if State.session.zoneListsPending then
         State.session.zoneListsPending = false
+        Utils.cleanZoneListPlaceholders(State.session.infoFileName, State.session.zoneName)
         Pull.loadZoneLists()
         Pull.pickMoveUse(true)
         Combat.loadNamedList()

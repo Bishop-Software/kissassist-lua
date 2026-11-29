@@ -8,6 +8,10 @@
 --   #328         petHoldCommand follows the live Companion's Discipline rank;
 --                stopMoving returns at once when standing still; with a pet and
 --                PetHoldOn, the hold command really puts the pet on hold
+--   #347         /kactl list burn|ignore add then remove a made-up name: the
+--                zone's KissAssist_Info.ini key and the live list follow. (Not
+--                the pull list: a failed run would leave the zone pulling only
+--                the made-up name. A list that had no key is left as 'null'.)
 --
 -- Run in-game while kissassist is running: /kactl test recent
 local M = {}
@@ -91,6 +95,27 @@ function M.run(mq, State, TH)
         mq.delay(D)
         local onHold = (rank or 0) > 1 and mq.TLO.Pet.GHold() or mq.TLO.Pet.Hold()
         TH.assert_true(onHold == true, 'pet hold: pet is on ' .. ((rank or 0) > 1 and 'ghold' or 'hold'))
+    end
+
+    -- ── #347: zone lists ────────────────────────────────────────────────────
+    local file, zone = State.session.infoFileName, State.session.zoneName
+    TH.assert_true(file ~= '' and zone ~= '', 'zone lists: Info INI and zone section known')
+    if file ~= '' and zone ~= '' then
+        local DUMMY = 'zz KaTest Mob'
+        local function has(raw) return tostring(raw or ''):lower():find(DUMMY:lower(), 1, true) ~= nil end
+        local lists = {
+            { 'burn',   'MobsToBurn',   function() return State.combat.burnListRaw end },
+            { 'ignore', 'MobsToIgnore', function() return State.pull.mobsToIgnore end },
+        }
+        for _, l in ipairs(lists) do
+            local list, key, live = l[1], l[2], l[3]
+            mq.cmdf('/kactl list %s add %s', list, DUMMY) ; mq.delay(D)
+            TH.assert_true(has(Utils.zoneIniGet(file, zone, key)), list .. ': add writes ' .. key)
+            TH.assert_true(has(live()), list .. ': add updates the live list')
+            mq.cmdf('/kactl list %s remove %s', list, DUMMY) ; mq.delay(D)
+            TH.assert_false(has(Utils.zoneIniGet(file, zone, key)), list .. ': remove rewrites ' .. key)
+            TH.assert_false(has(live()), list .. ': remove updates the live list')
+        end
     end
 end
 
