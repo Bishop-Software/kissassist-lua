@@ -145,6 +145,12 @@ function Status.drawStatus()
         ImGui.Text('Forced target:')
         ImGui.SameLine()
         ImGui.TextColored(1.0, 0.4, 0.4, 1.0, string.format('%s (%d)', forcedName, forced))
+        -- Drop it (#379), e.g. one a script set and didn't clear.
+        ImGui.SameLine()
+        if ImGui.SmallButton('Clear##forcedtgt') then Control.defer('target', { 'clear' }) end
+        if ImGui.IsItemHovered() then
+            ImGui.SetTooltip('Stop forcing this target; normal targeting resumes (/kactl target clear)')
+        end
     end
 end
 
@@ -180,6 +186,7 @@ function Status.drawCampButtons()
     local inFight = s.combat.combatStart
     local paused  = s.dps.paused
     local kaPaused = s.session.paused
+    local holding  = s.session.hold == true
     local mv       = s.movement
     local hasCamp  = (mv.campX or 0) ~= 0 or (mv.campY or 0) ~= 0
     -- Camping needs a camp spot too: puller roles start with ReturnToCamp on
@@ -220,6 +227,12 @@ function Status.drawCampButtons()
           color = paused and { 0.8, 0.45, 0.1, 1.0 } or nil,
           tip = paused and 'Backed off: click to resume fighting (/kactl backoff off)'
               or 'Stop fighting: attack, MQ2Melee and stick off, combat reset (/kactl backoff on)' },
+        -- Hold position but keep fighting (#364, #379): highlighted while holding.
+        { holding and 'Release##hold' or 'Hold##hold',
+          function() Control.defer('hold', { holding and 'off' or 'on' }) end,
+          color = holding and { 0.8, 0.45, 0.1, 1.0 } or nil,
+          tip = holding and 'Holding position: click to move again (/kactl hold off)'
+              or 'Stay put but keep fighting: no camp return, chase, stick or pulls (/kactl hold on)' },
         -- Soft pause (#353): highlighted while paused.
         { kaPaused and 'Unpause##kapause' or 'Pause##kapause',
           function() Control.defer('pause', { kaPaused and 'off' or 'on' }) end,
