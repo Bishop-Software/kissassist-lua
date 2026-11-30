@@ -1,5 +1,6 @@
 -- ui/combat.lua — Combat tab: Melee, DPS, Debuff, Burn, Aggro, AE sub-tabs.
 
+local mq         = require('mq')
 local Helpers    = require('modules.ui.helpers')
 local Control    = require('modules.control')
 local Roles      = require('modules.roles')
@@ -531,6 +532,18 @@ function CombatUI.drawBurn()
     local s = _state
 
     checkbox('Burn', s.combat.burnOn, function(v) set('Burn', 'BurnOn', v) end)
+
+    -- Burn a specific mob (#377): /kactl burn <id> on the EQ target, which may
+    -- not be the fight target (Burn Now in the status row burns that one).
+    ImGui.SameLine()
+    local tID = mq.TLO.Target.ID() or 0
+    local npc = tID > 0 and (mq.TLO.Target.Type() or ''):upper() == 'NPC'
+    if not npc then ImGui.BeginDisabled() end
+    if ImGui.Button('Burn My Target##burntgt') then Control.defer('burn', { tostring(tID) }) end
+    if not npc then ImGui.EndDisabled() end
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Burn the mob you have targeted (/kactl burn <id>); turns Burn on for the session')
+    end
 
     checkbox('Use Tribute', s.combat.useTribute, function(v) set('Burn', 'UseTribute', v) end)
 

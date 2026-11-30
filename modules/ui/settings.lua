@@ -2,6 +2,7 @@
 
 local Helpers  = require('modules.ui.helpers')
 local Control  = require('modules.control')
+local Roles    = require('modules.roles')
 local Config   = Helpers.Config
 local checkbox = Helpers.checkbox
 local set      = Helpers.set
@@ -13,6 +14,39 @@ local AFK_ACTION_LABELS = { 'Hold until GM leaves', 'End macro', 'Unload MQ2', '
 local Settings = {}
 local _state
 
+local _chasePick  -- index into the chase picker; nil = follow the current chase target
+local _chaseBuf   -- the Other... name box
+
+-- Chase a named player (#377): /kactl mode chase <name> (was /trackmedown).
+-- Group members, the current chase target, or any name typed under Other...
+local function drawChase(s)
+    local names, idx = Roles.chaseChoices(Roles.maSnapshot(), s.movement.whoToChase)
+    names[#names + 1] = 'Other...'
+    if not _chasePick or _chasePick > #names then _chasePick = idx end
+    ImGui.PushItemWidth(150)
+    local pick, changed = ImGui.Combo('##chasename', _chasePick, names)
+    if changed then _chasePick = pick end
+    local who = names[_chasePick]
+    if _chasePick == #names then
+        ImGui.SameLine()
+        _chaseBuf = ImGui.InputText('##chaseother', _chaseBuf or '', 0)
+        who = (_chaseBuf or ''):match('^%s*(.-)%s*$')
+    end
+    ImGui.PopItemWidth()
+    ImGui.SameLine()
+    if who == '' then ImGui.BeginDisabled() end
+    if ImGui.Button('Chase##chasename') then
+        Helpers.setMode('chase', { who = who })
+        _chasePick = nil  -- follow the new target next frame
+    end
+    if who == '' then ImGui.EndDisabled() end
+    if ImGui.IsItemHovered() then ImGui.SetTooltip('Chase this player (/kactl mode chase <name>)') end
+    if s.session.chaseAssist and (s.movement.whoToChase or '') ~= '' then
+        ImGui.SameLine()
+        ImGui.TextColored(0.4, 0.9, 1.0, 1.0, 'chasing ' .. s.movement.whoToChase)
+    end
+end
+
 function Settings.drawControls()
     local s = _state
 
@@ -23,6 +57,7 @@ function Settings.drawControls()
         Helpers.setMode(v and 'camp' or 'manual', v and { resume = true } or nil)
     end)
     if not campSet then ImGui.EndDisabled() end
+    drawChase(s)
 
     -- Numeric settings
     ImGui.Spacing()
