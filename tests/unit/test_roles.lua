@@ -256,6 +256,19 @@ function M.run(TH, MockMQ)
         if not require('modules.config').ROLES[r] then allKnown = false end
     end
     TH.assert_true(allKnown, 'MA_ROLE_CHOICES: every entry is a role /switchma accepts')
+
+    -- ── UI chase picker (#377) ──────────────────────────────────────────────
+    names, idx = Roles.chaseChoices({ me = 'Toon', members = { 'Toon', 'Tanky', 'Mercy' } }, 'mercy')
+    TH.assert_eq(table.concat(names, ','), 'Tanky,Mercy', 'chaseChoices: group members, not me')
+    TH.assert_eq(idx, 2, 'chaseChoices: current chase target matched case-insensitively')
+    names, idx = Roles.chaseChoices({ me = 'Toon', members = { 'Tanky' } }, 'Faraway')
+    TH.assert_eq(names[1], 'Faraway', 'chaseChoices: a target outside the group listed first')
+    TH.assert_eq(idx, 1, 'chaseChoices: ... and selected')
+    names, idx = Roles.chaseChoices({ me = 'Toon', members = {} }, 'NULL')
+    TH.assert_eq(#names, 0, 'chaseChoices: solo, no target -> empty (the UI adds Other...)')
+    TH.assert_eq(idx, 1, 'chaseChoices: no target -> first entry')
+    names = Roles.chaseChoices({ me = 'Toon', members = { 'Tanky' } }, 'toon')
+    TH.assert_eq(table.concat(names, ','), 'Tanky', 'chaseChoices: chasing myself is never listed')
 end
 
 return M

@@ -268,7 +268,31 @@ function Roles.maChoices(snap)
     return list, idx
 end
 
--- Reads the group for maChoices().
+-- Pure. Names for the UI's chase picker (#377, /kactl mode chase <name>): the
+-- group members other than me, with whoever I chase now first if they aren't
+-- in the group. Returns the list and the index of the current chase target (1
+-- if none).
+function Roles.chaseChoices(snap, current)
+    local list, seen = {}, {}
+    local me = tostring(snap.me or ''):lower()
+    seen[me] = true
+    for _, n in ipairs(snap.members or {}) do
+        n = tostring(n or '')
+        if n ~= '' and not seen[n:lower()] then
+            seen[n:lower()] = true
+            list[#list + 1] = n
+        end
+    end
+    local cur = tostring(current or '')
+    if cur ~= '' and cur:lower() ~= 'null' and not seen[cur:lower()] then table.insert(list, 1, cur) end
+    local idx = 1
+    for i, n in ipairs(list) do
+        if n:lower() == cur:lower() then idx = i end
+    end
+    return list, idx
+end
+
+-- Reads the group for maChoices() and chaseChoices().
 function Roles.maSnapshot()
     local members = {}
     for i = 1, (mq.TLO.Group.Members() or 0) do
