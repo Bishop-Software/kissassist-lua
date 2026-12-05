@@ -10,7 +10,25 @@
 -- kissassist to already be running on the character. Run them individually via
 -- mq_eval rather than through this runner.
 
-local mq     = require('mq')
+local standalone = false
+local mq
+do
+    local ok, loaded = pcall(require, 'mq')
+    if ok then
+        mq = loaded
+    else
+        standalone = true
+        mq = require('tests.mock_mq')
+        package.loaded['mq'] = mq
+    end
+end
+
+if type(printf) ~= 'function' then
+    function printf(fmt, ...)
+        io.write(string.format(fmt, ...))
+    end
+end
+
 local MockMQ = require('tests.mock_mq')
 local TH     = require('tests.test_helpers')
 
@@ -536,3 +554,10 @@ for _, t in ipairs(unitTests) do
 end
 
 TH.printSummary()
+
+if standalone then
+    local _, failures = TH.passFail()
+    if failures > 0 then
+        os.exit(1)
+    end
+end
