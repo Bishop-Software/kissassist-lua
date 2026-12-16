@@ -117,7 +117,7 @@ local function closeInOnForced(myID)
     while os.clock() < deadline and not mustStop() and not inPosition() do
         if useNav then
             if not mq.TLO.Navigation.Active() then
-                mq.cmdf('/squelch /nav id %d dist=%d los=on', myID, distFrom)
+                mq.cmdf('/squelch /nav id %d dist=%d los=on log=off', myID, distFrom)
             end
         elseif not mq.TLO.MoveTo.Moving() then
             mq.cmdf('/squelch /moveto id %d dist %d', myID, distFrom)

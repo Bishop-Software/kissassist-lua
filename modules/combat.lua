@@ -345,7 +345,7 @@ local function getCombatPosition(mobID)
     if meshLoaded then
         while os.clock() < timeout do
             if not mq.TLO.Navigation.Active() then
-                mq.cmdf('/squelch /nav id %d dist=%d los=on', mobID, distanceFrom)
+                mq.cmdf('/squelch /nav id %d dist=%d los=on log=off', mobID, distanceFrom)
             end
             if inPosition() then break end
             mq.delay(500)

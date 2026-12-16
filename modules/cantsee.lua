@@ -114,7 +114,7 @@ end
 local function navToTarget(tID)
     local deadline = mq.gettime() + CantSee.NAV_MS
     while mq.gettime() < deadline do
-        if not mq.TLO.Navigation.Active() then mq.cmdf('/squelch /nav id %d', tID) end
+        if not mq.TLO.Navigation.Active() then mq.cmdf('/squelch /nav id %d log=off', tID) end
         local t = mq.TLO.Target
         if (t.MaxRangeTo() or 0) >= (t.Distance() or 999) and t.LineOfSight() then break end
         mq.delay(500)

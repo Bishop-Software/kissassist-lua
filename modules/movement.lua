@@ -191,7 +191,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
                     return
                 end
                 if not mq.TLO.Me.Mount.ID() and mq.TLO.Me.Sitting() then mq.cmd('/stand') end
-                mq.cmdf('/squelch /nav locxyz %f %f %f', mv.campX, mv.campY, mv.campZ)
+                mq.cmdf('/squelch /nav locxyz %f %f %f log=off', mv.campX, mv.campY, mv.campZ)
 
                 while true do
                     mq.delay(50)
@@ -261,7 +261,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
             return
         end
         if not mq.TLO.Me.Mount.ID() and mq.TLO.Me.Sitting() then mq.cmd('/stand') end
-        mq.cmdf('/squelch /nav locxyz %f %f %f', mv.campX, mv.campY, mv.campZ)
+        mq.cmdf('/squelch /nav locxyz %f %f %f log=off', mv.campX, mv.campY, mv.campZ)
         while true do
             if stopWalk() then
                 if mq.TLO.Navigation.Active() then mq.cmd('/squelch /nav stop') end
@@ -448,7 +448,7 @@ function Movement.doWeChase()
                 if meshLoaded then
                     if not mq.TLO.Navigation.Active() then
                         if mq.TLO.Navigation.PathExists('id ' .. spawnID)() then
-                            mq.cmdf('/squelch /nav id %d dist=%d', spawnID, chaseDistance)
+                            mq.cmdf('/squelch /nav id %d dist=%d log=off', spawnID, chaseDistance)
                         elseif chaseSpawn.LineOfSight() then
                             mq.cmdf('/squelch /moveto id %d uw mdist %d', spawnID, chaseDistance)
                         else
@@ -604,7 +604,7 @@ function Movement.checkStick(flag, useAttack)
                 while os.clock() < navExp do
                     if sess.paused then break end
                     if not mq.TLO.Navigation.Active() then
-                        mq.cmdf('/squelch /nav id %d dist=%d', myID, _dist)
+                        mq.cmdf('/squelch /nav id %d dist=%d log=off', myID, _dist)
                     end
                     if (mob.MaxRangeTo() or 0) >= (mob.Distance() or 999) then break end
                     mq.delay(50)
