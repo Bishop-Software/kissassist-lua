@@ -198,6 +198,12 @@ local unitTests = {
         clearModules = { 'modules.cast', 'modules.config' },
     },
     {
+        name         = 'test_bard_mez',
+        path         = 'tests.unit.test_bard_mez',
+        useMock      = true,
+        clearModules = { 'modules.cast', 'modules.mez', 'modules.config' },
+    },
+    {
         name         = 'test_dps_immune',
         path         = 'tests.unit.test_dps_immune',
         useMock      = true,
