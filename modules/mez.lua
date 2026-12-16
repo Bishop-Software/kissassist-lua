@@ -277,10 +277,52 @@ local function mezMobsAE(aeTargetID)
     end
 end
 
+-- Seconds left on our mez on mobID, or 0 if it isn't mezzed with it. Targets
+-- the mob and waits for its buffs (mac:7503-7506).
+local function mezSecondsLeft(mobID, spell)
+    if (mq.TLO.Target.ID() or 0) ~= mobID then
+        mq.cmdf('/squelch /target id %d', mobID)
+        mq.delay(2000, function()
+            return (mq.TLO.Target.ID() or 0) == mobID and mq.TLO.Target.BuffsPopulated() or _state.terminate
+        end)
+    end
+    if (mq.TLO.Target.ID() or 0) ~= mobID then return 0 end
+    local mezName = mq.TLO.Target.Mezzed.Name()
+    if not mezName or not Mez.sameSpell(mezName, spell) then return 0 end
+    return mq.TLO.Target.BuffDuration(mezName).TotalSeconds() or 0
+end
+
+-- Rank-blind spell name compare (as Cast.sameSpell; kept here so the mez tests
+-- don't need the cast module).
+function Mez.sameSpell(a, b)
+    local function base(n) return ((n or ''):gsub('%s+Rk%.%s*%w+$', '')):lower() end
+    local x, y = base(a), base(b)
+    return x ~= '' and x == y
+end
+
+-- Our mez still has more than 10% of its duration on the mob: set the slot
+-- timer from what's left (85%) and report true (mac:7506-7512).
+local function stillMezzed(mobID, slotIndex, spell, dur)
+    local left = mezSecondsLeft(mobID, spell)
+    if left <= dur * 0.10 then return false end
+    _state.timers['mezTimer' .. slotIndex] = mq.gettime() + math.floor(left * 1000 * 85 / 100)
+    _utils.debug('mez', 'mezMobs: ID:%d still mezzed, %ds left', mobID, left)
+    return true
+end
+
 -- Port of Sub MezMobs (kissassist.mac:7491) — cast single mez on one mob.
 local function mezMobs(mobID, slotIndex)
     local spell = _state.mez.spell
     _utils.debug('mez', 'mezMobs: casting %s on ID:%d', spell, mobID)
+    local dur = (mq.TLO.Spell(spell).Duration() and
+                 mq.TLO.Spell(spell).Duration.TotalSeconds() or 60)
+
+    -- Already mezzed with our mez: don't recast (mac:7505-7513). A bard goes back
+    -- to the kill target so its songs don't land on the mob.
+    if stillMezzed(mobID, slotIndex, spell, dur) then
+        if _state.session.iAmABard and _cast.bardOffMezTarget then _cast.bardOffMezTarget(mobID) end
+        return
+    end
 
     if mq.TLO.Me.Invis() then mq.cmd('/makemevisible') end
 
@@ -303,8 +345,6 @@ local function mezMobs(mobID, slotIndex)
         if _state.terminate then return end
 
         if result == 'CAST_SUCCESS' then
-            local dur = (mq.TLO.Spell(spell).Duration() and
-                         mq.TLO.Spell(spell).Duration.TotalSeconds() or 60)
             _state.timers['mezTimer' .. slotIndex] = mq.gettime() + (dur * 1000 * 0.90)
             return
         elseif result == 'CAST_IMMUNE' then
@@ -315,6 +355,10 @@ local function mezMobs(mobID, slotIndex)
             printf('\ay[Mez] Immune -> %s (ID:%d)', mobName, mobID)
             -- AAMezImmune: remember the name for this zone (mac:7552)
             if _state.mez.aaImmune and mobName ~= tostring(mobID) then Mez.addImmuneName(mobName) end
+            return
+        elseif result == 'CAST_RESISTED' and stillMezzed(mobID, slotIndex, spell, dur) then
+            -- Reported resisted, but the mob has our mez: it landed
+            if _state.session.iAmABard and _cast.bardOffMezTarget then _cast.bardOffMezTarget(mobID) end
             return
         elseif result == 'CAST_RESISTED' and tryNum < 2 then
             printf('\ay[Mez] Resisted -> %s (ID:%d), retrying', mobName, mobID)
@@ -335,6 +379,8 @@ local function mezMobs(mobID, slotIndex)
         end
     end
 end
+
+Mez._mezMobs = mezMobs  -- for tests
 
 -- Core mez loop. Port of Sub MezCheck / DoMezStuff (kissassist.mac:8074 / 7256).
 -- sentFrom: 'CheckForCombat' | 'Combat' | 'Combat1' | 'CombatCast' | 'CheckBeforeCombat'

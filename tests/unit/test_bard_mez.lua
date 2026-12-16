@@ -1,0 +1,218 @@
+-- tests/unit/test_bard_mez.lua
+-- A bard's mez is cast directly, not queued through MQ2Medley: a queued song
+-- reported CAST_SUCCESS once it started, so a resist or immune never reached
+-- mezMobs (the add counted as mezzed and was left on the bard). After the mez,
+-- before the medley resumes, the bard targets the kill target again so melee
+-- songs don't break the mez (mac:7501-7502, 7569).
+local M = {}
+
+function M.run(TH, MockMQ)
+    TH.setSuite('test_bard_mez')
+
+    package.loaded['modules.cast'] = nil
+    local Cast = require('modules.cast')
+
+    local ADD, KILL = 500, 400
+    local state = {
+        session = { iAmABard = true },
+        cast    = {},
+        buffs   = {},
+        combat  = { myTargetID = KILL, combatStart = true },
+    }
+    Cast.init(state, {
+        debug           = function() end,
+        resolveCastRank = function(n) return n end,
+        pullAggroID     = function() return 0 end,
+    })
+    local calls = {}
+    local function rec(name) return function() calls[#calls + 1] = name; return 'CAST_SUCCESS' end end
+    Cast.setBard({ pauseMedley = rec('pause'), resumeMedley = rec('resume'), queueCast = rec('queue') })
+
+    -- castSpell's result: what the chat event sets while the song is playing,
+    -- and the spell a resist line named.
+    local songResult, resistedName = 'CAST_SUCCESS', 'Slumber of the Diabolist Rk. II'
+    local function seed()
+        MockMQ.reset()
+        calls = {}
+        local none = function() return function() return nil end end
+        MockMQ.set('TLO.Spell', function()
+            return {
+                TargetType  = function() return 'Single' end,
+                CastTime    = function() return 3000 end,
+                SpellType   = function() return 'Detrimental' end,
+                Mana        = function() return 0 end,
+                RecastTime  = { TotalSeconds = function() return 99 end },
+            }
+        end)
+        MockMQ.set('TLO.Me.AltAbility', function() return { ID = function() return nil end } end)
+        MockMQ.set('TLO.Me.AltAbilityReady', none)
+        MockMQ.set('TLO.Me.CombatAbility', none)
+        MockMQ.set('TLO.Me.CombatAbilityReady', none)
+        MockMQ.set('TLO.Me.AbilityReady', none)
+        MockMQ.set('TLO.Me.ItemReady', none)
+        MockMQ.set('TLO.Me.Skill', none)
+        MockMQ.set('TLO.Me.Book', function() return function() return 3 end end)
+        MockMQ.set('TLO.Me.Gem', function() return function() return 3 end end)
+        MockMQ.set('TLO.Me.GemTimer', function() return function() return 0 end end)
+        MockMQ.set('TLO.Me.CurrentMana', 1000)
+        MockMQ.set('TLO.FindItem', function() return { ID = function() return nil end } end)
+        MockMQ.set('TLO.InvSlot', function() return { Item = { Name = function() return nil end } } end)
+        MockMQ.set('TLO.Me.Invis', false)
+        MockMQ.set('TLO.Me.Moving', false)
+        MockMQ.set('TLO.Me.Sitting', false)
+        MockMQ.set('TLO.Me.Stunned', false)
+        -- The song has ended by the first poll; the chat event set its result.
+        MockMQ.set('TLO.Me.Casting.ID', function()
+            state.cast.castReturn = songResult
+            if songResult == 'CAST_RESISTED' then state.cast.lastResisted = resistedName end
+            return 0
+        end)
+        MockMQ.set('TLO.Target.ID', ADD)  -- castWhat is already on the add
+        MockMQ.set('TLO.Spawn', function() return { ID = function() return KILL end } end)
+    end
+    local function order() return table.concat(calls, ',') end
+
+    -- ── A resisted mez comes back as CAST_RESISTED ──────────────────────────
+    seed()
+    songResult = 'CAST_RESISTED'
+    local r = Cast.castWhat('Slumber of the Diabolist', ADD, 'MezMobs')
+    TH.assert_eq(r, 'CAST_RESISTED', 'bard mez resisted: castWhat reports CAST_RESISTED')
+    TH.assert_eq(order(), 'pause,resume', 'bard mez: medley paused and resumed, not queued')
+    TH.assert_true(MockMQ.cmdMatched('^/cast "Slumber of the Diabolist"'), 'bard mez: cast directly with /cast')
+    TH.assert_true(MockMQ.cmdCalled('/squelch /target id 400'), 'bard mez: kill target targeted again before resuming')
+
+    -- ── A resist line from a melee song doesn't count against the mez ───────
+    seed()
+    songResult, resistedName = 'CAST_RESISTED', "Nord's Disdain Rk. II"
+    TH.assert_eq(Cast.castWhat('Slumber of the Diabolist', ADD, 'MezMobs'), 'CAST_SUCCESS',
+        "bard mez: another song's resist line isn't the mez's result")
+    resistedName = 'Slumber of the Diabolist Rk. II'
+
+    -- ── sameSpell ───────────────────────────────────────────────────────────
+    TH.assert_true(Cast.sameSpell('Slumber of the Diabo Rk. II', 'slumber of the diabo'), 'sameSpell: rank and case ignored')
+    TH.assert_false(Cast.sameSpell("Nord's Disdain Rk. II", 'Slumber of the Diabo'), 'sameSpell: different spells')
+    TH.assert_false(Cast.sameSpell('', ''), 'sameSpell: empty names never match')
+
+    -- ── Immune and success come back too ────────────────────────────────────
+    seed()
+    songResult = 'CAST_IMMUNE'
+    TH.assert_eq(Cast.castWhat('Slumber of the Diabolist', ADD, 'Mez'), 'CAST_IMMUNE',
+        'bard mez immune: castWhat reports CAST_IMMUNE')
+    seed()
+    songResult = 'CAST_SUCCESS'
+    TH.assert_eq(Cast.castWhat('Slumber of the Diabolist', ADD, 'MezMobs'), 'CAST_SUCCESS',
+        'bard mez landed: CAST_SUCCESS')
+
+    -- ── Other urgent bard casts are still queued ────────────────────────────
+    seed()
+    Cast.castWhat('Charm Song', ADD, 'CharmMobs')
+    TH.assert_eq(order(), 'queue,resume', 'bard charm: still queued through MQ2Medley')
+    TH.assert_false(MockMQ.cmdCalled('/squelch /target id 400'), 'bard charm: target left alone')
+
+    -- ── bardOffMezTarget ────────────────────────────────────────────────────
+    seed()
+    Cast.bardOffMezTarget(ADD)
+    TH.assert_true(MockMQ.cmdCalled('/squelch /target id 400'), 'off mez target: back to the kill target')
+
+    seed()
+    state.combat.myTargetID = 0
+    Cast.bardOffMezTarget(ADD)
+    TH.assert_true(MockMQ.cmdCalled('/squelch /target clear'), 'off mez target: no kill target, target cleared')
+    state.combat.myTargetID = KILL
+
+    seed()
+    MockMQ.set('TLO.Spawn', function() return { ID = function() return nil end } end)
+    Cast.bardOffMezTarget(ADD)
+    TH.assert_true(MockMQ.cmdCalled('/squelch /target clear'), 'off mez target: kill target gone, target cleared')
+
+    seed()
+    MockMQ.set('TLO.Target.ID', KILL)
+    Cast.bardOffMezTarget(ADD)
+    TH.assert_eq(#MockMQ.calls(), 0, 'off mez target: already off the add, nothing sent')
+
+    package.loaded['modules.cast'] = nil
+
+    -- ── mezMobs: already mezzed with our mez (mac:7505-7513) ────────────────
+    local Config = require('modules.config')
+    package.loaded['modules.mez'] = nil
+    local Mez = require('modules.mez')
+    MockMQ.reset()
+    Config._setCfg({})
+    local mst = {
+        session = { zoneName = 'Lavastorm', infoFileName = 'KissAssist_Info.ini', iAmABard = true },
+        mez     = { immuneIDs = '', immuneList = '', aaImmune = false, immuneNotified = {} },
+        timers  = {},
+    }
+    local casts, offs, results = 0, 0, {}
+    Mez.init(mst, { debug = function() end, zoneIniGet = function() return nil end }, {
+        castWhat = function()
+            casts = casts + 1
+            return table.remove(results, 1) or 'CAST_SUCCESS'
+        end,
+        bardOffMezTarget = function() offs = offs + 1 end,
+    }, nil)
+    mst.mez.spell = 'Slumber of the Diabolist'
+
+    local mezLeft = 0  -- seconds of our mez left on the mob (0 = not mezzed)
+    local function mseed()
+        MockMQ.reset()
+        casts, offs, results = 0, 0, {}
+        mst.timers.mezTimer1 = 0
+        MockMQ.setTime(100000)
+        MockMQ.set('TLO.Target.ID', ADD)
+        MockMQ.set('TLO.Target.Mezzed.Name', function() return mezLeft > 0 and 'Slumber of the Diabolist Rk. II' or nil end)
+        MockMQ.set('TLO.Target.BuffDuration', function() return { TotalSeconds = function() return mezLeft end } end)
+        MockMQ.set('TLO.Spell', function()
+            return { Duration = setmetatable({ TotalSeconds = function() return 18 end },
+                                             { __call = function() return 3 end }) }
+        end)
+        MockMQ.set('TLO.Spawn', function() return { CleanName = function() return 'an add' end } end)
+        MockMQ.set('TLO.Me.Invis', false)
+        MockMQ.set('TLO.Me.Combat', false)
+    end
+
+    -- Mezzed with 12 s left (over 10% of 18 s): no cast, timer from what's left.
+    mseed()
+    mezLeft = 12
+    Mez._mezMobs(ADD, 1)
+    TH.assert_eq(casts, 0, 'already mezzed: no recast')
+    TH.assert_eq(mst.timers.mezTimer1, 100000 + 10200, 'already mezzed: timer = 85% of the 12 s left')
+    TH.assert_eq(offs, 1, 'already mezzed, bard: back to the kill target')
+
+    -- Under 10% left (1 s): recast.
+    mseed()
+    mezLeft = 1
+    Mez._mezMobs(ADD, 1)
+    TH.assert_eq(casts, 1, 'mez nearly worn off: recast')
+
+    -- Not mezzed: cast; a landed cast sets the full timer.
+    mseed()
+    mezLeft = 0
+    Mez._mezMobs(ADD, 1)
+    TH.assert_eq(casts, 1, 'not mezzed: cast once')
+    TH.assert_true(mst.timers.mezTimer1 > 100000, 'not mezzed, landed: timer set')
+
+    -- Reported resisted, but the mob shows our mez afterwards: counts as landed.
+    mseed()
+    mezLeft = 0
+    results = { 'CAST_RESISTED' }
+    MockMQ.set('TLO.Target.Mezzed.Name', function()
+        return casts > 0 and 'Slumber of the Diabolist Rk. II' or nil
+    end)
+    MockMQ.set('TLO.Target.BuffDuration', function() return { TotalSeconds = function() return casts > 0 and 18 or 0 end } end)
+    Mez._mezMobs(ADD, 1)
+    TH.assert_eq(casts, 1, 'resisted but mezzed: not cast again')
+    TH.assert_true(mst.timers.mezTimer1 > 100000, 'resisted but mezzed: timer set')
+
+    -- A real resist: tried again, timer left alone after the second resist.
+    mseed()
+    mezLeft = 0
+    results = { 'CAST_RESISTED', 'CAST_RESISTED' }
+    Mez._mezMobs(ADD, 1)
+    TH.assert_eq(casts, 2, 'resisted: tried again once')
+    TH.assert_eq(mst.timers.mezTimer1, 0, 'resisted twice: no timer, retried next pass')
+
+    package.loaded['modules.mez'] = nil
+end
+
+return M

@@ -18,8 +18,15 @@ local LANDED_NO_EFFECT = { CAST_IMMUNE = true, CAST_RESISTED = true, CAST_TAKEHO
 -- sentFrom values that require immediate interrupt + blocking wait in queueCast.
 local BARD_URGENT = {
     SingleHeal=true, GroupHeal=true, Cure=true,
-    MezMobs=true, Mez=true, BreakMez=true, CharmMobs=true,
+    BreakMez=true, CharmMobs=true,
 }
+
+-- Bard mez casts. These go direct (BARD_DIRECT_CAST), not through the queue: a
+-- queued song reports CAST_SUCCESS once it starts, so a resist or immune never
+-- came back to mezMobs, and the melee medley resumed on the add just mezzed
+-- (mac:7501-7502 CastBardCheck 0, "Mob to mez was getting DOTed"). castWhat
+-- then targets the kill target again before the medley resumes (mac:7569).
+local BARD_MEZ = { Mez=true, MezMobs=true }
 
 -- sentFrom values for out-of-combat buff/support casts. Bards must NOT queue these:
 -- the MQ2Medley once-queue only fires while a medley is actively cycling, so a queued
@@ -30,6 +37,7 @@ local BARD_DIRECT_CAST = {
     Buffs=true, ['buffs-nomem']=true, BuffOnce=true, CheckAura=true,
     Regenother=true, CheckEndurance=true, CastMount=true, CastMana=true,
     Mana=true, Pet=true, ['Pet-nomem']=true,
+    Mez=true, MezMobs=true,
 }
 
 function Cast.init(s, u)
@@ -185,6 +193,16 @@ local function pullHasAggro(sentFrom)
         and utils.pullAggroID() > 0
 end
 
+-- True when two spell names are the same spell, rank ignored ("Slumber of the
+-- Diabo Rk. II" and "Slumber of the Diabo"). Case-insensitive, like MQ compares.
+function Cast.sameSpell(a, b)
+    local function base(n)
+        return ((n or ''):gsub('%s+Rk%.%s*%w+$', '')):lower()
+    end
+    local x, y = base(a), base(b)
+    return x ~= '' and x == y
+end
+
 -- ─── CastSpell ────────────────────────────────────────────────────────────────
 
 -- Mirrors CastSpell (kissassist.mac:2833-2915).
@@ -254,6 +272,12 @@ local function castSpell(spellName, sentFrom)
         -- Arm cast state; onCastBegin event will also set SUCCESS optimistically
         -- Bards: Casting.ID stays non-zero between medley songs; mac:2469 gates this on !IAmABard.
         if not state.session.iAmABard and (mq.TLO.Me.Casting.ID() or 0) ~= 0 then return 'CAST_NO_RESULT' end
+        -- Bard: drop the resist lines the medley's songs left in the event queue,
+        -- or the poll below reads one of them as this cast's result.
+        if state.session.iAmABard then
+            Events.doCastEvents()
+            state.cast.lastResisted = ''
+        end
         state.cast.castReturn = 'CAST_SUCCESS'
         mq.cmdf('/cast "%s"', spellName)
         utils.debug('cast', 'CastSpell: /cast "%s"', spellName)
@@ -302,6 +326,11 @@ local function castSpell(spellName, sentFrom)
         Events.doCastEvents()
 
         if state.cast.castReturn == 'CAST_CANCELLED' then break end
+        -- Bard: a resist only counts if it names this spell (not a song's).
+        if state.session.iAmABard and state.cast.castReturn == 'CAST_RESISTED'
+                and not Cast.sameSpell(state.cast.lastResisted, spellName) then
+            state.cast.castReturn = 'CAST_SUCCESS'
+        end
         castResult = state.cast.castReturn
 
         -- Pull short-circuit (post-cast, e.g. resisted but mob is running)
@@ -1012,6 +1041,19 @@ function Cast.checkStuckGems()
     return false
 end
 
+-- After a bard mez on an add, before the medley resumes: target the kill target
+-- again, or clear the target (mac:7569), so melee songs don't land on the add.
+function Cast.bardOffMezTarget(mezID)
+    mezID = tonumber(mezID) or 0
+    if mezID == 0 or (mq.TLO.Target.ID() or 0) ~= mezID then return end
+    local killID = state.combat.myTargetID or 0
+    if killID ~= 0 and killID ~= mezID and (mq.TLO.Spawn('id ' .. killID).ID() or 0) ~= 0 then
+        mq.cmdf('/squelch /target id %d', killID)
+    else
+        mq.cmd('/squelch /target clear')
+    end
+end
+
 function Cast.castWhat(castWhat, whatID, sentFrom, condNumber)
     -- Non-bard: bail immediately if already casting with the window open
     if not state.session.iAmABard then
@@ -1233,7 +1275,10 @@ function Cast.castWhat(castWhat, whatID, sentFrom, condNumber)
         end
     end
 
-    if state.session.iAmABard and _bard then _bard.resumeMedley() end
+    if state.session.iAmABard and _bard then
+        if BARD_MEZ[sentFrom] then Cast.bardOffMezTarget(whatID) end
+        _bard.resumeMedley()
+    end
 
     utils.debug('cast', 'CastWhat leave: %s → %s', castWhat, castResult)
     return castResult
