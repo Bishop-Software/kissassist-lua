@@ -122,6 +122,12 @@ local unitTests = {
         clearModules = { 'modules.healing', 'modules.config' },
     },
     {
+        name         = 'test_bard_med',
+        path         = 'tests.unit.test_bard_med',
+        useMock      = true,
+        clearModules = { 'modules.healing', 'modules.bard', 'modules.config' },
+    },
+    {
         name         = 'test_tank_combat',
         path         = 'tests.unit.test_tank_combat',
         useMock      = true,
