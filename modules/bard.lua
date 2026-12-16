@@ -181,6 +181,12 @@ function Bard.doBardStuff()
     -- OOC path (mac:6303-6329): switch to OOC medley set when out of combat.
     elseif not s.combat.combatStart then
         if s.bard.manualStop then return end
+        -- Medding: Heal.doWeMed stopped the medley to sit; leave it off until
+        -- MedStop, as the mac's DoWeMed loop does (mac:3917-3926).
+        if s.heal and s.heal.medding then
+            s.bard.twisting = false
+            return
+        end
         if s.bard.twistOn and not s.bard.twisting then
             local activeSet = Medley.Medley() or ''
             -- Start if wrong set OR correct set but medley not running.

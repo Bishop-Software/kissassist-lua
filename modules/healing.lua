@@ -630,6 +630,8 @@ end
 --   * Puller/hunter roles at or below 50% health med their HP up to MedStop
 --     (mac:4102-4139, state 6), heal.medHP. Unlike the mac, an interrupted HP
 --     med doesn't turn every later check into a mana med (its state 6 sticks).
+--   * A bard stops its medley before it sits (mac:3917-3926 CastBardCheck 0 +
+--     /twist clear); Bard.doBardStuff leaves the OOC medley off while medding.
 -- Not ported: bard TwistMed, MedForceOn (MA sitting) and the medding
 -- CalledTargetID handling. Called from the main loop (init.lua).
 function Heal.doWeMed()
@@ -639,7 +641,11 @@ function Heal.doWeMed()
         h.medding, h.medHP, h.medInterrupted, h.petMedding = false, false, false, false
         return
     end
-    if (mq.TLO.Me.Casting.ID() or 0) ~= 0 or mq.TLO.Window('CastingWindow').Open() then return end
+    -- Wait out a cast, but not a bard's song: the OOC medley keeps one playing
+    -- nearly all the time, so waiting on it would mean a bard never meds.
+    local isBard = _state.session.iAmABard
+    local bardSong = isBard and mq.TLO.Me.BardSongPlaying()
+    if not bardSong and ((mq.TLO.Me.Casting.ID() or 0) ~= 0 or mq.TLO.Window('CastingWindow').Open()) then return end
     -- Only med in combat if medCombat is on (mac:3838). A mob on us ends a med
     -- in progress, as the mac's med loop does (mac:4042-4053); otherwise a stale
     -- medding flag would keep holding pulls (chain pulls) through the fight.
@@ -683,6 +689,8 @@ function Heal.doWeMed()
         else
             return
         end
+        -- mac:3917-3926: a bard stops its songs before it sits to med
+        if isBard then require('modules.bard').stopMedley() end
         if not me.Mount.ID() and not me.Sitting() then mq.cmd('/sit') end
         return
     end
@@ -696,9 +704,13 @@ function Heal.doWeMed()
         if me.Sitting() and not _state.pull.pauseHold and (h.gwWatchID or 0) == 0 then
             mq.cmd('/stand')
         end
-    elseif not me.Mount.ID() and not me.Sitting() then
-        -- Re-sit if something stood us up mid-med
-        mq.cmd('/sit')
+    else
+        -- A song started mid-med (a queued buff, say): stop it again
+        if bardSong then require('modules.bard').stopMedley() end
+        if not me.Mount.ID() and not me.Sitting() then
+            -- Re-sit if something stood us up mid-med
+            mq.cmd('/sit')
+        end
     end
 end
 
