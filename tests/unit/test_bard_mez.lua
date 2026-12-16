@@ -103,6 +103,22 @@ function M.run(TH, MockMQ)
     TH.assert_eq(Cast.castWhat('Slumber of the Diabolist', ADD, 'MezMobs'), 'CAST_SUCCESS',
         'bard mez landed: CAST_SUCCESS')
 
+    -- ── Casting.ID stays set after the song: the window closing ends the wait ─
+    -- (mac:2862); the song still shown as cast is stopped (mac:2909-2910).
+    seed()
+    songResult = 'CAST_SUCCESS'
+    local polls = 0
+    MockMQ.set('TLO.Me.Casting.ID', function() state.cast.castReturn = songResult; return 1234 end)
+    MockMQ.set('TLO.Window', function()
+        return { Open = function() polls = polls + 1; return polls <= 3 end }
+    end)
+    local t0 = os.clock()
+    r = Cast.castWhat('Slumber of the Diabolist', ADD, 'MezMobs')
+    TH.assert_eq(r, 'CAST_SUCCESS', 'bard mez, Casting.ID stuck: result still returned')
+    TH.assert_true(os.clock() - t0 < 5, 'bard mez, Casting.ID stuck: no 30 s wait once the window closes')
+    TH.assert_true(MockMQ.cmdCalled('/stopcast'), 'bard mez, Casting.ID stuck: the song is stopped')
+    TH.assert_true(MockMQ.cmdCalled('/squelch /target id 400'), 'bard mez, Casting.ID stuck: back to the kill target')
+
     -- ── Other urgent bard casts are still queued ────────────────────────────
     seed()
     Cast.castWhat('Charm Song', ADD, 'CharmMobs')

@@ -203,6 +203,12 @@ function Cast.sameSpell(a, b)
     return x ~= '' and x == y
 end
 
+-- A song's cast time in seconds (3 when MQ can't say).
+local function songCastSeconds(name)
+    local ok, s = pcall(function() return mq.TLO.Spell(name).MyCastTime.TotalSeconds() end)
+    return (ok and tonumber(s)) or 3
+end
+
 -- ─── CastSpell ────────────────────────────────────────────────────────────────
 
 -- Mirrors CastSpell (kissassist.mac:2833-2915).
@@ -284,13 +290,24 @@ local function castSpell(spellName, sentFrom)
         mq.delay(100)   -- let CAST_BEGIN event fire
         tryNum = tryNum + 1
 
-        -- Poll while the spell is actively casting
+        -- Poll while the spell is actively casting. A bard's Casting.ID stays set
+        -- after the song ends (nothing replaces it with the medley paused), so for
+        -- a bard the cast is over once the casting window has opened and closed
+        -- again, as the mac waits on both (mac:2862); backstop: cast time + 1.5 s.
+        local isBard  = state.session.iAmABard
         local timeout = os.clock() + 30
+        local songEnd = isBard and (os.clock() + songCastSeconds(spellName) + 1.5) or timeout
+        local sawWindow = false
         while os.clock() < timeout do
             mq.delay(100)
             Events.doCastEvents()
             if (mq.TLO.Me.Casting.ID() or 0) == 0 then break end
             if state.cast.castReturn == 'CAST_CANCELLED' then break end
+            if isBard then
+                local open = mq.TLO.Window('CastingWindow').Open()
+                if open then sawWindow = true end
+                if (sawWindow and not open) or os.clock() >= songEnd then break end
+            end
             -- Pull short-circuit: aggro achieved, no need to finish cast
             if pullHasAggro(sentFrom) then
                 mq.cmd('/stopcast')
@@ -366,6 +383,9 @@ local function castSpell(spellName, sentFrom)
             break
         end
     end
+
+    -- Bard: end the song still showing as cast before the medley resumes (mac:2909-2910)
+    if state.session.iAmABard and (mq.TLO.Me.Casting.ID() or 0) ~= 0 then mq.cmd('/stopcast') end
 
     -- Restore sit state if we were sitting and combat hasn't started
     if wasSitting and not mq.TLO.Me.Sitting() and not state.combat.combatStart then
