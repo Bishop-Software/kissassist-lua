@@ -526,7 +526,7 @@ local function approachStep(r)
         -- Extend timer while actively navigating.
         if r.moveUse == 'nav' then
             if mq.TLO.Navigation.PathExists('id ' .. mobID)() then
-                mq.cmd('/squelch /nav id ' .. mobID)  -- re-issued every pass (mac:10434)
+                mq.cmd('/squelch /nav id ' .. mobID .. ' log=off')  -- re-issued every pass (mac:10434)
             end
             if mq.TLO.Navigation.Active() then
                 s.timers.pullTimer = s.timers.pullTimer + 0.5
