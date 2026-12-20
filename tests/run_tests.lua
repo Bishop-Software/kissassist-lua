@@ -496,6 +496,14 @@ local unitTests = {
         clearModules = { 'modules.movement', 'modules.config' },
     },
     {
+        name         = 'test_loot_lootly',
+        path         = 'tests.unit.test_loot_lootly',
+        useMock      = true,
+        clearModules = { 'modules.loot', 'modules.config', 'modules.combat',
+                         'modules.combat.settings', 'modules.combat.util', 'modules.combat.abilities',
+                         'modules.combat.radar', 'modules.combat.targeting', 'modules.combat.fight' },
+    },
+    {
         name         = 'test_ui_api',
         path         = 'tests.unit.test_ui_api',
         useMock      = false,
