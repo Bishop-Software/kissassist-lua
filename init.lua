@@ -138,12 +138,13 @@ Pet.init(State, Utils, Cast, Buffs, Movement)
 Bard.init(State, Utils, Cast)
 Cast.setBard(Bard)
 Pull.init(State, Utils, Cast, Movement, Combat, Pet, Bard, Heal, Comms)
-Loot.init()
+Loot.init(State)
 Mez.init(State, Utils, Cast, Bard)
 Debuff.init(State, Utils, Cast, Heal, Cond, Combat)
 Charm.init(State, Utils, Cast, Pet, Bard, Comms)
 Merc.init(State, Utils)
 Combat.init(State, Utils, Cast, Heal, Movement, Bard, Cond, Mez, Debuff, Buffs, Comms, Merc, Charm)
+Combat.setLoot(Loot)  -- fight() pauses Lootly as soon as combat starts (#391)
 Pause.init(State, Combat, Bard)
 Pause.loadSettings(Config)
 Afk.init(State, Utils, Combat, Comms, Config)
@@ -366,8 +367,9 @@ while not State.terminate do
     else
         Combat.checkForCombat(1, 'main3', 0)
     end
-    -- Phase 11: loot
-    if State.loot.on == 1 and not State.combat.combatStart then Loot.tick() end
+    -- Phase 11: loot — the Lootly bridge (#391). Runs every pass, in combat and
+    -- with LootOn off too: it pauses Lootly in a fight and when LootOn turns off.
+    Loot.tick()
     ::pass_done::  -- soft pause skips to here
     -- Phase 12: comms (Lua addition — no .mac equivalent)
     Comms.tick()
@@ -383,4 +385,5 @@ Binds.unregister()
 Tlo.unregister()
 Pull.clearArc()  -- remove the pull arc's map markers
 if State.session.iAmABard then Bard.stopMedley() end
+Loot.shutdown()  -- don't leave Lootly paused
 printf('\ayKissAssist \aw%s stopped.', VERSION)

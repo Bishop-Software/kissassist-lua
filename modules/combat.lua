@@ -64,6 +64,15 @@ function Combat.init(state, utils, cast, heal, movement, bard, cond, mez, debuff
     Settings.load(state, utils)
 end
 
+-- The Lootly bridge (modules/loot.lua, #391). fight() blocks the main loop, so
+-- it calls Combat.combatStarted() when CombatStart is set to pause Lootly then
+-- rather than after the fight.
+local _loot
+function Combat.setLoot(loot) _loot = loot end
+function Combat.combatStarted()
+    if _loot then _loot.tick() end
+end
+
 -- Mirrors Sub CombatReset (kissassist.mac:2144).
 -- sFlag: 0=full reset (DPS output + loot), 1=quick reset (skip DPS/loot).
 -- Clears CombatStart, stops attack, resets all target tracking fields.
