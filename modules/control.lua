@@ -238,6 +238,12 @@ local SPECIAL = {
         require('modules.pull').setPullPause(value)
         return _state.pull.pauseSetting
     end,
+    -- [General] LootWith: the looter LootOn drives (modules/loot.lua), switched live
+    lootwith = function(value)
+        local key = require('modules.loot').setProvider(value)
+        if not key then return nil, 'badvalue' end
+        return key
+    end,
     -- [Melee] UseMQ2Melee 0 / 1 / 2 (2: MQ2Melee sticks with its INI stickcmd).
     -- A boolean keeps the current 1 / 2 choice.
     usemq2melee = function(value)

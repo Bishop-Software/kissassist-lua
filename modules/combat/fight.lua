@@ -161,7 +161,7 @@ local function firstEngage(myID, role)
         _utils.debug('combat', 'fight: CombatStart set, Attacking=%s', tostring(_state.combat.attacking))
         _state.merc.assisting        = 0  -- reset so merc re-assists this fight (mac:1084)
         _state.combat.combatStart    = true
-        Combat.combatStarted()  -- pause Lootly now, not after the fight (#391)
+        Combat.combatStarted()  -- pause the looter now, not after the fight (#391)
         local tgtName = mq.TLO.Spawn('id ' .. myID).CleanName() or '?'
         mq.cmd('/echo  ATTACKING -> ' .. tgtName .. ' <-')
         if _bard then _bard.doBardStuff() end
