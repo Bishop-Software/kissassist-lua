@@ -292,6 +292,7 @@ function Config.migrateIni(state)
         MedStop          = r('General','MedStop'),
         MedCombat        = r('General','MedCombat'),
         LootOn           = r('General','LootOn'),
+        LootWith         = r('General','LootWith'),
         RezAcceptOn      = r('General','RezAcceptOn'),
         AcceptInvitesOn  = r('General','AcceptInvitesOn'),
         GroupWatchOn     = r('General','GroupWatchOn'),
@@ -592,6 +593,7 @@ function Config.defaultCfg()
             ReturnToCamp     = '0', ChaseAssist = '0', ChaseDistance = '25',
             MedOn            = '1', MedStart = '20', MedStop = '100', MedCombat = '0',
             LootOn           = '0', RezAcceptOn = '1|90', AcceptInvitesOn = '1',
+            LootWith         = 'lootly',  -- Lua port only: looter LootOn drives (modules/loot/)
             GroupWatchOn     = '0', GroupWatchCheck = 'FALSE', CorpseRecoveryOn = '0',
             EQBCOn           = '0', DanNetOn = '0', DanNetDelay = '20',
             ChatRelay        = '0',  -- Lua port only: guild/fellowship relay over actors

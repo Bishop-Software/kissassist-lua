@@ -2,7 +2,8 @@
 -- #391: the Lootly bridge in modules/loot.lua. Starts Lootly with LootOn, pauses
 -- it in combat, sends a command only when the setting changes and only while
 -- the script is running, sends the setting again after Lootly restarts, and
--- leaves it on when kissassist stops.
+-- leaves it on when kissassist stops. LootWith picks the looter: lootly by
+-- default, any case; an unknown name turns loot off with one warning.
 local M = {}
 
 function M.run(TH, MockMQ)
@@ -138,6 +139,101 @@ function M.run(TH, MockMQ)
     Combat.combatStarted()
     TH.assert_eq(cmds()[2], '/squelch /lootly off', 'Combat.combatStarted pauses Lootly')
     Combat.setLoot(nil)
+
+    -- ── LootWith ─────────────────────────────────────────────────────────────
+    local realPrintf = printf
+    local printed = {}
+    printf = function(fmt, ...) printed[#printed + 1] = string.format(fmt, ...) end  -- luacheck: ignore 121
+
+    MockMQ.reset()
+    installed, running = true, false
+    state = { loot = { on = 1 }, combat = { combatStart = false } }
+    Loot.init(state, 'LOOTLY')
+    TH.assert_eq(Loot.providerName(), 'Lootly', 'LootWith=LOOTLY: case ignored')
+    Loot.tick()
+    TH.assert_true(MockMQ.cmdCalled('/lua run lootly'), 'LootWith=LOOTLY: Lootly started')
+    TH.assert_eq(#printed, 0, 'LootWith=LOOTLY: no warning')
+
+    MockMQ.reset()
+    Loot.init(state, 'nosuchlooter')
+    TH.assert_eq(#printed, 1, 'unknown LootWith: one warning')
+    TH.assert_true((printed[1] or ''):find('nosuchlooter', 1, true) ~= nil, 'unknown LootWith: warning names it')
+    TH.assert_eq(Loot.providerName(), nil, 'unknown LootWith: no provider')
+    running = true
+    Loot.tick()
+    state.combat.combatStart = true
+    Loot.tick()
+    Loot.shutdown()
+    TH.assert_eq(count(), 0, 'unknown LootWith: nothing sent')
+
+    printf = realPrintf  -- luacheck: ignore 121
+
+    -- ── MQ2LootManager (plugin provider) ─────────────────────────────────────
+    MockMQ.reset()
+    installed, running = true, false
+    state = { loot = { on = 1 }, combat = { combatStart = false } }
+    Loot.init(state, 'MQ2LootManager')
+    TH.assert_eq(Loot.providerName(), 'MQ2LootManager', 'LootWith=MQ2LootManager selects it')
+    Loot.tick()
+    TH.assert_eq(cmds()[1], '/squelch /plugin MQ2LootManager load', 'LootManager: not loaded -> /plugin load')
+    running = true
+    Loot.tick()
+    TH.assert_eq(cmds()[2], '/squelch /lootmanager pause off', 'LootManager: loaded -> unpaused')
+    state.combat.combatStart = true
+    Loot.tick()
+    TH.assert_eq(cmds()[3], '/squelch /lootmanager pause on', 'LootManager: combat -> paused')
+    Loot.shutdown()
+    TH.assert_eq(cmds()[4], '/squelch /lootmanager pause off', 'LootManager: shutdown while paused -> unpaused')
+
+    -- ── live switch (LootWith from the GUI or /kactl set) ────────────────────
+    fresh(1)
+    running = true
+    state.combat.combatStart = true
+    Loot.tick()
+    TH.assert_eq(cmds()[1], '/squelch /lootly off', 'switch: Lootly paused in the fight')
+    TH.assert_eq(Loot.setProvider('bogus'), nil, 'switch: unknown name -> nil')
+    TH.assert_eq(Loot.providerKey(), 'lootly', 'switch: unknown name keeps the looter')
+    TH.assert_eq(Loot.setProvider('lootly'), 'lootly', 'switch: same looter -> its key')
+    TH.assert_eq(count(), 1, 'switch: unknown or same name sends nothing')
+    TH.assert_eq(Loot.setProvider('MQ2LootManager'), 'mq2lootmanager', 'switch: returns the new key')
+    TH.assert_eq(cmds()[2], '/squelch /lootly on', 'switch: old looter handed back (resumed)')
+    TH.assert_eq(Loot.providerName(), 'MQ2LootManager', 'switch: new looter selected')
+    Loot.tick()
+    TH.assert_eq(cmds()[3], '/squelch /lootmanager pause on', 'switch: new looter gets the current setting')
+
+    fresh(1)
+    running = false
+    Loot.tick()
+    Loot.setProvider('mq2lootmanager')
+    Loot.tick()
+    TH.assert_eq(cmds()[2], '/squelch /plugin MQ2LootManager load', 'switch: new looter started with LootOn on')
+
+    -- ── status and lists (GUI) ───────────────────────────────────────────────
+    fresh(1)
+    running = true
+    Loot.tick()
+    local st = Loot.status()
+    TH.assert_true(st.installed and st.running and st.managed, 'status: installed, running, managed')
+    TH.assert_eq(st.sent, 'on', 'status: sent on')
+    local keys = Loot.providerKeys()
+    TH.assert_eq(table.concat(keys, ','), 'lootly,mq2lootmanager', 'providerKeys: sorted')
+    TH.assert_eq(Loot.providerName('mq2lootmanager'), 'MQ2LootManager', 'providerName(key)')
+    TH.assert_true(Loot.providerDesc('lootly') ~= '', 'providerDesc: set')
+
+    -- the plugin checks themselves (Loot.isInstalled/isRunning are stubbed above)
+    local LM = require('modules.loot.mq2lootmanager')
+    MockMQ.reset()
+    local asked
+    MockMQ.set('TLO.Plugin', function(name)
+        asked = name
+        return { IsLoaded = function() return true end }
+    end)
+    TH.assert_true(LM.isRunning(), 'plugin isRunning: Plugin(...).IsLoaded() true')
+    TH.assert_eq(asked, 'MQ2LootManager', 'plugin isRunning: asks for the right plugin')
+    MockMQ.set('TLO.Plugin', function() return { IsLoaded = function() return false end } end)
+    TH.assert_false(LM.isRunning(), 'plugin isRunning: not loaded')
+    MockMQ.set('TLO.MacroQuest.Path', function() return function() return nil end end)
+    TH.assert_false(LM.isInstalled(), 'plugin isInstalled: no plugins path -> false')
 end
 
 return M

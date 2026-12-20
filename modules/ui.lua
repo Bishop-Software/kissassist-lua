@@ -16,6 +16,7 @@ local Healing  = require('modules.ui.healing')
 local Spells   = require('modules.ui.spells')
 local Support  = require('modules.ui.support')
 local PullUI   = require('modules.ui.pull')
+local LootUI   = require('modules.ui.loot')
 local CC       = require('modules.ui.cc')
 local Settings = require('modules.ui.settings')
 local BardUI   = require('modules.ui.bard')
@@ -155,6 +156,10 @@ local function draw()
                 PullUI.drawPull()
                 ImGui.EndTabItem()
             end
+            if ImGui.BeginTabItem('Loot') then
+                LootUI.drawLoot()
+                ImGui.EndTabItem()
+            end
             if _state.session.iAmAMezClass or _state.session.iAmACharmClass then
                 if ImGui.BeginTabItem('CC') then
                     CC.drawCC()
@@ -210,6 +215,7 @@ function UI.init(state)
     Spells.init(state)
     Support.init(state)
     PullUI.init(state)
+    LootUI.init(state)
     CC.init(state)
     Settings.init(state)
     BardUI.init(state)
