@@ -210,6 +210,12 @@ local unitTests = {
         clearModules = { 'modules.cast', 'modules.mez', 'modules.config' },
     },
     {
+        name         = 'test_bard_pause_medley',
+        path         = 'tests.unit.test_bard_pause_medley',
+        useMock      = true,
+        clearModules = { 'modules.bard', 'modules.config' },
+    },
+    {
         name         = 'test_dps_immune',
         path         = 'tests.unit.test_dps_immune',
         useMock      = true,
