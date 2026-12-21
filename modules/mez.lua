@@ -2,14 +2,40 @@ local mq     = require('mq')
 local Config = require('modules.config')
 
 local Mez = {}
-local _state, _utils, _cast
+local _state, _utils, _cast, _comms
 
 local MEZ_CLASSES = { BRD = true, ENC = true, NEC = true }
 
-function Mez.init(state, utils, cast, _bard)  -- bard: unused, kept for the init.lua call
+-- Mez results go to the group, as the mac's BroadCast g (#389): /dgtell all with
+-- DanNet peers, else a local /echo (Comms.announce). color: MQ colour letter.
+local function announce(color, fmt, ...)
+    local msg = string.format(fmt, ...)
+    if _comms and _comms.announce then
+        _comms.announce(msg, color)
+    else
+        printf('\a%s%s', color, msg)
+    end
+end
+
+-- Per-slot mez count (the mac's MezCount[13]): how often this slot's mob has been
+-- mezzed, for MEZZING vs ReMEZZING. Kept with the mob ID, so a new mob in the slot
+-- starts at 0 however the slot was emptied (mac:7249 resets it in RemoveFromArray).
+local function mezCount(slot, mobID)
+    local c = _state.mez.mezCount and _state.mez.mezCount[slot]
+    return (c and c.id == mobID) and c.n or 0
+end
+
+local function setMezCount(slot, mobID, n)
+    _state.mez.mezCount = _state.mez.mezCount or {}
+    _state.mez.mezCount[slot] = { id = mobID, n = n }
+end
+
+function Mez.init(state, utils, cast, _bard, comms)  -- bard: unused, kept for the init.lua call
     _state = state
     _utils = utils
     _cast  = cast
+    _comms = comms
+    _state.mez.mezCount = {}
 
     local class = (mq.TLO.Me.Class.ShortName() or ''):upper()
     _state.session.iAmAMezClass = MEZ_CLASSES[class] == true
@@ -229,7 +255,7 @@ local function mezMobsAE(aeTargetID)
         if _state.terminate then return end
         _cast.castWhat(spell, tid, 'Mez', 0, 0)
         if _state.terminate then return end
-        printf('\ay[Mez] AE Mezzing (Bard) -> %s', spell)
+        announce('y', 'MEZZING-> AE Mezzing Now - %s', spell)  -- mac:7452
         local dur = (mq.TLO.Spell(spell).Duration() and
                      mq.TLO.Spell(spell).Duration.TotalSeconds() or 0)
         _state.timers.mezAE = mq.gettime() + (dur > 0 and dur * 1000 or 30000)
@@ -258,6 +284,7 @@ local function mezMobsAE(aeTargetID)
             end
         end
         if _state.terminate then if wasChasing then _state.session.chaseAssist = true end; return end
+        announce('y', 'Casting AE Mez-> %s', spell)  -- mac:7471
         local result = _cast.castWhat(spell, aeTargetID, 'Mez', 0, 0)
 
         -- SUCCESS/RESISTED/IMMUNE all count as "landed on the group" for AE purposes
@@ -269,7 +296,9 @@ local function mezMobsAE(aeTargetID)
             _state.timers.mezAE = mq.gettime() + (dur > 0 and dur * 1000 or 30000)
             -- Reset all per-slot mez timers after AE (mac:7484-7486)
             for i = 1, 30 do _state.timers['mezTimer' .. i] = 0 end
+            announce('g', 'AE MEZ Complete-> %s', spell)  -- mac:7477
         else
+            announce('y', 'AE MEZ %s Failed -> %s', spell, tostring(result))  -- mac:7479
             local gemT = mq.TLO.Me.GemTimer(spell)() or 0
             _state.timers.mezAE = mq.gettime() + (gemT * 1000)
         end
@@ -320,6 +349,7 @@ local function mezMobs(mobID, slotIndex)
     -- Already mezzed with our mez: don't recast (mac:7505-7513). A bard goes back
     -- to the kill target so its songs don't land on the mob.
     if stillMezzed(mobID, slotIndex, spell, dur) then
+        setMezCount(slotIndex, mobID, 1)  -- mac:7509
         if _state.session.iAmABard and _cast.bardOffMezTarget then _cast.bardOffMezTarget(mobID) end
         return
     end
@@ -334,8 +364,15 @@ local function mezMobs(mobID, slotIndex)
     if _state.terminate then return end
 
     local mobName = (mq.TLO.Spawn('id ' .. tostring(mobID)).CleanName() or tostring(mobID))
-    printf('\ay[Mez] Mezzing %s (ID:%d) -> %s', mobName, mobID, spell)
-    if _state.terminate then return end
+    local reMez   = mezCount(slotIndex, mobID) >= 1
+    announce('w', '%s-> %s <- ID:%d', reMez and 'ReMEZZING' or 'MEZZING', mobName, mobID)  -- mac:7514-7519
+
+    -- Landed: JUST (RE)MEZZED; a necro doesn't announce it (mac:7527-7529, 7565-7567, 7592).
+    local function landed()
+        setMezCount(slotIndex, mobID, mezCount(slotIndex, mobID) + 1)
+        if (mq.TLO.Me.Class.ShortName() or ''):upper() == 'NEC' then return end
+        announce('g', '%s -> %s on %s:%d', reMez and 'JUST REMEZZED' or 'JUST MEZZED', spell, mobName, mobID)
+    end
 
     -- Retry once on resist, mirroring MezMobs' CAST_RESISTED handling (mac:7533-7548).
     -- Only a landed cast (CAST_SUCCESS) arms the per-slot timer — a resisted-twice or
@@ -346,29 +383,34 @@ local function mezMobs(mobID, slotIndex)
 
         if result == 'CAST_SUCCESS' then
             _state.timers['mezTimer' .. slotIndex] = mq.gettime() + (dur * 1000 * 0.90)
+            landed()
             return
         elseif result == 'CAST_IMMUNE' then
+            -- AddMezImmune (mac:8218-8223): skip this mob from now on
             local ids = _state.mez.immuneIDs or ''
             if not ids:find('|' .. tostring(mobID), 1, true) then
                 _state.mez.immuneIDs = ids .. '|' .. tostring(mobID)
+                announce('r', 'MEZ Immune -> %s <- ID:%d Skipping.', mobName, mobID)
             end
-            printf('\ay[Mez] Immune -> %s (ID:%d)', mobName, mobID)
             -- AAMezImmune: remember the name for this zone (mac:7552)
             if _state.mez.aaImmune and mobName ~= tostring(mobID) then Mez.addImmuneName(mobName) end
             return
         elseif result == 'CAST_RESISTED' and stillMezzed(mobID, slotIndex, spell, dur) then
             -- Reported resisted, but the mob has our mez: it landed
+            landed()
             if _state.session.iAmABard and _cast.bardOffMezTarget then _cast.bardOffMezTarget(mobID) end
             return
         elseif result == 'CAST_RESISTED' and tryNum < 2 then
-            printf('\ay[Mez] Resisted -> %s (ID:%d), retrying', mobName, mobID)
+            announce('y', 'MEZ Resisted -> %s <- ID:%d', mobName, mobID)  -- mac:7535
             -- Enchanter only, and not on an already-tashed target (mac:7521, 7537)
             if _state.mez.mezDebuffOnResist and _state.mez.mezDebuffSpell ~= ''
                and mq.TLO.Me.Class.ShortName() == 'ENC'
                and (mq.TLO.Target.Tashed.ID() or 0) == 0 then
                 mq.delay(3000, function() return not mq.TLO.Me.SpellInCooldown() or _state.terminate end)
                 if _state.terminate then return end
-                _cast.castWhat(_state.mez.mezDebuffSpell, mobID, 'MezDebuff', 0, 0)
+                if _cast.castWhat(_state.mez.mezDebuffSpell, mobID, 'MezDebuff', 0, 0) == 'CAST_SUCCESS' then
+                    announce('y', 'MEZ Debuffed -> %s <- ID:%d', mobName, mobID)  -- mac:7543
+                end
                 mq.delay(3000, function() return not mq.TLO.Me.SpellInCooldown() or _state.terminate end)
                 if _state.terminate then return end
             end
@@ -380,7 +422,8 @@ local function mezMobs(mobID, slotIndex)
     end
 end
 
-Mez._mezMobs = mezMobs  -- for tests
+Mez._mezMobs   = mezMobs    -- for tests
+Mez._mezMobsAE = mezMobsAE  -- for tests
 
 -- Core mez loop. Port of Sub MezCheck / DoMezStuff (kissassist.mac:8074 / 7256).
 -- sentFrom: 'CheckForCombat' | 'Combat' | 'Combat1' | 'CombatCast' | 'CheckBeforeCombat'
@@ -497,13 +540,13 @@ function Mez.check(sentFrom)
         if (mob.Body.Name() or '') == 'Giant' then goto continue_mez end
 
         -- On this zone's MezImmune list (mac:7372-7380). The mac broadcasts this
-        -- once a minute per slot; here it prints once a minute per mob.
+        -- once a minute per slot; here it's once a minute per mob.
         if Mez.isImmuneName(mob.CleanName()) then
             local seen = _state.mez.immuneNotified
             local now  = mq.gettime()
             if (seen[mobID] or 0) <= now then
                 seen[mobID] = now + 60000
-                printf('\ay[Mez] MEZ Immune Detected -> %s <- ID:%s', mob.CleanName() or '', tostring(mobID))
+                announce('r', 'MEZ Immune Detected -> %s <- ID:%s', mob.CleanName() or '', tostring(mobID))
             end
             goto continue_mez
         end

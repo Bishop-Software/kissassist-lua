@@ -404,6 +404,12 @@ local unitTests = {
         clearModules = { 'modules.mez', 'modules.config' },
     },
     {
+        name         = 'test_mez_announce',
+        path         = 'tests.unit.test_mez_announce',
+        useMock      = true,
+        clearModules = { 'modules.mez', 'modules.config' },
+    },
+    {
         name         = 'test_stuck_gems',
         path         = 'tests.unit.test_stuck_gems',
         useMock      = true,
