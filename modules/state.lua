@@ -378,6 +378,7 @@ local State = {
         immuneList     = '',     -- MezImmune names for this zone, comma-separated (Info INI)
         aaImmune       = false,  -- AAMezImmune: add a mob that's immune to the list
         immuneNotified = {},     -- [mobID] = mq.gettime() before which "MEZ Immune Detected" is quiet
+        mezCount       = {},     -- [slot] = { id = mobID, n = times mezzed }: MEZZING vs ReMEZZING (mac MezCount)
         mobCount       = 0,
         mobAECount     = 0,
         aeClosest      = 0,
