@@ -320,6 +320,31 @@ function M.run(TH, MockMQ)
     TH.assert_true(not ok and msg == 'noplugin', 'UseMQ2Melee without the plugin -> noplugin')
     TH.assert_eq(#cfg.sets, 0, 'UseMQ2Melee without the plugin: nothing saved')
 
+    -- DanNetOn: the .mac DanNet relay, only on with MQ2DanNet loaded (#395 follow-up)
+    local dannet = true
+    MockMQ.set('TLO.Plugin', function(name)
+        return { IsLoaded = function() return name == 'MQ2DanNet' and dannet end }
+    end)
+    TH.assert_false(state.session.danNetOn, 'DanNetOn defaults off in State')
+    cfg.reset()
+    ok = Control.set('DanNetOn', true, { section = 'General', save = true })
+    TH.assert_true(ok and state.session.danNetOn == true, 'DanNetOn on with MQ2DanNet loaded')
+    TH.assert_eq(cfg.last(), 'General/DanNetOn=1', 'DanNetOn on saved as 1')
+    ok = Control.set('DanNetOn', 'off', { section = 'General', save = true })
+    TH.assert_true(ok and state.session.danNetOn == false, 'DanNetOn off')
+    TH.assert_eq(cfg.last(), 'General/DanNetOn=0', 'DanNetOn off saved as 0')
+    ok, msg = Control.set('DanNetOn', 'maybe')
+    TH.assert_true(not ok and msg == 'badvalue', 'DanNetOn maybe -> badvalue')
+    dannet = false
+    cfg.reset()
+    ok, msg = Control.set('DanNetOn', true, { section = 'General', save = true })
+    TH.assert_true(not ok and msg == 'nodannet', 'DanNetOn without MQ2DanNet -> nodannet')
+    TH.assert_false(state.session.danNetOn, 'DanNetOn without MQ2DanNet: stays off')
+    TH.assert_eq(#cfg.sets, 0, 'DanNetOn without MQ2DanNet: nothing saved')
+    ok = Control.set('DanNetOn', false)
+    TH.assert_true(ok, 'DanNetOn off works without MQ2DanNet')
+    MockMQ.set('TLO.Plugin', function() return { IsLoaded = function() return true end } end)
+
     -- ── Control.setEntries: the GUI's list editors ──────────────────────────
     local reloads = {}
     local function note(what) reloads[#reloads + 1] = what end
