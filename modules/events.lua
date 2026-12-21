@@ -412,8 +412,8 @@ local function onGainSomething(_, text)
         require('modules.pull').levelGained()
     end
     -- Tell the group (mac:11392-11404). The mac only does this with a chat relay
-    -- on (EQBC/IRC/DanNet); in the port that's DanNet.
-    if _comms and state.session.danNetOn then
+    -- on (EQBC/IRC/DanNet); in the port that's the actor mailbox, always there (#395).
+    if _comms then
         local me = mq.TLO.Me.Name() or ''
         if t:find('ability point', 1, true) then
             _comms.announce(string.format('%s gained an AA, now has %d unspent', me, mq.TLO.Me.AAPoints() or 0))

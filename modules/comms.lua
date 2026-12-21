@@ -175,6 +175,12 @@ local function onMessage(message)
     elseif msgType == 'CHATRELAY' then
         onChatRelay(data)
 
+    elseif msgType == 'ANNOUNCE' then
+        -- Comms.announce from a box in our group/raid. Skipped when it also went
+        -- out over DanNet (/dgtell shows it here already).
+        if data.viaDanNet or not inMyGroupOrRaid(data.from or '') then return end
+        printf('\aw[%s] \a%s%s', tostring(data.from), tostring(data.color or 'w'), tostring(data.msg or ''))
+
     elseif msgType == 'PULL' then
         local mob  = data.mob  or '?'
         local dist = data.dist or 0
@@ -249,22 +255,27 @@ function Comms.broadcastBuffState()
     _utils.debug('comms', 'broadcastBuffState: id=%s buffs=%d', tostring(mq.TLO.Me.ID()), count)
 end
 
--- Group-visible announcement mirroring .mac Sub BroadCast (mac:12820).
--- EQBC is deprecated in the Lua port (see events.lua) — cross-char comms go over
--- DanNet + Lua actors — so this uses /dgtell all when DanNet has peers, else a
--- local /echo. `color` is an MQ colour letter (o=orange, g=green, w=white, ...);
--- default 'w'. `\a<letter>` is the MQ colour escape (\a is the bell byte 0x07).
+-- Group-visible announcement mirroring .mac Sub BroadCast (mac:12821), #395.
+-- Printed here and sent over actors as ANNOUNCE; the kissassist-lua boxes in our
+-- group/raid print it as [sender] msg. With DanNetOn and DanNet peers it also
+-- goes out as /dgtell all, what the mac sends (mac:14590-14605), so .mac boxes
+-- see it; the actor message is then flagged so Lua boxes don't print it twice.
+-- `color` is an MQ colour letter (o=orange, g=green, w=white, ...); default 'w'.
+-- `\a<letter>` is the MQ colour escape (\a is the bell byte 0x07).
 function Comms.announce(msg, color)
     color = color or 'w'
+    msg   = tostring(msg or '')
 
     local peerCount = _state.session.danNetOn
                       and mq.TLO.Plugin('MQ2DanNet')()
                       and (mq.TLO.DanNet.PeerCount() or 0)
                       or 0
-    if peerCount > 0 then
+    local viaDanNet = peerCount > 0
+
+    printf('\a%s%s', color, msg)
+    if _actor then _actor:send(payload('ANNOUNCE', { msg = msg, color = color, viaDanNet = viaDanNet })) end
+    if viaDanNet then
         mq.cmdf('/dgtell all \a%s %s \aw', color, msg)
-    else
-        mq.cmd('/echo ' .. msg)
     end
 end
 

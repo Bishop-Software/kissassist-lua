@@ -34,7 +34,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_charm.lua` | `Charm.init` (charm-class flag, INI defaults) and charm helpers |
 | `unit/test_buffs.lua` | `State.buffs` fields for the BUFFSTATE actor system (#113) |
 | `unit/test_healing_rez.lua` | Rez spells extracted from `[Heals]` into the auto-rez list; `Heal.loadList('Heals')` run again (a GUI edit) rebuilds the lists rather than appending |
-| `unit/test_comms_announce.lua` | `Comms.announce` uses `/dgtell` only with DanNet on and peers present, else `/echo` |
+| `unit/test_comms_announce.lua` | `Comms.announce` prints locally and sends an actor `ANNOUNCE` (receivers in the group/raid print it); `/dgtell all` only with DanNetOn and peers, then flagged so Lua boxes don't print it twice |
 | `unit/test_merc.lua` | Merc "never assists" regression: `Mercenary.State` handling |
 | `unit/test_camp_toggle.lua` | Movement modes (#362): `Control.setMode` manual / camp (here, resume, no camp) / chase, `group` and `others` broadcasts (`CAMP`, `CAMPON`, `CAMPOFF`, `STAY`, `CHASE`); the `/kactl mode` parser and command; `/makecamphere`, `/stayhere` (others only), `/chaseme` (others only), `/trackmedown`, `/campon` / `/campoff` gone; received group messages (STAY stops, CHASE turns camp off, outside the group ignored); DanNet relay as `/waithere` / `/chase on`; `${KissAssist.Mode}` |
 | `unit/test_bard_aa_ready.lua` | Bard `castWhat` with an AA on cooldown: direct-cast senders (Regenother, Buffs) return `CAST_RECOVER` without stopping the medley or sending `/alt act`; queued senders aren't queued until it's ready |
