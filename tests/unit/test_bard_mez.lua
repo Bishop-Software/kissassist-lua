@@ -119,11 +119,20 @@ function M.run(TH, MockMQ)
     TH.assert_true(MockMQ.cmdCalled('/stopcast'), 'bard mez, Casting.ID stuck: the song is stopped')
     TH.assert_true(MockMQ.cmdCalled('/squelch /target id 400'), 'bard mez, Casting.ID stuck: back to the kill target')
 
+    -- ── Bard charm is cast directly too (#390) ──────────────────────────────
+    seed()
+    songResult, resistedName = 'CAST_RESISTED', 'Charm Song'
+    r = Cast.castWhat('Charm Song', ADD, 'CharmMobs')
+    TH.assert_eq(r, 'CAST_RESISTED', 'bard charm resisted: castWhat reports CAST_RESISTED')
+    TH.assert_eq(order(), 'pause,resume', 'bard charm: medley paused and resumed, not queued')
+    TH.assert_true(MockMQ.cmdMatched('^/cast "Charm Song"'), 'bard charm: cast directly with /cast')
+    TH.assert_false(MockMQ.cmdCalled('/squelch /target id 400'), 'bard charm: stays on the mob (not a mez)')
+    songResult, resistedName = 'CAST_SUCCESS', 'Slumber of the Diabolist Rk. II'
+
     -- ── Other urgent bard casts are still queued ────────────────────────────
     seed()
-    Cast.castWhat('Charm Song', ADD, 'CharmMobs')
-    TH.assert_eq(order(), 'queue,resume', 'bard charm: still queued through MQ2Medley')
-    TH.assert_false(MockMQ.cmdCalled('/squelch /target id 400'), 'bard charm: target left alone')
+    Cast.castWhat('Song of Healing', ADD, 'SingleHeal')
+    TH.assert_eq(order(), 'queue,resume', 'bard heal: still queued through MQ2Medley')
 
     -- ── bardOffMezTarget ────────────────────────────────────────────────────
     seed()

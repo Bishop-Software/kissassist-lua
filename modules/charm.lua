@@ -419,6 +419,16 @@ function Charm.cast(mobId, timerIdx)
         local result = _cast.castWhat(spell, mobId, 'CharmMobs', 0, 0) or ''
         charmFail = charmFail + 1
 
+        -- A landed charm makes the mob our pet: confirm it, so a missed resist line
+        -- can't announce JUST CHARMED and arm the slot timer on a free mob (#390).
+        if result == 'CAST_SUCCESS' then
+            mq.delay(1000, function() return (mq.TLO.Me.Pet.ID() or 0) == mobId end)
+            if (mq.TLO.Me.Pet.ID() or 0) ~= mobId then
+                _utils.debug('charm', 'Charm.cast: CAST_SUCCESS but ID:%d is not our pet — resisted', mobId)
+                result = 'CAST_RESISTED'
+            end
+        end
+
         if result == 'CAST_SUCCESS' then
             local tag = isRecharm and 'JUST RECHARMED' or 'JUST CHARMED'
             _comms.announce(string.format('[Kiss] %s -> %s on %s (ID:%d)',
