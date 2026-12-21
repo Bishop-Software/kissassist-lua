@@ -257,6 +257,21 @@ local SPECIAL = {
         require('modules.movement').resolveStickHow()  -- MQ2Melee does its own sticking
         return tostring(n)
     end,
+    -- [General] DanNetOn: the DanNet relay for .mac boxes (#395). Only on with
+    -- MQ2DanNet loaded, as at startup (Buffs.init).
+    danneton = function(value)
+        local on
+        if type(value) == 'boolean' then on = value
+        else
+            local v = tostring(value or ''):lower()
+            if v == '1' or v == 'on' then on = true
+            elseif v == '0' or v == 'off' or v == '' then on = false
+            else return nil, 'badvalue' end
+        end
+        if on and mq.TLO.Plugin('MQ2DanNet').IsLoaded() ~= true then return nil, 'nodannet' end
+        _state.session.danNetOn = on
+        return on and '1' or '0'
+    end,
 }
 
 -- Set a variable: Control.set(name, value, opts) -> ok, msg, info.
@@ -269,7 +284,8 @@ local SPECIAL = {
 -- On success info = { field, old, value, now, on }: value is what was set, now
 -- the field after the side effects (TargetSwitchingOn stays off for a non-MA).
 -- GroupWatch settings return { shown }; SPECIAL ones { value, now } (the text saved).
--- On failure msg is 'unknown', 'unsupported', 'badvalue' or 'noplugin' (UseMQ2Melee).
+-- On failure msg is 'unknown', 'unsupported', 'badvalue', 'noplugin' (UseMQ2Melee)
+-- or 'nodannet' (DanNetOn).
 -- 'waithere' stops chasing and returning to camp (mac:8473-8477).
 function Control.set(name, value, opts)
     opts = opts or {}
@@ -666,6 +682,7 @@ local SET_ERRORS = {
     unsupported = 'not supported in the Lua port',
     badvalue    = 'bad value',
     noplugin    = 'MQ2Melee plugin is not loaded',
+    nodannet    = 'MQ2DanNet plugin is not loaded',
 }
 
 Control.verb('set', 'set <name> <value>|toggle [save]', function(words)

@@ -82,6 +82,21 @@ function Settings.drawControls()
     pauseToggle('Warn on Aggro While Paused', 'warnAggroWhilePaused', 'WarnAggroWhilePaused',
         'Warn and beep (every 10s) when something has aggro while paused')
 
+    -- DanNet relay for .mac boxes (#395); off by default
+    ImGui.Spacing()
+    ImGui.Separator()
+    checkbox('DanNet Relay for .mac Boxes', s.session.danNetOn, function(v)
+        local _, err = set('General', 'DanNetOn', v)
+        if err == 'nodannet' then
+            printf('\ayMQ2DanNet plugin is not loaded. Load it with /plugin mq2dannet first.')
+        end
+    end)
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Also send to kissassist.mac boxes over DanNet: announcements (/dgtell all),\n'
+            .. 'camp/chase commands (/dgge), the KissAssist_Buffs.ini buff list and pet buff\n'
+            .. 'queries. kissassist-lua boxes talk over actors either way. Needs MQ2DanNet. (DanNetOn)')
+    end
+
     -- The mac's commands still work but are deprecated (#363)
     ImGui.Spacing()
     ImGui.Separator()
