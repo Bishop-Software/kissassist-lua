@@ -978,14 +978,13 @@ function Buffs.checkBuffs(forceGroup)
                 if count > 0 and p4 == 'alias' then
                     if p5 == 'BEGFORITEMS' then
                         if (mq.TLO.FindItemCount('=' .. spellToCast)() or 0) < count then
-                            mq.cmd(string.format('/bc KABeg for %s %s 0',
-                                mq.TLO.Me.CleanName() or '', p5))
+                            -- over actors, DanNet too for .mac boxes (#399; mac:4381 BroadCast)
+                            if _comms then _comms.broadcast('BEG', { what = p5 }) end
                             timers_i[0] = os.clock() + 900
                         end
                     elseif p5 == 'BEGFORBUFFS' then
                         if (mq.TLO.Me.Buff(spellToCast).ID() or 0) == 0 then
-                            mq.cmd(string.format('/bc KABeg for %s %s 0',
-                                mq.TLO.Me.CleanName() or '', p5))
+                            if _comms then _comms.broadcast('BEG', { what = p5 }) end  -- mac:4386
                             timers_i[0] = os.clock() + 900
                         end
                     else
@@ -1450,7 +1449,8 @@ function Buffs.checkPetBuffs()
             end
         elseif part1 == 'pettoys' and part2 == 'begfor' then
             if (_petBegTimers[i] or 0) <= os.clock() then
-                mq.cmd(string.format('/bc PetToysPlease %s', mq.TLO.Me.Pet.Name() or ''))
+                -- over actors, DanNet too for .mac boxes (#399; mac:5502 BroadCast)
+                if _comms then _comms.broadcast('PETTOYS', { pet = mq.TLO.Me.Pet.Name() or '' }) end
                 _petBegTimers[i] = os.clock() + 90
                 _state.buffs.kaPetBegActive = true
             end

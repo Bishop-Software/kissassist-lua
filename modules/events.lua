@@ -478,6 +478,9 @@ local function onKABegCheck(_, who, what, _)
                 end
 
                 local listEntry = what .. ':' .. who .. ':' .. tostring(bcx)
+                -- Already queued: with DanNetOn the same beg comes as an actor
+                -- message and as a /dgtell chat line (#399).
+                if ('|' .. state.buffs.kaBegForList .. '|'):find('|' .. listEntry .. '|', 1, true) then break end
                 state.buffs.kaBegActive = true
                 if state.buffs.kaBegForList == '' then
                     state.buffs.kaBegForList = listEntry
@@ -521,6 +524,8 @@ local function onPetToysPlease(_, petName)
     if not petName or petName == '' or petName:find('null') then return end
     local isGroup = petName:upper() == 'GROUP'
     if not isGroup and (not mq.TLO.Spawn('pet ' .. petName).ID() or mq.TLO.Spawn('pet ' .. petName).ID() == 0) then return end
+    -- Already queued (actor message plus /dgtell line with DanNetOn, #399)
+    if ('|' .. state.buffs.kaBegForPetList .. '|'):find('|' .. petName .. '|', 1, true) then return end
     state.buffs.kaPetBegActive = true
     if state.buffs.kaBegForPetList == '' then
         state.buffs.kaBegForPetList = petName
@@ -546,20 +551,16 @@ local function onYouGotTell(_, fwho, swhat)
     printf('====> %s Sent you a Tell: %s <====', fwho, tostring(swhat))
 end
 
--- EQBC cross-char relay stubs (EQBC is replaced by Lua actors in the port)
-local function onEQBCIRC()
-    utils.debug('comms', 'EQBCIRC (stub — EQBC deprecated)')
-    state.combat.eventFlag = true
-end
-
 -- Guild/fellowship chat relay to the other KissAssist characters over actors
--- (Event_GUEQBC / Event_FSEQBC, mac:11589-11607); gated by [General] ChatRelay.
-local function onGUEQBC(_, speaker, text)
+-- (the mac's Event_GUEQBC / Event_FSEQBC over EQBC, mac:11589-11607); gated by
+-- [General] ChatRelay. The mac's EQBCIRC event isn't ported: EQBC is replaced by
+-- actors (#399).
+local function onGuildChat(_, speaker, text)
     state.combat.eventFlag = true
     if _comms then _comms.relayChat('guild', speaker, text) end
 end
 
-local function onFSEQBC(_, speaker, text)
+local function onFellowshipChat(_, speaker, text)
     state.combat.eventFlag = true
     if _comms then _comms.relayChat('fellowship', speaker, text) end
 end
@@ -694,9 +695,8 @@ local EVENT_DEFS = {
     { 'PetSusStateSub',  "#*# tells you, 'I live again...'#*#",                 onPetSusStateSub },
     { 'PetToysPlease',   '#*#PetToysPlease #1#',                                onPetToysPlease  },
     { 'YouGotTell',      '#1# tells you, #2#',                                  onYouGotTell     },
-    { 'EQBCIRC',         '<#1#> #2#',                                            onEQBCIRC        },
-    { 'FSEQBC',          '#1# tells the fellowship, #2#',                        onFSEQBC         },
-    { 'GUEQBC',          '#1# tells the guild, #2#',                             onGUEQBC         },
+    { 'FellowshipChat',  '#1# tells the fellowship, #2#',                        onFellowshipChat },
+    { 'GuildChat',       '#1# tells the guild, #2#',                             onGuildChat      },
     { 'KTDismount',      '[MQ2] KTDismount#*#',                                  onKTDismount     },
     { 'TaskUpdate',      'Your task |#1#| has been updated#*#',                  onTaskUpdate     },
     { 'MLogOff',         '#*#KissAssist Debug Off Marker!',                      onMLogOff        },
@@ -722,6 +722,16 @@ function Events.doCastEvents()
     -- MQ2Lua runs LuaJIT, where the global unpack is correct (no table.unpack).
     ---@diagnostic disable-next-line: deprecated
     if #CAST_NAMES > 0 then mq.doevents(unpack(CAST_NAMES)) end
+end
+
+-- Beg requests from another kissassist-lua box over actors (Comms BEG / PETTOYS,
+-- #399): the same handlers as the KABegCheck / PetToysPlease chat events.
+function Events.kaBeg(who, what)
+    if state then onKABegCheck(nil, who, what, '0') end
+end
+
+function Events.petToys(petName)
+    if state then onPetToysPlease(nil, petName) end
 end
 
 function Events.unregister()

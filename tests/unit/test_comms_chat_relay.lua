@@ -1,5 +1,5 @@
 -- tests/unit/test_comms_chat_relay.lua
--- #243: guild/fellowship chat relay over actors (Event_GUEQBC / Event_FSEQBC,
+-- #243: guild/fellowship chat relay over actors (GuildChat / FellowshipChat; mac Event_GUEQBC / Event_FSEQBC,
 -- mac:11589-11607), gated by [General] ChatRelay 1 guild / 2 fellowship / 3 both.
 local M = {}
 
