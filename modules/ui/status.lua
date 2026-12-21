@@ -50,8 +50,9 @@ function Status.drawStatus()
     elseif s.heal.petMedding then
         combatLabel, cr, cg, cb = 'HEALING PET', 0.4, 0.8, 1.0
     elseif s.session.chaseAssist then
-        local who = (s.movement.whoToChase or ''):sub(1, 10)
-        combatLabel, cr, cg, cb = 'CHASING ' .. who, 0.8, 0.6, 1.0
+        -- The chase target's name goes on the Target row, so a long name
+        -- doesn't run into the Burn column.
+        combatLabel, cr, cg, cb = 'CHASING',   0.8, 0.6, 1.0
     else
         combatLabel, cr, cg, cb = 'IDLE',      0.4, 1.0, 0.4
     end
@@ -80,7 +81,14 @@ function Status.drawStatus()
     if aggroID > 0 then
         targetName = (mq.TLO.Spawn(aggroID).CleanName() or ''):sub(1, 14)
     end
-    ImGui.Text('Target: ' .. targetName)
+    if targetName == '' and s.session.chaseAssist then
+        -- Not fighting anything: show who we're chasing, in the CHASING colour.
+        ImGui.Text('Target:')
+        ImGui.SameLine()
+        ImGui.TextColored(0.8, 0.6, 1.0, 1.0, (s.movement.whoToChase or ''):sub(1, 14))
+    else
+        ImGui.Text('Target: ' .. targetName)
+    end
     ImGui.SameLine(C2)
     ImGui.Text('Mobs: ' .. tostring(s.combat.mobCount or 0))
     ImGui.SameLine(C3)
