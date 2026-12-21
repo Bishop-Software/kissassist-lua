@@ -1,27 +1,35 @@
 -- tests/unit/test_comms_announce.lua
--- Regression test for the broadcast parse-error bug: rez/cure announcements went
--- out as `/bc o "msg"`, which EQBC cannot parse. EQBC is deprecated in the Lua
--- port, so Comms.announce routes over DanNet (/dgtell all) when peers are present,
--- else a local /echo. Mirrors .mac Sub BroadCast (mac:12820).
+-- Comms.announce (mac Sub BroadCast, mac:12821) goes over Lua actors (#395): the
+-- line is printed locally and sent as an ANNOUNCE actor message, which the
+-- kissassist-lua boxes in our group/raid print. With DanNetOn and DanNet peers it
+-- also goes out as /dgtell all for .mac boxes, flagged so Lua boxes don't print
+-- it twice. Never an EQBC /bc (the original parse-error bug).
 --
--- \a in a Lua string is the bell byte (0x07) — that IS the MQ colour escape, so
--- '\ao' == an orange colour code and the DanNet assertions below use it literally.
+-- \a in a Lua string is the bell byte (0x07): that IS the MQ colour escape, so
+-- '\ao' is an orange colour code and the assertions below use it literally.
 local M = {}
 
 function M.run(TH, MockMQ)
     TH.setSuite('test_comms_announce')
 
-    -- Comms requires 'actors' at load; stub it so Comms.init can register a mailbox
-    -- without the live actor system.
-    package.loaded['actors'] = { register = function() return { send = function() end } end }
+    -- Comms requires 'actors' at load: stub it, keeping what is sent and the
+    -- mailbox's receive handler.
+    local sent, handler = {}, nil
+    package.loaded['actors'] = {
+        register = function(_, cb)
+            handler = cb
+            return { send = function(_, msg) sent[#sent + 1] = msg end }
+        end,
+    }
     package.loaded['modules.comms'] = nil
     local Comms = require('modules.comms')
 
     local state = { session = { danNetOn = false } }
+    local printed = {}
+    local realPrintf = printf
+    printf = function(fmt, ...) printed[#printed + 1] = string.format(fmt, ...) end  -- luacheck: ignore 121
 
-    -- Program which plugins/TLOs are "present". Plugin is invoked as
-    -- mq.TLO.Plugin(name)() — a double call — so the inner result must itself be
-    -- callable (return a function, matching the TLO proxy).
+    -- Plugin is called as mq.TLO.Plugin(name)(), so the inner result must be callable.
     local function setEnv(opts)
         MockMQ.reset()
         MockMQ.set('TLO.Plugin', function(name)
@@ -29,45 +37,88 @@ function M.run(TH, MockMQ)
             return function() return loaded end
         end)
         MockMQ.set('TLO.DanNet.PeerCount', opts.peers or 0)
+        MockMQ.set('TLO.Me.CleanName', 'Cleric')
         state.session.danNetOn = opts.danNetOn or false
+        sent, printed = {}, {}
     end
 
-    -- Comms.init probes mq.TLO.Plugin('MQ2DanNet')(), so seed a benign env first.
     setEnv({})
     Comms.init(state, { debug = function() end })
+    TH.assert_true(type(handler) == 'function', 'init: mailbox handler registered')
 
-    -- 1. DanNet with peers → /dgtell all with an MQ colour code ------------------
-    setEnv({ danNetOn = true, danNetLoaded = true, peers = 3 })
-    Comms.announce('CURING: >> TestTank << with Pure Blood', 'o')
-    TH.assert_true(MockMQ.cmdCalled('/dgtell all \ao CURING: >> TestTank << with Pure Blood \aw'),
-        'DanNet peers → /dgtell all with colour')
-    TH.assert_false(MockMQ.cmdMatched('/bc '), 'never emits an EQBC /bc command')
-
-    -- 2. Neither connected → local /echo fallback --------------------------------
+    -- ── Sending ────────────────────────────────────────────────────────────
+    -- 1. No DanNet: printed locally and sent over actors, no DanNet command.
     setEnv({})
-    Comms.announce('BATTLE REZZED =>> TestTank <<=', 'o')
-    TH.assert_true(MockMQ.cmdCalled('/echo BATTLE REZZED =>> TestTank <<='),
-        'no DanNet → /echo fallback')
+    Comms.announce('CURING: >> TestTank << with Pure Blood', 'o')
+    TH.assert_eq(printed[1], '\aoCURING: >> TestTank << with Pure Blood', 'printed locally in colour')
+    TH.assert_eq(#sent, 1, 'sent one actor message')
+    TH.assert_eq(sent[1] and sent[1].msgType, 'ANNOUNCE', 'actor message type ANNOUNCE')
+    TH.assert_eq(sent[1] and sent[1].msg, 'CURING: >> TestTank << with Pure Blood', 'actor message carries the line')
+    TH.assert_eq(sent[1] and sent[1].color, 'o', 'actor message carries the colour')
+    TH.assert_eq(sent[1] and sent[1].from, 'Cleric', 'actor message carries the sender')
+    TH.assert_false(sent[1] and sent[1].viaDanNet, 'not flagged as sent over DanNet')
+    TH.assert_eq(#MockMQ.calls(), 0, 'no DanNet: no slash command (no /dgtell, /echo or /bc)')
 
-    -- 3. DanNet enabled but zero peers → /echo (not a silent /dgtell) ------------
+    -- 2. DanNetOn with peers: also /dgtell all for .mac boxes; the actor message is flagged.
+    setEnv({ danNetOn = true, danNetLoaded = true, peers = 3 })
+    Comms.announce('BATTLE REZZED =>> TestTank <<=', 'o')
+    TH.assert_true(MockMQ.cmdCalled('/dgtell all \ao BATTLE REZZED =>> TestTank <<= \aw'),
+        'DanNetOn with peers: /dgtell all with colour')
+    TH.assert_true(sent[1] and sent[1].viaDanNet == true, 'DanNetOn with peers: actor message flagged viaDanNet')
+    TH.assert_eq(#printed, 1, 'DanNetOn with peers: still printed locally')
+    TH.assert_false(MockMQ.cmdMatched('/bc '), 'never an EQBC /bc command')
+
+    -- 3. DanNetOn but no peers: no /dgtell, not flagged.
     setEnv({ danNetOn = true, danNetLoaded = true, peers = 0 })
     Comms.announce('REZZED =>> TestTank <<=', 'o')
-    TH.assert_true(MockMQ.cmdCalled('/echo REZZED =>> TestTank <<='),
-        'DanNet with 0 peers → /echo fallback')
+    TH.assert_false(MockMQ.cmdMatched('/dgtell'), 'DanNet with 0 peers: no /dgtell')
+    TH.assert_false(sent[1] and sent[1].viaDanNet, 'DanNet with 0 peers: not flagged')
 
-    -- 4. danNetOn flag off (plugin present) → /echo, not /dgtell -----------------
-    setEnv({ danNetLoaded = true, peers = 3 })  -- danNetOn stays false
+    -- 4. DanNet peers but DanNetOn off: actors only.
+    setEnv({ danNetLoaded = true, peers = 3 })
     Comms.announce('REZZED =>> TestBard <<=', 'o')
-    TH.assert_true(MockMQ.cmdCalled('/echo REZZED =>> TestBard <<='),
-        'danNetOn=false → /echo even with peers')
+    TH.assert_false(MockMQ.cmdMatched('/dgtell'), 'DanNetOn=0: no /dgtell even with peers')
+    TH.assert_eq(#sent, 1, 'DanNetOn=0: sent over actors')
 
-    -- 5. Default colour is white when omitted ------------------------------------
-    setEnv({ danNetOn = true, danNetLoaded = true, peers = 2 })
+    -- 5. Default colour is white.
+    setEnv({})
     Comms.announce('plain message')
-    TH.assert_true(MockMQ.cmdCalled('/dgtell all \aw plain message \aw'),
-        'omitted colour defaults to w')
+    TH.assert_eq(printed[1], '\awplain message', 'omitted colour defaults to w')
+    TH.assert_eq(sent[1] and sent[1].color, 'w', 'actor message: default colour w')
 
-    -- Cleanup so later suites re-require real modules.
+    -- ── Receiving ──────────────────────────────────────────────────────────
+    local function receive(content) if handler then handler({ content = content }) end end
+    local function inGroup(names)
+        MockMQ.set('TLO.Group.Member', function(name)
+            return { Index = function() return names[name] and 1 or 0 end }
+        end)
+    end
+
+    -- 6. From a box in our group: printed as [sender] msg.
+    setEnv({})
+    inGroup({ Healer = true })
+    receive({ msgType = 'ANNOUNCE', from = 'Healer', msg = 'JUST MEZZED -> Slumber on an add:500', color = 'g' })
+    TH.assert_eq(printed[1], '\aw[Healer] \agJUST MEZZED -> Slumber on an add:500', 'group member: printed with sender')
+
+    -- 7. From a box in another group on this machine: ignored.
+    setEnv({})
+    inGroup({})
+    receive({ msgType = 'ANNOUNCE', from = 'Stranger', msg = 'hello', color = 'w' })
+    TH.assert_eq(#printed, 0, 'not in group/raid: not printed')
+
+    -- 8. Flagged viaDanNet: /dgtell shows it already, not printed again.
+    setEnv({})
+    inGroup({ Healer = true })
+    receive({ msgType = 'ANNOUNCE', from = 'Healer', msg = 'hello', color = 'w', viaDanNet = true })
+    TH.assert_eq(#printed, 0, 'viaDanNet: not printed twice')
+
+    -- 9. Our own echo: ignored.
+    setEnv({})
+    inGroup({ Cleric = true })
+    receive({ msgType = 'ANNOUNCE', from = 'Cleric', msg = 'hello', color = 'w' })
+    TH.assert_eq(#printed, 0, 'own message: not printed twice')
+
+    printf = realPrintf  -- luacheck: ignore 121
     package.loaded['actors']        = nil
     package.loaded['modules.comms'] = nil
 end
