@@ -209,6 +209,78 @@ function M.run(TH, MockMQ)
     -- Relationship: timer point < recharm threshold (10% < 90%)
     TH.assert_true(dur60 * 0.10 < dur60 * 0.90,
         'early-return threshold < recharm timer (10% < 90%)')
+
+    -- -----------------------------------------------------------------------
+    -- Suite 6: Charm.cast results (#390). A CAST_SUCCESS only counts when the
+    -- mob became our pet; resisted / immune results are handled.
+    -- -----------------------------------------------------------------------
+    package.loaded['modules.charm'] = nil
+    local Charm6 = require('modules.charm')
+    local MOB = 700
+    local st6 = makeState()
+    local said, results, casts = {}, {}, 0
+    local cast6  = { castWhat = function()
+        casts = casts + 1
+        return table.remove(results, 1) or 'CAST_SUCCESS'
+    end }
+    local comms6 = { announce = function(msg) said[#said + 1] = msg end }
+    setupInitMocks(MockMQ, 'BRD')
+    Charm6.init(st6, makeUtils(), cast6, {}, {}, comms6)
+    st6.charm.spell = 'Charm Song'
+
+    local petID = 0  -- what Me.Pet.ID() returns; a function of casts when set below
+    local function cseed()
+        MockMQ.reset()
+        said, results, casts = {}, {}, 0
+        st6.charm.count[1], st6.charm.slotTimers[1], st6.charm.immuneIds = 0, 0, ''
+        MockMQ.set('TLO.Me.Combat', false)
+        MockMQ.set('TLO.Target.ID', MOB)
+        MockMQ.set('TLO.Target.BuffsPopulated', true)
+        MockMQ.set('TLO.Target.Buff', function() return function() return nil end end)
+        MockMQ.set('TLO.Target.CleanName', 'a wolf')
+        MockMQ.set('TLO.Spell', function() return { Duration = { TotalSeconds = function() return 60 end } } end)
+        MockMQ.set('TLO.Me.Pet.ID', function() return type(petID) == 'function' and petID() or petID end)
+    end
+    local function saidHas(text)
+        for _, m in ipairs(said) do if m:find(text, 1, true) then return true end end
+        return false
+    end
+
+    -- Landed: the mob is our pet.
+    cseed()
+    petID = MOB
+    Charm6.cast(MOB, 1)
+    TH.assert_true(saidHas('JUST CHARMED'), 'charm landed (mob is our pet): JUST CHARMED')
+    TH.assert_eq(st6.charm.count[1], 1, 'charm landed: count 1')
+    TH.assert_true(st6.charm.slotTimers[1] > 0, 'charm landed: slot timer set')
+    TH.assert_eq(casts, 1, 'charm landed: cast once')
+
+    -- CAST_SUCCESS but the mob never became our pet: a resist, retried once.
+    cseed()
+    petID = 0
+    Charm6.cast(MOB, 1)
+    TH.assert_false(saidHas('JUST CHARMED'), 'success without pet: no JUST CHARMED')
+    TH.assert_true(saidHas('CHARM Resisted'), 'success without pet: CHARM Resisted')
+    TH.assert_eq(st6.charm.slotTimers[1], 0, 'success without pet: no slot timer')
+    TH.assert_eq(casts, 2, 'success without pet: retried once')
+
+    -- No pet after the first cast, pet after the retry.
+    cseed()
+    petID = function() return casts >= 2 and MOB or 0 end
+    Charm6.cast(MOB, 1)
+    TH.assert_true(saidHas('CHARM Resisted') and saidHas('JUST CHARMED'), 'first missed, retry landed: resisted then JUST CHARMED')
+    TH.assert_true(st6.charm.slotTimers[1] > 0, 'retry landed: slot timer set')
+
+    -- A real resist then immune (the bard's result now reaches Charm.cast).
+    cseed()
+    petID = 0
+    results = { 'CAST_RESISTED', 'CAST_IMMUNE' }
+    Charm6.cast(MOB, 1)
+    TH.assert_true(saidHas('CHARM Resisted') and saidHas('CHARM IMMUNE'), 'resisted then immune: both announced')
+    TH.assert_true(st6.charm.immuneIds:find('|700', 1, true) ~= nil, 'immune: mob added to the charm immune IDs')
+    TH.assert_false(saidHas('JUST CHARMED'), 'resisted then immune: no JUST CHARMED')
+
+    package.loaded['modules.charm'] = nil
 end
 
 return M

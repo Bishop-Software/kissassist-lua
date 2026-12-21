@@ -18,7 +18,7 @@ local LANDED_NO_EFFECT = { CAST_IMMUNE = true, CAST_RESISTED = true, CAST_TAKEHO
 -- sentFrom values that require immediate interrupt + blocking wait in queueCast.
 local BARD_URGENT = {
     SingleHeal=true, GroupHeal=true, Cure=true,
-    BreakMez=true, CharmMobs=true,
+    BreakMez=true,
 }
 
 -- Bard mez casts. These go direct (BARD_DIRECT_CAST), not through the queue: a
@@ -38,6 +38,9 @@ local BARD_DIRECT_CAST = {
     Regenother=true, CheckEndurance=true, CastMount=true, CastMana=true,
     Mana=true, Pet=true, ['Pet-nomem']=true,
     Mez=true, MezMobs=true,
+    -- Bard charm: direct too, for the same reason as mez (a queued song reported
+    -- CAST_SUCCESS once it started, so a resist or immune never reached Charm.cast) (#390)
+    CharmMobs=true,
 }
 
 function Cast.init(s, u)
