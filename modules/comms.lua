@@ -8,7 +8,8 @@ local MAILBOX = 'kissassist'
 local _state, _utils
 local _actor = nil
 
--- Guild/fellowship chat relay (Event_GUEQBC / Event_FSEQBC, mac:11589-11607).
+-- Guild/fellowship chat relay (events GuildChat / FellowshipChat; the mac's
+-- Event_GUEQBC / Event_FSEQBC, mac:11589-11607).
 -- The mac relayed over EQBC; the port uses the actor mailbox, switched by its
 -- own [General] ChatRelay: 0 off, 1 guild, 2 fellowship, 3 both.
 local RELAY_LABEL  = { guild = 'Guild', fellowship = 'Fellowship' }
@@ -175,6 +176,14 @@ local function onMessage(message)
     elseif msgType == 'CHATRELAY' then
         onChatRelay(data)
 
+    elseif msgType == 'BEG' then
+        -- |begfor ... |alias|BEGFORBUFFS / BEGFORITEMS from another box (#399)
+        require('modules.events').kaBeg(data.from, data.what)
+
+    elseif msgType == 'PETTOYS' then
+        -- pettoys|begfor from another box's pet owner (#399)
+        require('modules.events').petToys(data.pet)
+
     elseif msgType == 'ANNOUNCE' then
         -- Comms.announce from a box in our group/raid. Skipped when it also went
         -- out over DanNet (/dgtell shows it here already).
@@ -220,6 +229,11 @@ function Comms.broadcast(msgType, data)
             mq.cmd('/dgge /waithere')
         elseif msgType == 'CHASE' then
             mq.cmdf('/dgge /chase on %s', data.who or msg.from)
+        elseif msgType == 'BEG' then
+            -- the mac's beg text; .mac buffers catch it with their KABegCheck event
+            mq.cmdf('/dgtell all KABeg for %s %s 0', msg.from, tostring(data.what))
+        elseif msgType == 'PETTOYS' then
+            mq.cmdf('/dgtell all PetToysPlease %s', tostring(data.pet))
         end
     end
 
@@ -280,7 +294,8 @@ function Comms.announce(msg, color)
 end
 
 -- Relay a guild or fellowship line to the other KissAssist characters
--- (Event_GUEQBC / Event_FSEQBC, mac:11589-11607). channel: 'guild'|'fellowship'.
+-- (GuildChat / FellowshipChat events; mac Event_GUEQBC / Event_FSEQBC,
+-- mac:11589-11607). channel: 'guild'|'fellowship'.
 function Comms.relayChat(channel, speaker, text)
     if not relayOn(channel) then return end
     speaker = tostring(speaker or '')

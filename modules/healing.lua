@@ -811,6 +811,25 @@ function Heal.writeDebuffs()
     end
 end
 
+-- Who checkCures looks at (mac:12624-12644). CuresOn=2: self only. Otherwise the
+-- boxes that wrote to this MacroQuest folder's KissAssist_Buffs.ini (.mac boxes
+-- included) plus the kissassist-lua boxes that sent DEBUFFS over actors, on any
+-- PC (#399); no duplicates. Nobody known: self.
+function Heal._cureTargetIDs(curesOnVal, buffFile, meID)
+    local idList = {}
+    if curesOnVal == 2 then return { meID } end
+    local seen = {}
+    local function addID(n)
+        n = tonumber(n)
+        if n and n > 0 and not seen[n] then seen[n] = true; idList[#idList + 1] = n end
+    end
+    local sections = mq.TLO.Ini(buffFile)() or ''
+    for id in sections:gmatch('[^|\n,]+') do addID(id) end
+    for id in pairs(_state.heal.groupDebuffs or {}) do addID(id) end
+    if #idList == 0 then idList[1] = meID end
+    return idList
+end
+
 -- Port of Sub CheckCures (mac:12596). Iterates curesArray, checks targets for matching debuffs
 -- via KissAssist_Buffs.ini (non-DanNet path), calls castWhat with sentFrom='Cure'.
 -- CuresOn: 0=off 1=everyone-in-zone 2=self-only 3=group-only.
@@ -828,19 +847,7 @@ function Heal.checkCures()
     local buffFile   = _state.session.buffFileName
     local meID       = mq.TLO.Me.ID()
 
-    -- Build target ID list (mac:12624-12644, non-DanNet path only).
-    -- CuresOn=2: self only. Otherwise read section names from KissAssist_Buffs.ini.
-    local idList = {}
-    if curesOnVal == 2 then
-        idList[1] = meID
-    else
-        local sections = mq.TLO.Ini(buffFile)() or ''
-        for id in sections:gmatch('[^|\n,]+') do
-            local n = tonumber(id)
-            if n and n > 0 then idList[#idList + 1] = n end
-        end
-        if #idList == 0 then idList[1] = meID end
-    end
+    local idList = Heal._cureTargetIDs(curesOnVal, buffFile, meID)
 
     for _, targetID in ipairs(idList) do
         local spawn     = mq.TLO.Spawn('id ' .. tostring(targetID))

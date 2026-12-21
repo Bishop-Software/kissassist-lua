@@ -186,6 +186,12 @@ local unitTests = {
         clearModules = { 'modules.comms' },
     },
     {
+        name         = 'test_beg_cures_actors',
+        path         = 'tests.unit.test_beg_cures_actors',
+        useMock      = true,
+        clearModules = { 'modules.comms', 'modules.events', 'modules.healing', 'modules.config' },
+    },
+    {
         name         = 'test_merc',
         path         = 'tests.unit.test_merc',
         useMock      = true,
