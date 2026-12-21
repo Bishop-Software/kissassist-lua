@@ -250,17 +250,23 @@ local _medleyWasPaused = false
 -- Pause the active medley before an item/AA/disc cast; stop is the only real pause MQ2Medley
 -- supports. /medley stop halts the rotation but the song already mid-cast keeps going, leaving
 -- Me.Casting.ID set — which silently blocks a following /useitem or /cast. Mirror CastBardCheck
--- (mac:3048-3052): /stopsong and wait until the cast actually clears before returning.
+-- (mac:3048-3052): /stopsong once, then wait up to 3s for the cast to clear. Sending it every
+-- pulse spammed "You can't use that command while casting..." whenever the medley was part way
+-- through a queued clicky or AA, which /stopsong can't cut short; that cast just runs out.
 function Bard.pauseMedley()
     if Medley.Active() then
         mq.cmd('/medley stop')
         _medleyWasPaused = true
     end
     -- Clear any in-progress song cast so the caller's ability isn't blocked.
-    local timeout = os.clock() + 1.5
+    local timeout = os.clock() + 3
+    local stopped = false
     while (mq.TLO.Me.BardSongPlaying() or (mq.TLO.Me.Casting.ID() or 0) ~= 0)
             and os.clock() < timeout do
-        if (mq.TLO.Me.Casting.ID() or 0) ~= 0 then mq.cmd('/stopsong') end
+        if not stopped and (mq.TLO.Me.Casting.ID() or 0) ~= 0 then
+            mq.cmd('/stopsong')
+            stopped = true
+        end
         mq.delay(50)
     end
 end
