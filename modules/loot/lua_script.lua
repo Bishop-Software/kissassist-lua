@@ -7,6 +7,7 @@
 --   isInstalled() the looter can be started
 --   isRunning()   the looter is running now
 --   start()       start it (sent at most once per LootOn turn-on)
+--   stop()        stop it (only a looter kissassist started, on a LootWith switch)
 --   resume()      let it loot
 --   pause()       stop it looting without stopping it
 local mq = require('mq')
@@ -32,6 +33,7 @@ function LuaScript.new(opts)
     end
 
     function p.start()  mq.cmd('/lua run ' .. opts.script) end
+    function p.stop()   mq.cmd('/lua stop ' .. opts.script) end
     function p.resume() mq.cmd(opts.resume) end
     function p.pause()  mq.cmd(opts.pause) end
 

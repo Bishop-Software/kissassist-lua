@@ -3,7 +3,9 @@
 -- it in combat, sends a command only when the setting changes and only while
 -- the script is running, sends the setting again after Lootly restarts, and
 -- leaves it on when kissassist stops. LootWith picks the looter: lootly by
--- default, any case; an unknown name turns loot off with one warning.
+-- default, any case; an unknown name turns loot off with one warning. A live
+-- LootWith switch stops the old looter if kissassist started it (#403), else
+-- hands it back and warns that it is still running.
 local M = {}
 
 function M.run(TH, MockMQ)
@@ -186,6 +188,10 @@ function M.run(TH, MockMQ)
     TH.assert_eq(cmds()[4], '/squelch /lootmanager pause off', 'LootManager: shutdown while paused -> unpaused')
 
     -- ── live switch (LootWith from the GUI or /kactl set) ────────────────────
+    printed = {}
+    printf = function(fmt, ...) printed[#printed + 1] = string.format(fmt, ...) end  -- luacheck: ignore 121
+
+    -- started by hand (already running when LootOn turned on): handed back, warned
     fresh(1)
     running = true
     state.combat.combatStart = true
@@ -196,10 +202,68 @@ function M.run(TH, MockMQ)
     TH.assert_eq(Loot.setProvider('lootly'), 'lootly', 'switch: same looter -> its key')
     TH.assert_eq(count(), 1, 'switch: unknown or same name sends nothing')
     TH.assert_eq(Loot.setProvider('MQ2LootManager'), 'mq2lootmanager', 'switch: returns the new key')
-    TH.assert_eq(cmds()[2], '/squelch /lootly on', 'switch: old looter handed back (resumed)')
+    TH.assert_eq(cmds()[2], '/squelch /lootly on', 'switch by hand: old looter handed back (resumed)')
+    TH.assert_false(MockMQ.cmdMatched('/lua stop'), 'switch by hand: old looter not stopped')
+    TH.assert_eq(#printed, 1, 'switch by hand: one warning')
+    TH.assert_true((printed[1] or ''):find('Lootly', 1, true) ~= nil, 'switch by hand: warning names the old looter')
     TH.assert_eq(Loot.providerName(), 'MQ2LootManager', 'switch: new looter selected')
     Loot.tick()
     TH.assert_eq(cmds()[3], '/squelch /lootmanager pause on', 'switch: new looter gets the current setting')
+
+    -- started by kissassist: stopped, not resumed, no warning (#403)
+    printed = {}
+    fresh(1)
+    Loot.tick()            -- /lua run lootly
+    running = true
+    state.combat.combatStart = true
+    Loot.tick()            -- /lootly off
+    Loot.setProvider('mq2lootmanager')
+    TH.assert_eq(cmds()[3], '/lua stop lootly', 'switch ours: old Lootly stopped')
+    TH.assert_eq(count(), 3, 'switch ours: not resumed before stopping')
+    TH.assert_eq(#printed, 0, 'switch ours: no warning')
+
+    fresh(1)
+    Loot.init(state, 'mq2lootmanager')
+    Loot.tick()            -- /plugin load
+    running = true
+    Loot.tick()            -- pause off
+    Loot.setProvider('lootly')
+    TH.assert_eq(cmds()[3], '/squelch /plugin MQ2LootManager unload', 'switch ours: old plugin unloaded')
+
+    -- ours, but it stopped since: nothing to stop
+    fresh(1)
+    Loot.tick()
+    running = true
+    Loot.tick()
+    running = false
+    Loot.tick()
+    Loot.setProvider('mq2lootmanager')
+    TH.assert_eq(count(), 2, 'switch, ours but gone: nothing sent')
+    TH.assert_eq(#printed, 0, 'switch, ours but gone: no warning')
+
+    -- ours stopped, then run again by hand: now the user's
+    fresh(1)
+    Loot.tick()
+    running = true
+    Loot.tick()
+    running = false
+    Loot.tick()
+    running = true         -- restarted by hand
+    Loot.tick()
+    Loot.setProvider('mq2lootmanager')
+    TH.assert_false(MockMQ.cmdMatched('/lua stop'), 'switch, restarted by hand: not stopped')
+    TH.assert_eq(#printed, 1, 'switch, restarted by hand: warned')
+
+    -- LootOn never on: a looter run by hand is not touched, only warned about
+    printed = {}
+    fresh(0)
+    running = true
+    Loot.tick()
+    Loot.setProvider('mq2lootmanager')
+    TH.assert_eq(count(), 0, 'switch, LootOn never on: nothing sent')
+    TH.assert_eq(#printed, 1, 'switch, LootOn never on: warned')
+
+    printf = realPrintf  -- luacheck: ignore 121
 
     fresh(1)
     running = false

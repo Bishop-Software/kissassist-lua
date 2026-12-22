@@ -24,6 +24,7 @@ function Plugin.new(opts)
     end
 
     function p.start()  mq.cmd('/squelch /plugin ' .. opts.plugin .. ' load') end
+    function p.stop()   mq.cmd('/squelch /plugin ' .. opts.plugin .. ' unload') end
     function p.resume() mq.cmd(opts.resume) end
     function p.pause()  mq.cmd(opts.pause) end
 

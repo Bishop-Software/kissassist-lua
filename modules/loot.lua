@@ -2,7 +2,8 @@
 --
 -- The mac's corpse-walking loot (Ninjadvloot.inc) is not ported. With LootOn=1,
 -- kissassist starts the looter named by [General] LootWith, pauses it while
--- fighting and resumes it after. The looter itself is not changed: each one is
+-- fighting and resumes it after. Switching LootWith stops the old looter if
+-- kissassist started it (#403). The looter itself is not changed: each one is
 -- a provider in modules/loot/ (see lua_script.lua for the interface; plugin.lua
 -- builds them for MQ plugins), listed in PROVIDERS below. The bridge checks the
 -- looter is running before every command, so it is silent when the looter
@@ -26,6 +27,8 @@ local _sent        -- last setting sent ('on'/'off'), nil = unknown
 local _wasRunning  -- the looter was running at the last tick
 local _startTried  -- start sent, or the looter seen running, since LootOn last turned on
 local _lastOn      -- LootOn at the last tick
+local _startSent   -- start() sent and the looter not seen running since
+local _ours        -- the running looter was started by kissassist, not by hand
 
 local function resetTracking()
     _managed    = false
@@ -33,6 +36,8 @@ local function resetTracking()
     _wasRunning = false
     _startTried = false
     _lastOn     = false
+    _startSent  = false
+    _ours       = false
 end
 
 -- providerName: the LootWith setting; defaults to lootly.
@@ -48,15 +53,27 @@ function Loot.init(state, providerName)
 end
 
 -- Switch looter (LootWith, from the GUI or /kactl set). Returns the key, or nil
--- for an unknown name, which changes nothing. The old looter is handed back as
--- at shutdown (resumed if kissassist paused it) and left running; the new one
+-- for an unknown name, which changes nothing. The old looter is stopped if
+-- kissassist started it (#403), so two looters don't work the Advanced Loot
+-- window at once. One the user started is handed back as at shutdown (resumed
+-- if kissassist paused it), left running, and a warning says so. The new one
 -- is started on the next tick if LootOn is on.
 function Loot.setProvider(name)
     local key = string.lower(tostring(name or ''))
     local path = PROVIDERS[key]
     if not path then return nil end
     if key == _key then return key end
-    if _provider then Loot.shutdown() end
+    if _provider then
+        if Loot.isRunning() then
+            if _ours then
+                _provider.stop()
+            else
+                Loot.shutdown()
+                printf('\ay[KissAssist] %s is still running (not started by kissassist).\aw Stop it by hand if %s should loot alone.',
+                    _provider.name, require(path).name)
+            end
+        end
+    end
     _provider = require(path)
     _key      = key
     resetTracking()
@@ -139,16 +156,20 @@ function Loot.tick()
         _wasRunning = false
         if on and not _startTried and Loot.isInstalled() then
             _startTried = true
+            _startSent  = true
             _provider.start()
         end
         return
     end
 
     -- The looter (re)started: what was sent before is out of date, so send
-    -- the current setting again.
+    -- the current setting again. It is ours if our start() brought it up;
+    -- one that came up without it was started by hand.
     if not _wasRunning then
         _wasRunning = true
         _sent = nil
+        _ours = _startSent
+        _startSent = false
     end
     -- Seen running: if it stops later (stopped by hand, a crash) it isn't
     -- started again until LootOn is turned off and on.
