@@ -14,7 +14,9 @@ function M.run(TH, MockMQ)
     local Loot = require('modules.loot')
 
     local installed, running = true, false
+    ---@diagnostic disable-next-line: duplicate-set-field
     Loot.isInstalled = function() return installed end
+    ---@diagnostic disable-next-line: duplicate-set-field
     Loot.isRunning   = function() return running end
 
     local state
@@ -276,7 +278,9 @@ function M.run(TH, MockMQ)
     fresh(1)
     running = true
     Loot.tick()
-    local st = Loot.status()
+    local status = Loot.status()
+    TH.assert_true(status ~= nil, 'status: set with a looter selected')
+    local st = status or {}
     TH.assert_true(st.installed and st.running and st.managed, 'status: installed, running, managed')
     TH.assert_eq(st.sent, 'on', 'status: sent on')
     local keys = Loot.providerKeys()
