@@ -519,11 +519,13 @@ local function castDisc(whatDisc, sentFrom)
     -- retry loop below would re-issue /disc while a song is mid-cast and spam
     -- "You can't use that command while casting". Pause the medley, fire once, resume —
     -- mirrors the instant-ability bard handling in castAA/castItem and the .mac's CastBardCheck.
+    ---@diagnostic disable-next-line: undefined-field
+    local isEmu = (mq.TLO.MacroQuest.Build() or 0) == 4
+
     if state.session.iAmABard and _bard then
         if mq.TLO.Me.CombatAbilityReady(whatDisc)() then
             _bard.pauseMedley()
-            ---@diagnostic disable-next-line: undefined-field
-            if (mq.TLO.MacroQuest.Build() or 0) == 4 then
+            if isEmu then
                 mq.cmdf('/disc "%s"', whatDisc)
             else
                 local ranked = mq.TLO.Me.CombatAbility(whatDisc)() or whatDisc
@@ -531,8 +533,15 @@ local function castDisc(whatDisc, sentFrom)
                 mq.cmdf('/disc %d', discID)
             end
             utils.debug('cast', 'CastDisc (bard): /disc %s', whatDisc)
-            mq.delay(100)
+            mq.delay(1000, function() return not mq.TLO.Me.CombatAbilityReady(whatDisc)() end)
             _bard.resumeMedley()
+            -- Not in the mac (CastDisc always reports success): a disc still ready
+            -- didn't fire (e.g. an offensive disc on a friendly target), so a
+            -- caller that prints on success doesn't print every pass.
+            if not isEmu and mq.TLO.Me.CombatAbilityReady(whatDisc)() then
+                utils.debug('cast', 'CastDisc (bard): %s did not fire', whatDisc)
+                return 'CAST_NO_RESULT'
+            end
         end
         return 'CAST_SUCCESS'
     end
@@ -545,8 +554,6 @@ local function castDisc(whatDisc, sentFrom)
         waitSec = recast < 3 and recast or 3.0
     end
 
-    ---@diagnostic disable-next-line: undefined-field
-    local isEmu   = (mq.TLO.MacroQuest.Build() or 0) == 4
     local timeout = os.clock() + waitSec
 
     while mq.TLO.Me.CombatAbilityReady(whatDisc)() and os.clock() < timeout do
@@ -583,6 +590,11 @@ local function castDisc(whatDisc, sentFrom)
         end
     end
 
+    -- Not in the mac: still ready after the retries means it never fired.
+    if not isEmu and mq.TLO.Me.CombatAbilityReady(whatDisc)() then
+        utils.debug('cast', 'CastDisc result: CAST_NO_RESULT, %s did not fire', whatDisc)
+        return 'CAST_NO_RESULT'
+    end
     utils.debug('cast', 'CastDisc result: CAST_SUCCESS (%s)', whatDisc)
     return 'CAST_SUCCESS'
 end
