@@ -14,7 +14,7 @@ function M.run(TH, MockMQ)
 
     local function callable(v) return function() return v end end
 
-    -- env: casting (Casting.ID), window (CastingWindow open), invis, originReady
+    -- env: casting (Casting.ID), window (CastingWindow open), invis, originReady, dead
     local function setEnv(env)
         MockMQ.reset()
         MockMQ.set('TLO.Me.Casting.ID', env.casting or 0)
@@ -23,6 +23,8 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Me.AltAbilityReady', function() return callable(env.originReady or false) end)
         MockMQ.set('TLO.Me.AltAbility', function() return { ID = callable(331) } end)
         MockMQ.set('TLO.Me.SpellInCooldown', false)
+        MockMQ.set('TLO.Me.Hovering', env.dead or false)
+        MockMQ.set('TLO.Me.Dead', env.dead or false)
         state.cast.checkStuckGem = env.setting ~= false
         state.session.iAmABard   = env.bard or false
     end
@@ -45,6 +47,7 @@ function M.run(TH, MockMQ)
         { { casting = 1234, originReady = true, invis = true },    'invisible' },
         { { casting = 1234, originReady = true, bard = true },     'bard (songs always "casting")' },
         { { casting = 1234, originReady = true, setting = false }, 'CheckStuckGem off' },
+        { { casting = 1234, originReady = true, dead = true },     'dead/hovering (stale Casting.ID)' },
     }
     for _, g in ipairs(guards) do
         setEnv(g[1])
