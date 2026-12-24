@@ -108,6 +108,20 @@ local function drawSongSet(songs, setName)
     end
 end
 
+-- Button that plays a set. Greyed out when the set has no songs: MQ2Medley would
+-- load an empty medley and count it as playing, leaving the bard silent. Without
+-- the MQ2 char INI the song lists are unknown, so the button stays usable.
+local function switchButton(setName, songs)
+    local empty = _state.bard.mqIniPath ~= nil
+    for _, song in ipairs(songs or {}) do
+        local name = type(song) == 'table' and song.name or song
+        if (name or '') ~= '' then empty = false; break end
+    end
+    if empty then ImGui.BeginDisabled() end
+    if ImGui.Button(setName) then mq.cmdf('/medley %s', setName) end
+    if empty then ImGui.EndDisabled() end
+end
+
 function BardUI.drawBard()
     ---@diagnostic disable-next-line: undefined-field
     local Medley   = mq.TLO.Medley
@@ -119,13 +133,13 @@ function BardUI.drawBard()
     ImGui.Separator()
 
     -- Set switch buttons
-    if ImGui.Button(bard.meleeMedley) then mq.cmdf('/medley %s', bard.meleeMedley) end
+    switchButton(bard.meleeMedley, bard.meleeSongs)
     ImGui.SameLine()
-    if ImGui.Button(bard.burnMedley)  then mq.cmdf('/medley %s', bard.burnMedley)  end
+    switchButton(bard.burnMedley, bard.burnSongs)
     ImGui.SameLine()
-    if ImGui.Button(bard.oocMedley)   then mq.cmdf('/medley %s', bard.oocMedley)   end
+    switchButton(bard.oocMedley, bard.oocSongs)
     ImGui.SameLine()
-    if ImGui.Button(bard.medMedley)   then mq.cmdf('/medley %s', bard.medMedley)   end
+    switchButton(bard.medMedley, bard.medSongs)
 
     -- Start / Stop
     ImGui.Spacing()
