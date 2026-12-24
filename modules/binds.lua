@@ -1315,6 +1315,9 @@ function Binds.register(s, b, cast, combat, config, _comms)
     Control.verb('buff', 'buff now', function(words)
         local ok, err = only(words, 1, 'now')
         if not ok or tostring(words[1]):lower() ~= 'now' then return false, err or 'expects now' end
+        local why = _buffs.skipReason and _buffs.skipReason()
+        if why then return false, 'skipped: ' .. why end
+        printf('\agKissAssist \awBuff pass now.')
         onBuffGroup()
         return true, 'buff pass'
     end)

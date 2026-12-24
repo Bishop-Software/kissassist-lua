@@ -227,8 +227,9 @@ function Status.drawCampButtons()
         { 'Burn Now', function() Control.defer('burn') end, disabled = not inFight,
           tip = 'Burn the fight target now; turns Burn on for this session (/kactl burn)' },
         -- A buff pass now (skipped in combat, so disabled then).
-        { 'Buff Now', function() Control.defer('buff', { 'now' }) end, disabled = inFight,
-          tip = 'Run a buff pass now (/kactl buff now); not during a fight' },
+        { 'Buff Now', function() Control.defer('buff', { 'now' }) end,
+          disabled = inFight or (tonumber(s.combat.aggroTargetID) or 0) ~= 0,
+          tip = 'Run a buff pass now (/kactl buff now); not during a fight or with a mob on XTarget' },
         -- Back off (Bind_BackOff): highlighted while backed off.
         { paused and 'Resume##backoff' or 'Back Off##backoff',
           function() Control.defer('backoff', { paused and 'off' or 'on' }) end,

@@ -57,6 +57,19 @@ function Buffs._dualRegen(p2, threshold, buffOnMe)
     return (p2 == 'dualmana') and 'mana' or 'end', threshold
 end
 
+-- Target type of what a [Buffs] entry casts: an item's click effect, an AA's
+-- spell, else the spell itself ('' if none). Spell(<item name>) is empty, so
+-- the mac never sees a Dual item click as a group buff.
+---@param name string
+---@return string
+function Buffs._castTargetType(name)
+    local item = mq.TLO.FindItem('=' .. name)
+    if (item.ID() or 0) ~= 0 then return item.Clicky.Spell.TargetType() or '' end
+    local aa = mq.TLO.Me.AltAbility(name)
+    if (aa.ID() or 0) ~= 0 then return aa.Spell.TargetType() or '' end
+    return mq.TLO.Spell(name).TargetType() or ''
+end
+
 -- Class sets for |caster / |Melee filter tags (mac:4538).
 local CASTER_CLASSES = { CLR=true, DRU=true, SHM=true, BST=true, ENC=true, MAG=true, NEC=true, PAL=true, SHD=true, RNG=true, WIZ=true }
 local MELEE_CLASSES  = { BRD=true, BER=true, BST=true, MNK=true, PAL=true, ROG=true, RNG=true, SHD=true, WAR=true }
@@ -682,6 +695,27 @@ end
 -- Mirrors Sub CheckBuffs (mac:4170-4660).
 -- Guards → PowerSource refuel → mount cast → per-entry loop.
 -- Step 6.3: entry parsing + group-v + self target-type dispatch.
+-- Why a buff pass would bail right away (checkBuffs' guards and its aggro
+-- bail), or nil if it would run. For /kactl buff now, which otherwise does
+-- nothing visible when skipped.
+function Buffs.skipReason()
+    local s = _state
+    if not s.buffs.buffsOn then return 'buffs are off' end
+    if s.session.iAmDead or mq.TLO.Me.Hovering() then return 'dead' end
+    if s.combat.combatStart then return 'in a fight' end
+    local aggroNum = tonumber(s.combat.aggroTargetID) or 0
+    if aggroNum ~= 0 then return 'a mob is on XTarget' end
+    if not s.session.iAmABard
+       and ((mq.TLO.Me.Casting.ID() or 0) ~= 0 or mq.TLO.Window('CastingWindow').Open()) then
+        return 'casting'
+    end
+    if mq.TLO.Me.Invis() and mq.TLO.Me.Class.Name() ~= 'Rogue' then return 'invisible' end
+    if mq.TLO.Me.Moving() and (s.session.chaseAssist or s.movement.whoToChase == mq.TLO.Me.Name()) then
+        return 'moving'
+    end
+    return nil
+end
+
 function Buffs.checkBuffs(forceGroup)
     forceGroup = forceGroup or false
 
@@ -1013,10 +1047,17 @@ function Buffs.checkBuffs(forceGroup)
 
         -- group v branch: cast group buff on self (mac:4491-4521)
         if isGroupV then
+            -- Skip a group buff already on me, unless forced (/buffgroup, Buff Now):
+            -- then recast it for group members who are missing it (mac:4466 ForceGroup).
+            if not forceGroup
+               and ((mq.TLO.Me.Buff(buffToCheck).ID() or 0) ~= 0
+                    or (mq.TLO.Me.Song(buffToCheck).ID() or 0) ~= 0) then
+                goto continue
+            end
             mq.doevents()  -- drain WornOff
             if timers_i[0] > os.clock() then goto continue end
 
-            local result = _cast.castWhat(spellToCast, mq.TLO.Me.ID(), 'buffs-nomem')
+            local result = _cast.castWhat(spellToCast, mq.TLO.Me.ID(), 'buffs-nomem', nil, forceGroup)
             if result == 'CAST_SUCCESS' then
                 mq.doevents()
                 _state.timers.writeBuffs = 0
@@ -1069,6 +1110,14 @@ function Buffs.checkBuffs(forceGroup)
             -- DUAL_TAGS self-only entries (dualme, me) must still check self when ungrouped.
             if groupCount > 0 or DUAL_TAGS[p2] ~= nil then
                 local spellMana = tonumber(mq.TLO.Spell(spellToCast).Mana()) or 0
+                -- Not in the mac: a Dual item/AA/spell with a Group v1/v2 effect lands on
+                -- the whole group from one click. After the first click, time every
+                -- member in range and stop, instead of clicking once per member.
+                -- The buff counts too: Selo's Sonata (AA, Self) gives Selo's Accelerato (Group v2).
+                local groupCast = DUAL_TAGS[p2] ~= nil and p2 ~= 'dualme'
+                    and (Buffs._castTargetType(spellToCast):lower():find('group v', 1, true) ~= nil
+                         or (mq.TLO.Spell(buffToCheck).TargetType() or ''):lower():find('group v', 1, true) ~= nil)
+                local groupDone = false
 
                 for j = groupCount, 0, -1 do
                     if mq.TLO.Me.Invis() then break end
@@ -1160,8 +1209,10 @@ function Buffs.checkBuffs(forceGroup)
                     _utils.debug('buffs', 'checkBuffs[%d] j=%d castWhat result: %s', i, j, result)
                     if result == 'CAST_SUCCESS' then
                         local memberName = (mq.TLO.Group.Member(j) and mq.TLO.Group.Member(j).CleanName()) or mq.TLO.Me.Name() or ''
+                        if groupCast then memberName = 'the group' end
                         printf('\awBuffing \at%s\aw on \at%s', spellToCast, memberName)
                         timers_i[j] = os.clock() + spellOrBuffDur(buffToCheck)
+                        groupDone = groupCast
                         mq.doevents()
                         if j == 0 then
                             _state.timers.writeBuffs = 0
@@ -1177,6 +1228,7 @@ function Buffs.checkBuffs(forceGroup)
                         goto jcontinue
                     elseif result == 'CAST_TAKEHOLD' then
                         timers_i[j] = os.clock() + spellOrBuffDur(buffToCheck)
+                        groupDone = groupCast
                     elseif result == 'CAST_RECOVER' then
                         timers_i[j] = os.clock() + 5  -- item on reuse cooldown; retry in 5s
                     end
@@ -1212,6 +1264,19 @@ function Buffs.checkBuffs(forceGroup)
                                 goto jcontinue
                             end
                         end
+                    end
+
+                    -- One group click covered everyone in range: time them all, stop.
+                    if groupDone then
+                        local expires = os.clock() + spellOrBuffDur(buffToCheck)
+                        for k = 0, groupCount do
+                            local kID = mq.TLO.Group.Member(k).ID() or 0
+                            if k == 0 and kID == 0 then kID = mq.TLO.Me.ID() or 0 end
+                            if kID ~= 0 and (mq.TLO.Spawn(kID).Distance() or 999) < spellRange then
+                                timers_i[k] = expires
+                            end
+                        end
+                        break
                     end
 
                     ::jcontinue::

@@ -1077,7 +1077,9 @@ function Cast.bardOffMezTarget(mezID)
     end
 end
 
-function Cast.castWhat(castWhat, whatID, sentFrom, condNumber)
+-- ignoreSelfBuff: skip the "already on me" check below (a forced group-buff
+-- recast, /buffgroup and Buff Now: mac:4466 ForceGroup, mac:2525 checks only others).
+function Cast.castWhat(castWhat, whatID, sentFrom, condNumber, ignoreSelfBuff)
     -- Non-bard: bail immediately if already casting with the window open
     if not state.session.iAmABard then
         if (mq.TLO.Me.Casting.ID() or 0) ~= 0
@@ -1189,7 +1191,7 @@ function Cast.castWhat(castWhat, whatID, sentFrom, condNumber)
         local myID  = mq.TLO.Me.ID() or 0
         local tgtID = tonumber(whatID) or 0
         if tgtID == myID or tgtID == 0 then
-            if selfHasBuff(castWhat) then
+            if not ignoreSelfBuff and selfHasBuff(castWhat) then
                 utils.debug('cast', 'CastWhat: %s CAST_HASBUFF (already active on self)', castWhat)
                 return 'CAST_HASBUFF'
             end
