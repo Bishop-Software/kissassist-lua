@@ -403,6 +403,8 @@ local State = {
         gomActive      = false,
         gomByPass      = false,
         gomMedley      = 'gomSong',  -- MQ2Medley one-shot set for GoM proc (INI GoMMedley)
+        medMedley      = 'med',      -- MQ2Medley set name while medding (INI MedMedley); no songs = stop and sit
+        medPlaying     = false,      -- the med songs are ours to keep going / stop (Bard.singMed, endMed)
         meleeMedley    = 'melee',    -- MQ2Medley set name for combat (INI MeleeMedley)
         meleeTwistOn   = 0,          -- 0=off, 1=swap to melee set, 2=swap when aggro (INI MeleeTwistOn)
         oocMedley      = 'ooc',      -- MQ2Medley set name for OOC (INI OOCMedley)
@@ -422,6 +424,7 @@ local State = {
         meleeSongs     = {},
         burnSongs      = {},
         gomSongs       = {},
+        medSongs       = {},
     },
 
     loot = {
