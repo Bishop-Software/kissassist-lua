@@ -142,6 +142,7 @@ local function migrateBardMedley(readFn, cfg)
     cfg.General.MeleeMedley  = cfg.General.MeleeMedley or 'melee'
     cfg.General.BurnMedley   = cfg.General.BurnMedley  or 'burn'
     cfg.General.GoMMedley    = cfg.General.GoMMedley   or 'gomSong'
+    cfg.General.MedMedley    = cfg.General.MedMedley   or 'med'
     cfg.General.TwistWhat    = nil
     cfg.General.TwistMed     = nil
     if cfg.Melee then cfg.Melee.MeleeTwistWhat = nil end
@@ -316,6 +317,7 @@ function Config.migrateIni(state)
         MeleeMedley      = r('General','MeleeMedley') or 'melee',
         BurnMedley       = r('General','BurnMedley') or 'burn',
         GoMMedley        = r('General','GoMMedley') or 'gomSong',
+        MedMedley        = r('General','MedMedley') or 'med',
         MountOn          = r('General','MountOn'),
         -- Lua port only (#353): what keeps running under /kactl pause
         HealWhilePaused      = r('General','HealWhilePaused'),
@@ -601,6 +603,7 @@ function Config.defaultCfg()
             DPSMeter         = '0', ScatterOn = '0', LOSBeforeCombat = '0',
             UseSpawnMaster   = '0', TwistOn = '0',
             OOCMedley = 'ooc', MeleeMedley = 'melee', BurnMedley = 'burn', GoMMedley = 'gomSong',
+            MedMedley = 'med',
             MountOn          = '0',
             HealWhilePaused  = '0', MoveWhilePaused = '0', WarnAggroWhilePaused = '0',  -- Lua port only (#353)
             LegacyCmdNotice  = '1',  -- Lua port only (#363): notice when a deprecated mac command is used
