@@ -692,6 +692,27 @@ local function spellOrBuffDur(buffName)
     return dur
 end
 
+-- Death strips buffs, but the slot timers still hold the old durations, so a |Dual
+-- clicky or a single-target buff would wait them out. Clear them for whoever died:
+-- no spawnID = me, else that group member (Comms DIED). Not in the mac.
+-- Called from an event and an actor callback: no mq.delay in here.
+function Buffs.memberDied(spawnID)
+    local slot
+    if not spawnID then
+        slot = 0
+    else
+        _state.buffs.memberBuffs[spawnID]       = nil
+        _state.buffs.memberBuffsExpiry[spawnID] = nil
+        for j = 1, (mq.TLO.Group.Members() or 0) do
+            if (mq.TLO.Group.Member(j).ID() or 0) == spawnID then slot = j break end
+        end
+    end
+    if not slot then return end
+    for _, timers in pairs(_state.buffs.slotTimers) do timers[slot] = 0 end
+    _state.timers.readBuffs = 0
+    _utils.debug('buffs', 'memberDied: cleared buff timers for group slot %d', slot)
+end
+
 -- Mirrors Sub CheckBuffs (mac:4170-4660).
 -- Guards → PowerSource refuel → mount cast → per-entry loop.
 -- Step 6.3: entry parsing + group-v + self target-type dispatch.

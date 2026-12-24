@@ -142,6 +142,12 @@ local unitTests = {
         clearModules = { 'modules.buffs', 'modules.config' },
     },
     {
+        name         = 'test_rebuff_after_death',
+        path         = 'tests.unit.test_rebuff_after_death',
+        useMock      = true,
+        clearModules = { 'modules.buffs', 'modules.config', 'modules.comms', 'modules.events' },
+    },
+    {
         name         = 'test_memmyspells_bard',
         path         = 'tests.unit.test_memmyspells_bard',
         useMock      = true,

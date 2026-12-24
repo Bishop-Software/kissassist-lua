@@ -159,6 +159,11 @@ local function onMessage(message)
             _utils.debug('comms', 'BUFFSTATE from id=%s buffs=%d', tostring(spawnID), count)
         end
 
+    elseif msgType == 'DIED' then
+        -- The sender lost its buffs: don't wait out the old rebuff timers.
+        local spawnID = tonumber(data.spawnID) or 0
+        if spawnID ~= 0 then require('modules.buffs').memberDied(spawnID) end
+
     elseif msgType == 'PETBUFFQ' then
         -- A buffer with BuffsOn=2 asks about my pet (Buffs._groupPetTargetActor).
         -- Only TLO reads, so it's fine to answer straight from the actor callback.

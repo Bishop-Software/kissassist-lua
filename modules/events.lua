@@ -267,6 +267,9 @@ local function onImDead()
     state.combat.eventFlag = true
     state.session.iAmDead  = true
     state.combat.forcedTargetID = 0  -- /kactl target ends when I die (#364)
+    -- My buffs are gone: drop my rebuff timers, and have the group drop theirs for me.
+    require('modules.buffs').memberDied()
+    if _comms then _comms.broadcast('DIED', { spawnID = mq.TLO.Me.ID() }) end
     -- Bard twist stop in M8 (bard.lua); CombatReset in M4 (combat.lua)
 end
 
