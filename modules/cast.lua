@@ -1058,9 +1058,12 @@ end
 -- Casting the Origin AA and stopping it clears that state. The guards here are the
 -- ones both mac callers apply (main loop mac:367, CastWhat mac:2488): CheckStuckGem
 -- on, not a bard, Casting.ID set; plus the sub's own window/invis check.
+-- Not in the mac: skipped while dead. Hovering keeps the last Casting.ID with no
+-- window and Origin reads ready but can't fire, so it would echo every pass.
 -- Returns true if Origin was used.
 function Cast.checkStuckGems()
     if not state.cast.checkStuckGem or state.session.iAmABard then return false end
+    if mq.TLO.Me.Hovering() or mq.TLO.Me.Dead() then return false end
     if (mq.TLO.Me.Casting.ID() or 0) == 0 then return false end
     if mq.TLO.Window('CastingWindow').Open() or mq.TLO.Me.Invis() then return false end
     if mq.TLO.Me.AltAbilityReady('Origin')() then
