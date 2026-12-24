@@ -124,6 +124,8 @@ function BardUI.drawBard()
     if ImGui.Button(bard.burnMedley)  then mq.cmdf('/medley %s', bard.burnMedley)  end
     ImGui.SameLine()
     if ImGui.Button(bard.oocMedley)   then mq.cmdf('/medley %s', bard.oocMedley)   end
+    ImGui.SameLine()
+    if ImGui.Button(bard.medMedley)   then mq.cmdf('/medley %s', bard.medMedley)   end
 
     -- Start / Stop
     ImGui.Spacing()
@@ -160,12 +162,16 @@ function BardUI.drawBard()
         { label = 'Melee', songs = bard.meleeSongs, setName = bard.meleeMedley },
         { label = 'Burn',  songs = bard.burnSongs,  setName = bard.burnMedley  },
         { label = 'GoM',   songs = bard.gomSongs,   setName = bard.gomMedley   },
+        { label = 'Med',   songs = bard.medSongs,   setName = bard.medMedley   },
     }
 
     if ImGui.BeginTabBar('BardSongSets') then
         for _, set in ipairs(sets) do
             if ImGui.BeginTabItem(set.label) then
                 ImGui.Spacing()
+                if set.label == 'Med' then
+                    ImGui.TextDisabled('Sung while medding. One song: cast, then sit. Two or more: played standing. None: sit in silence.')
+                end
                 if #set.songs == 0 then
                     ImGui.TextDisabled(string.format('No songs in [MQ2Medley-%s]. Use [+ Add] to add one.', set.setName))
                     ImGui.Spacing()
