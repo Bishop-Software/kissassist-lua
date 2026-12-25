@@ -92,7 +92,8 @@ end
 
 -- Port of Sub DebuffCast (kissassist.mac:7730).
 -- Iterates debuff slots against a single target; fwait=true waits up to 2s for readiness.
-function Debuff.cast(targetID, fwait)
+-- beforeCast (optional) runs right before each cast, once a debuff is due and ready.
+function Debuff.cast(targetID, fwait, beforeCast)
     local debuffCount = _state.debuff.count or 0
     if debuffCount == 0 then return end
 
@@ -157,6 +158,8 @@ function Debuff.cast(targetID, fwait)
 
         -- GroupEscape check before each slot cast (mac:7858)
         if _combat then _combat.groupEscape() end
+
+        if beforeCast then beforeCast() end
 
         -- Cast via central dispatcher (mac:7738-7744)
         local result = _cast.castWhat(spellName, targetID, 'DebuffCast')
@@ -250,36 +253,42 @@ function Debuff.check(firstMobID)
 
     -- Debuff additional XTarget auto-haters in range (mac:7654-7700)
     local haters = debuffRadar()
+    local wasAttacking = false
     for _, xtID in ipairs(haters) do
         mq.doevents()
         if _state.dps.paused then return end
         if xtID == firstMobID then goto next_xt end
 
-        -- Drop melee briefly for off-target cast (mac:7686-7690); restored after loop
-        if _state.combat.meleeOn and mq.TLO.Me.Combat()
-           and (not _state.session.iAmMA or xtID ~= (mq.TLO.Target.ID() or 0)) then
-            mq.cmd('/attack off')
-            mq.delay(500, function() return not mq.TLO.Me.Combat() end)
+        -- Drop melee briefly for off-target cast (mac:7686-7690); restored after loop.
+        -- Only when a debuff is about to be cast: the mac drops it for every extra mob,
+        -- so attack went off and on each pass with nothing to cast.
+        local function dropMelee()
+            if _state.combat.meleeOn and mq.TLO.Me.Combat()
+               and (not _state.session.iAmMA or xtID ~= (mq.TLO.Target.ID() or 0)) then
+                mq.cmd('/attack off')
+                mq.delay(500, function() return not mq.TLO.Me.Combat() end)
+                wasAttacking = true
+            end
         end
 
         local fwait = (_state.debuff.on == 2 and not _state.combat.burnCalled)
-        Debuff.cast(xtID, fwait)
+        Debuff.cast(xtID, fwait, dropMelee)
 
         ::next_xt::
     end
 
-    -- Restore target to primary mob and resume melee (mac:7701-7707)
-    if (mq.TLO.Target.ID() or 0) ~= _state.combat.myTargetID
-       and _state.combat.myTargetID ~= 0 then
-        local mysp = mq.TLO.Spawn('id ' .. _state.combat.myTargetID)
-        if mysp and (mysp.Type() or ''):lower() ~= 'corpse' then
-            mq.cmd('/target id ' .. _state.combat.myTargetID)
-            mq.delay(1000, function()
-                return (mq.TLO.Target.ID() or 0) == _state.combat.myTargetID
-            end)
-            if _state.combat.meleeOn and _state.combat.attacking then
-                mq.cmd('/squelch /attack on')
-            end
+    -- Restore target to primary mob and resume melee (mac:7701-7707). Attack only goes
+    -- on with the primary targeted, also when a cast never moved the target.
+    local myID = _state.combat.myTargetID or 0
+    if myID ~= 0 and (mq.TLO.Spawn('id ' .. myID).Type() or ''):lower() ~= 'corpse' then
+        local resume = wasAttacking
+        if (mq.TLO.Target.ID() or 0) ~= myID then
+            mq.cmd('/target id ' .. myID)
+            mq.delay(1000, function() return (mq.TLO.Target.ID() or 0) == myID end)
+            resume = resume or _state.combat.attacking
+        end
+        if resume and _state.combat.meleeOn and (mq.TLO.Target.ID() or 0) == myID then
+            mq.cmd('/squelch /attack on')
         end
     end
 

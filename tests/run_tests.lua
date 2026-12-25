@@ -110,6 +110,12 @@ local unitTests = {
         clearModules = { 'modules.healing', 'modules.config', 'modules.cast' },
     },
     {
+        name         = 'test_debuff_attack',
+        path         = 'tests.unit.test_debuff_attack',
+        useMock      = true,
+        clearModules = { 'modules.debuff', 'modules.config' },
+    },
+    {
         name         = 'test_healing_xtar',
         path         = 'tests.unit.test_healing_xtar',
         useMock      = true,
