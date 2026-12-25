@@ -59,6 +59,12 @@ function M.run(TH, MockMQ)
     TH.assert_false(sent[1] and sent[1].viaDanNet, 'not flagged as sent over DanNet')
     TH.assert_eq(#MockMQ.calls(), 0, 'no DanNet: no slash command (no /dgtell, /echo or /bc)')
 
+    -- Dead and hovering: signed with the real name, or group members drop the message.
+    setEnv({})
+    MockMQ.set('TLO.Me.CleanName', "Cleric's corpse")
+    Comms.announce('x', 'o')
+    TH.assert_eq(sent[1] and sent[1].from, 'Cleric', 'hovering: sender is the real name')
+
     -- 2. DanNetOn with peers: also /dgtell all for .mac boxes; the actor message is flagged.
     setEnv({ danNetOn = true, danNetLoaded = true, peers = 3 })
     Comms.announce('BATTLE REZZED =>> TestTank <<=', 'o')

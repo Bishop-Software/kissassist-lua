@@ -1,4 +1,5 @@
 local mq      = require('mq')
+local Helpers = require('modules.helpers')
 local Startup = require('modules.startup')
 
 local Events = {}
@@ -397,7 +398,7 @@ local function onWornOff(_, spell, target)
     utils.debug('buffs', 'WornOff: ' .. tostring(spell) .. ' on ' .. tostring(target))
     state.combat.eventFlag = true
     if not spell or not target then return end
-    if target == mq.TLO.Me.Name() then return end
+    if target == Helpers.ownName(mq.TLO.Me.Name()) then return end
     if state.combat.aggroTargetID ~= '' then return end
     if state.session.iAmABard then return end
     if spell:find('promised') then return end
@@ -441,7 +442,7 @@ end
 local function onKABegCheck(_, who, what, _)
     utils.debug('buffs', 'KABegCheck: ' .. tostring(who) .. ' ' .. tostring(what))
     state.combat.eventFlag = true
-    if not who or who == mq.TLO.Me.CleanName() then return end
+    if not who or who == Helpers.ownName(mq.TLO.Me.CleanName()) then return end
     if not what or (what ~= 'BEGFORITEMS' and what ~= 'BEGFORBUFFS') then return end
     if not state.buffs.buffsOn then return end
     if #state.buffs.kaBegForList > 2000 then return end  -- guard against unbounded list growth
@@ -542,7 +543,7 @@ local function onYouGotTell(_, fwho, swhat)
     utils.debug('general', 'YouGotTell: ' .. tostring(fwho))
     state.combat.eventFlag = true
     if not fwho then return end
-    local myName = mq.TLO.Me.CleanName()
+    local myName = Helpers.ownName(mq.TLO.Me.CleanName())
     local petID  = mq.TLO.Me.Pet.ID()
     if petID and petID > 0 and mq.TLO.Spawn(fwho).ID() == petID then return end
     if fwho:find(myName, 1, true) and fwho:find('s pet', 1, true) then return end

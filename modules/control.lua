@@ -13,6 +13,7 @@
 -- decides what to show. The side effects keep the mac's messages
 -- ("New camp set", "I Will Now Chase ...").
 local mq = require('mq')
+local Helpers = require('modules.helpers')
 
 local Control = {}
 
@@ -679,7 +680,7 @@ function Control.parseMode(words)
             if mode ~= 'manual' then return nil, 'clear only goes with manual' end
             opts.clear = true
         elseif mode == 'chase' and not opts.who then
-            opts.who = (lw == 'me') and (mq.TLO.Me.CleanName() or '') or w
+            opts.who = (lw == 'me') and (Helpers.ownName(mq.TLO.Me.CleanName()) or '') or w
         else
             return nil, 'unexpected word: ' .. w
         end

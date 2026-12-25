@@ -2,6 +2,7 @@
 -- Shown in both full and mini UI modes.
 
 local mq      = require('mq')
+local Helpers = require('modules.helpers')
 local Control = require('modules.control')
 local PullUtil = require('modules.pull.util')
 
@@ -220,7 +221,7 @@ function Status.drawCampButtons()
               or string.format('This toon only: go back to the camp at %.0f, %.0f (/kactl mode camp resume)',
                   mv.campY or 0, mv.campX or 0) },
         { 'Chase Me', function()
-              Control.setMode('chase', { who = mq.TLO.Me.CleanName() or '', others = true })
+              Control.setMode('chase', { who = Helpers.ownName(mq.TLO.Me.CleanName()) or '', others = true })
           end, tip = 'The group\'s kissassist-lua boxes chase this toon (/kactl mode chase me others)' },
         { 'Stay Here', function() Control.setMode('manual', { others = true }) end,
           tip = 'The group\'s kissassist-lua boxes stop chasing and returning to camp (/kactl mode manual others)' },
