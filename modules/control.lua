@@ -379,6 +379,35 @@ function Control.setEntries(name, entries, size)
     return true, 'saved'
 end
 
+-- Rebuff timers are kept per list row, so they move up with the rows. DPS and
+-- debuff timers are per loaded entry and only last a fight: drop them.
+local function moveUp(t, i, size)
+    for k = i, size do t[k] = t[k + 1] end
+end
+local ROW_TIMERS = {
+    buffs  = function(i, size) moveUp(_state.buffs.slotTimers, i, size) end,
+    gom    = function(i, size) moveUp(_state.timers.gomSpellTimers, i, size) end,
+    dps    = function() _state.combat.slotTimers = {} end,
+    debuff = function() _state.debuff.timers, _state.debuff.lists = {}, {} end,
+}
+
+-- Remove row i of a list and move the rows below it up (the [-] button); the only
+-- row left is emptied instead. Saves through setEntries. Returns the new size.
+-- Not for 'cond': entries refer to conditions by number, so those must not move.
+function Control.removeEntry(name, entries, size, i)
+    if size > 1 then
+        for k = i, size - 1 do entries[k] = entries[k + 1] or 'null' end
+        entries[size] = nil
+        local moveTimers = ROW_TIMERS[name]
+        if moveTimers then moveTimers(i, size) end
+        size = size - 1
+    else
+        entries[1] = 'null'
+    end
+    Control.setEntries(name, entries, size)
+    return size
+end
+
 -- ─── Movement mode (phase 2, #362) ───────────────────────────────────────────
 -- manual: no chasing, no camp return (the camp spot is kept unless 'clear').
 -- camp:   return to camp, no chasing.

@@ -400,6 +400,42 @@ function M.run(TH, MockMQ)
     ok, msg = Control.setEntries('dps', 'text')
     TH.assert_true(not ok and msg == 'bad entries', 'setEntries: entries must be a table')
 
+    -- ── Control.removeEntry: the [-] button removes the row ─────────────────
+    cfg.reset()
+    reloads = {}
+    local rows = { 'A', 'B', 'C', 'D' }
+    state.buffs.slotTimers = { { [0] = 1 }, { [0] = 2 }, { [0] = 3 }, { [0] = 4 } }
+    TH.assert_eq(Control.removeEntry('buffs', rows, 4, 2), 3, 'removeEntry: returns the new size')
+    TH.assert_eq(table.concat(rows, ','), 'A,C,D', 'removeEntry: rows below move up')
+    TH.assert_eq(setOf('Buffs', 'BuffsSize'), '3', 'removeEntry: new size saved')
+    TH.assert_eq(cfg.saves, 1, 'removeEntry: saved once')
+    TH.assert_eq(table.concat(reloads, ','), 'buffs:Buffs', 'removeEntry: list reloaded')
+    TH.assert_eq(state.buffs.slotTimers[1][0], 1, 'removeEntry: buff timer above stays')
+    TH.assert_eq(state.buffs.slotTimers[2][0], 3, 'removeEntry: buff timers move with their rows')
+    TH.assert_eq(state.buffs.slotTimers[3][0], 4, 'removeEntry: last buff timer moved too')
+    TH.assert_nil(state.buffs.slotTimers[4], 'removeEntry: no timer left behind')
+
+    TH.assert_eq(Control.removeEntry('burn', rows, 3, 3), 2, 'removeEntry: last row')
+    TH.assert_eq(table.concat(rows, ','), 'A,C', 'removeEntry: last row gone')
+
+    rows = { 'A', nil, 'C' }  -- a hole would cut the list short when it is loaded
+    Control.removeEntry('aggro', rows, 4, 1)
+    TH.assert_eq(table.concat(rows, ','), 'null,C,null', 'removeEntry: holes become empty rows')
+
+    rows = { 'A' }
+    TH.assert_eq(Control.removeEntry('heals', rows, 1, 1), 1, 'removeEntry: the only row stays')
+    TH.assert_eq(rows[1], 'null', 'removeEntry: the only row is emptied')
+
+    state.timers.gomSpellTimers = { [1] = 10, [3] = 30 }
+    Control.removeEntry('gom', { 'A', 'B', 'C' }, 3, 2)
+    TH.assert_eq(state.timers.gomSpellTimers[1], 10, 'removeEntry gom: timer above stays')
+    TH.assert_eq(state.timers.gomSpellTimers[2], 30, 'removeEntry gom: timer moves up')
+    TH.assert_nil(state.timers.gomSpellTimers[3], 'removeEntry gom: old spot cleared')
+
+    state.combat.slotTimers = { 5, 6 }
+    Control.removeEntry('dps', { 'A', 'B' }, 2, 1)
+    TH.assert_nil(next(state.combat.slotTimers), 'removeEntry dps: fight timers dropped')
+
     for _, n in ipairs(stubNames) do package.loaded[n] = savedStubs[n] end
     for n, v in pairs(savedEntryMods) do package.loaded[n] = v or nil end
 

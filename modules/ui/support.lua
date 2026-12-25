@@ -94,13 +94,7 @@ function SupportUI.drawPet()
 
                     ImGui.TableNextColumn()
                     if ImGui.Button('[-]##pbrem' .. i) then
-                        if i == petBuffsSize and petBuffsSize > 1 then
-                            petBuffsRaw[i] = nil
-                            petBuffsSize   = petBuffsSize - 1
-                        else
-                            petBuffsRaw[i] = 'null'
-                        end
-                        Control.setEntries('petbuffs', petBuffsRaw, petBuffsSize)
+                        petBuffsSize = Control.removeEntry('petbuffs', petBuffsRaw, petBuffsSize, i)
                     end
 
                     if sc then
@@ -145,13 +139,7 @@ function SupportUI.drawPet()
 
                     ImGui.TableNextColumn()
                     if ImGui.Button('[-]##ptrem' .. i) then
-                        if i == petToysSize and petToysSize > 1 then
-                            petToysRaw[i] = nil
-                            petToysSize   = petToysSize - 1
-                        else
-                            petToysRaw[i] = 'null'
-                        end
-                        Control.setEntries('pettoys', petToysRaw, petToysSize)
+                        petToysSize = Control.removeEntry('pettoys', petToysRaw, petToysSize, i)
                     end
 
                     if ic then
