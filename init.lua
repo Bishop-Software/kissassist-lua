@@ -332,8 +332,10 @@ while not State.terminate do
     end
     if State.buffs.buffsOn and not State.combat.combatStart then
         Buffs.castMana()  -- mana restore before full buff cycle (mac:394 MainLoop)
-        Buffs.checkBuffs(State.buffs.forceBuffs)
+        -- Cleared first, so a request made during the pass gets its own.
+        local force = State.buffs.forceBuffs
         State.buffs.forceBuffs = false
+        Buffs.checkBuffs(force)
     end
     if State.buffs.kaBegActive then Buffs.checkBegforBuffs() end
     -- Phase 7: bard
