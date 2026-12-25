@@ -2,6 +2,7 @@ local mq      = require('mq')
 local Utils   = require('modules.utils')
 local Aliases = require('modules.aliases')
 local Control = require('modules.control')
+local Recorder = require('modules.recorder')
 
 local Binds = {}
 
@@ -1201,8 +1202,14 @@ local function kactlCast(words)
 end
 
 local function kactlDebug(words)
+    if #words == 1 and tostring(words[1]):lower() == 'dump' then
+        local path, info = Recorder.dumpState(mq, state, _config.VERSION, '/kactl debug dump')
+        if not path then return false, 'could not write the log: ' .. info end
+        printf('\ay>> Recent activity (%d lines) saved to \aw%s', info, path)
+        return true, 'debug dump ' .. path
+    end
     local log = Control.takeFlag(words, 'log')
-    if #words ~= 2 then return false, 'expects <area>|all on|off|toggle [log]' end
+    if #words ~= 2 then return false, 'expects <area>|all on|off|toggle [log], or dump' end
     local area = tostring(words[1]):lower()
     local field = area == 'all' and 'all' or DEBUG_FIELDS[area]
     if not field then return false, 'unknown area ' .. area end
@@ -1306,7 +1313,7 @@ function Binds.register(s, b, cast, combat, config, _comms)
     Control.verb('switch',  'switch <id>', kactlSwitch)
     Control.verb('ma',      'ma <name> [role] [group]', kactlMA)
     Control.verb('cast',    'cast <spell> [<id>]', kactlCast)
-    Control.verb('debug',   'debug <area>|all on|off|toggle [log]', kactlDebug)
+    Control.verb('debug',   'debug <area>|all on|off|toggle [log] | dump', kactlDebug)
     Control.verb('pullarc', 'pullarc <width> [dir]', function(words)
         if #words < 1 or #words > 2 or not tonumber(words[1]) then return false, 'expects <width> [dir]' end
         onSetPullArc(words[1], words[2])

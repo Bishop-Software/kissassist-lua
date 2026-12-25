@@ -6,6 +6,8 @@ if args[1] == 'test' then
 end
 
 local mq     = require('mq')
+local Recorder = require('modules.recorder')
+Recorder.install(mq)  -- before anything sends a command
 local State  = require('modules.state')
 local Utils  = require('modules.utils')
 local Config = require('modules.config')
@@ -188,9 +190,11 @@ end
 -- Main loop — phase order mirrors kissassist.mac Sub Main while(1) block (mac:360-456).
 -- Verified against .mac source. Two intentional Lua additions: Comms.tick(), mq.delay(50).
 -- Divergence from plan note: Buffs/Healing order was already correct; plan comment was stale.
--- pcall wrapper ensures the shutdown block below runs on both /kactl stop (clean exit) and
+-- xpcall wrapper ensures the shutdown block below runs on both /kactl stop (clean exit) and
 -- /lua stop (which throws from mq.delay, bypassing the while condition).
-local _ok, _err = pcall(function()
+-- The handler adds the stack trace, for the flight recorder's dump.
+local _trace
+local _ok, _err = xpcall(function()
 while not State.terminate do
     -- Phase 1: events
     mq.doevents()
@@ -375,9 +379,15 @@ while not State.terminate do
     Comms.tick()
     mq.delay(50)
 end
-end) -- end pcall
+end, function(err)
+    _trace = debug.traceback(tostring(err), 2)
+    return err
+end) -- end xpcall
 if not _ok and _err then
     printf('\arKissAssist error: %s', tostring(_err))
+    -- pcall: a failing dump must not skip the shutdown below
+    local ok, path = pcall(Recorder.dumpState, mq, State, VERSION, _trace or tostring(_err))
+    if ok and path then printf('\ayRecent activity saved to \aw%s', path) end
 end
 
 Events.unregister()

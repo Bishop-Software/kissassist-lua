@@ -536,6 +536,12 @@ local unitTests = {
                          'modules.combat.radar', 'modules.combat.targeting', 'modules.combat.fight' },
     },
     {
+        name         = 'test_recorder',
+        path         = 'tests.unit.test_recorder',
+        useMock      = true,
+        clearModules = { 'modules.recorder', 'modules.utils' },
+    },
+    {
         name         = 'test_ui_api',
         path         = 'tests.unit.test_ui_api',
         useMock      = false,
