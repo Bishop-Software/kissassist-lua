@@ -241,12 +241,15 @@ local function onMezBroke(_, mob, breaker)
     state.mez.broke        = true
     if state.mez.on == 0 then return end
     -- Clear the per-slot timer so the awoken mob can be immediately re-mezzed (mac:8166,8180)
-    local arr = state.arrays and state.arrays.mezArray
+    -- Names compared without case, as the mac's .Equal: the message starts with
+    -- "A mob", the spawn's name is "a mob".
+    local arr  = state.arrays and state.arrays.mezArray
+    local name = tostring(mob or ''):lower()
     if arr then
         local myID = tostring(state.combat.myTargetID or 0)
         for i = 1, 50 do
             local entry = arr[i]
-            if entry and entry[3] ~= 'NULL' and entry[3] == mob
+            if entry and entry[3] ~= 'NULL' and tostring(entry[3]):lower() == name
                and entry[1] ~= 'NULL' and entry[1] ~= myID then
                 state.timers['mezTimer' .. i] = 0
                 utils.debug('mez', 'MezBroke: cleared slot %d timer for %s', i, mob)

@@ -7,6 +7,7 @@
 local M = {}
 
 function M.run(TH, MockMQ)
+    local mq = require('mq')
     TH.setSuite('test_bard_mez')
 
     package.loaded['modules.cast'] = nil
@@ -169,27 +170,34 @@ function M.run(TH, MockMQ)
         timers  = {},
     }
     local casts, offs, results = 0, 0, {}
+    local steps = {}
+    local function mark(s) steps[#steps + 1] = s end
     Mez.init(mst, { debug = function() end, zoneIniGet = function() return nil end }, {
         castWhat = function()
             casts = casts + 1
+            mark('cast')
             return table.remove(results, 1) or 'CAST_SUCCESS'
         end,
-        bardOffMezTarget = function() offs = offs + 1 end,
-    }, nil)
+        bardOffMezTarget = function() offs = offs + 1; mark('off') end,
+    }, {
+        pauseMedley  = function() mark('pause') end,
+        resumeMedley = function() mark('resume') end,
+    })
     mst.mez.spell = 'Slumber of the Diabolist'
 
+    local myDur   = 18 -- the mez's duration with our focus effects
     local mezLeft = 0  -- seconds of our mez left on the mob (0 = not mezzed)
     local function mseed()
         MockMQ.reset()
-        casts, offs, results = 0, 0, {}
+        casts, offs, results, steps = 0, 0, {}, {}
         mst.timers.mezTimer1 = 0
         MockMQ.setTime(100000)
         MockMQ.set('TLO.Target.ID', ADD)
         MockMQ.set('TLO.Target.Mezzed.Name', function() return mezLeft > 0 and 'Slumber of the Diabolist Rk. II' or nil end)
         MockMQ.set('TLO.Target.BuffDuration', function() return { TotalSeconds = function() return mezLeft end } end)
         MockMQ.set('TLO.Spell', function()
-            return { Duration = setmetatable({ TotalSeconds = function() return 18 end },
-                                             { __call = function() return 3 end }) }
+            return { Duration   = { TotalSeconds = function() return 18 end },
+                     MyDuration = { TotalSeconds = function() return myDur end } }
         end)
         MockMQ.set('TLO.Spawn', function() return { CleanName = function() return 'an add' end } end)
         MockMQ.set('TLO.Me.Invis', false)
@@ -237,6 +245,66 @@ function M.run(TH, MockMQ)
     TH.assert_eq(casts, 2, 'resisted: tried again once')
     TH.assert_eq(mst.timers.mezTimer1, 0, 'resisted twice: no timer, retried next pass')
 
+    -- ── Attack and songs stop before the mob is targeted (mac:7496-7502) ────
+    local realCmd, realCmdf = mq.cmd, mq.cmdf
+    local function note(c)
+        if c == '/attack off' then mark('attack off') end
+        if c:find('/target id ' .. ADD, 1, true) then
+            mark('target')
+            MockMQ.set('TLO.Target.ID', ADD)
+        end
+    end
+    mq.cmd  = function(c) note(c); return realCmd(c) end
+    mq.cmdf = function(f, ...) note(string.format(f, ...)); return realCmdf(f, ...) end
+
+    mseed()
+    mezLeft = 12
+    MockMQ.set('TLO.Target.ID', KILL)
+    MockMQ.set('TLO.Me.Combat', true)
+    Mez._mezMobs(ADD, 1)
+    TH.assert_eq(table.concat(steps, ','), 'attack off,pause,target,off,resume',
+        'still mezzed: attack and songs off before targeting, resumed off the mob')
+
+    -- castWhat resumes the songs, so they stop again before the check after a resist.
+    mseed()
+    mezLeft = 0
+    results = { 'CAST_RESISTED', 'CAST_RESISTED' }
+    Mez._mezMobs(ADD, 1)
+    TH.assert_eq(table.concat(steps, ','), 'pause,cast,pause,cast,pause,off,resume',
+        'resisted: songs stopped again before each check')
+    mq.cmd, mq.cmdf = realCmd, realCmdf
+
+    -- ── Timer from MyDuration, not the base duration (mac:7571) ─────────────
+    mseed()
+    myDur = 54
+    Mez._mezMobs(ADD, 1)
+    TH.assert_eq(mst.timers.mezTimer1, 100000 + 48600, 'landed: timer = 90% of the 54 s it lasts, not of 18 s')
+    myDur = 18
+
+    -- ── MezBroke clears the slot timer whatever the name's case ─────────────
+    package.loaded['modules.events'] = nil
+    local Events = require('modules.events')
+    local realEvent, onBroke = mq.event, nil
+    mq.event = function(_, pattern, cb)
+        if pattern == '#1# has been awakened by #2#.' then onBroke = cb end
+    end
+    local est = {
+        mez = { on = 1 }, combat = { myTargetID = KILL }, session = {}, misc = {},
+        timers = { mezTimer1 = 5, mezTimer2 = 5, mezTimer3 = 5 },
+        arrays = { mezArray = {
+            { tostring(ADD), 120, 'a scorching nekhon' },
+            { '501', 120, 'an infernal nekhon' },
+            { tostring(KILL), 120, 'a scorching nekhon' },
+        } },
+    }
+    Events.register(est, { debug = function() end }, {}, {}, nil)
+    mq.event = realEvent
+    onBroke('', 'A scorching nekhon', 'Bard')
+    TH.assert_eq(est.timers.mezTimer1, 0, 'mez broke: slot timer cleared, "A" matches "a"')
+    TH.assert_eq(est.timers.mezTimer2, 5, 'mez broke: another mob keeps its timer')
+    TH.assert_eq(est.timers.mezTimer3, 5, 'mez broke: the kill target is left alone')
+
+    package.loaded['modules.events'] = nil
     package.loaded['modules.mez'] = nil
 end
 
