@@ -386,6 +386,16 @@ function M.run(TH, MockMQ)
     TH.assert_true(state.debug.combat, 'debug combat: on')
     TH.assert_false(kactl('debug', 'nowhere', 'on'), 'debug: unknown area fails')
     TH.assert_false(kactl('debug', 'combat'), 'debug needs on, off or toggle')
+    do
+        local Recorder = require('modules.recorder')
+        local realDump, why = Recorder.dumpState, nil
+        Recorder.dumpState = function(_, _, _, reason) why = reason; return 'x.log', 3 end
+        TH.assert_true(kactl('debug', 'dump'), 'debug dump')
+        TH.assert_eq(why, '/kactl debug dump', 'debug dump: writes the recorder')
+        Recorder.dumpState = function() return nil, 'no folder' end
+        TH.assert_false(kactl('debug', 'dump'), 'debug dump: a failed write is reported')
+        Recorder.dumpState = realDump
+    end
 
     TH.assert_true(kactl('buff', 'now'), 'buff now')
     TH.assert_eq(calls.buffs, 1, 'buff now: a buff pass')

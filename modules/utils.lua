@@ -2,6 +2,7 @@ local Utils = {}
 
 local mq      = require('mq')
 local Config  = require('modules.config')
+local Recorder = require('modules.recorder')
 local VERSION = Config.VERSION
 
 -- Internal debug flags. Wired to State.debug in Step 1.5 via Utils.init().
@@ -66,7 +67,9 @@ function Utils.setAll(val)
     for k in pairs(_flags) do _flags[k] = val end
 end
 
+-- Prints when the category is on. Always kept by the flight recorder.
 function Utils.debug(cat, msg, ...)
+    Recorder.debug(cat, msg, ...)
     if not (_flags[cat] or _flags.all) then return end
     local prefix = _prefix[cat] or '\atDEBUG'
     printf('%s-%s \aw%s', prefix, VERSION, string.format(msg, ...))
