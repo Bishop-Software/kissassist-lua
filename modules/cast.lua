@@ -137,13 +137,31 @@ end
 -- Forward declaration — castMemSpell is defined later in this file.
 local castMemSpell
 
--- True only when the character actually has heal spells configured. Guards the
+-- True only when the character actually has heals for others configured. Life taps
+-- ('tap' entries) don't count: they only heal the caster. Guards the
 -- heal-driven DPS abort/interrupt: with HealsOn set but an empty heal array,
 -- singleHealPoint(MA) defaults to 99 (healing.lua:95-96), so DPS would abort
 -- every time the MA dropped below 70% to make room for a heal that never exists.
 local function haveHeals()
-    return (state.heal.healsOn or 0) > 0
-        and (#(state.heal.healsArray or {}) > 0 or #(state.heal.groupHealArray or {}) > 0)
+    if (state.heal.healsOn or 0) == 0 then return false end
+    if #(state.heal.groupHealArray or {}) > 0 then return true end
+    for _, slot in ipairs(state.heal.healsArray or {}) do
+        local tag = ((slot.name or ''):match('^[^|]+|[^|]+|([^|]*)') or ''):lower()
+        if not tag:find('tap', 1, true) then return true end
+    end
+    return false
+end
+
+-- True when a DPS/burn cast should stop because the MA needs a heal (mac:3267).
+-- Never when I'm the MA: a tank would cancel its own life taps while hurt.
+function Cast.maNeedsHeal()
+    if state.session.iAmMA or not haveHeals() then return false end
+    local cls = (mq.TLO.Me.Class.ShortName() or ''):lower()
+    if cls == 'nec' or cls == 'mag' then return false end
+    local maName = state.session.mainAssist or ''
+    if maName == '' then return false end
+    local healAt = math.min(state.heal.singleHealPointMA or 70, 70)
+    return (mq.TLO.Spawn('=' .. maName).PctHPs() or 100) < healAt
 end
 
 -- ─── CastingInterruptOn ───────────────────────────────────────────────────────
@@ -324,15 +342,9 @@ local function castSpell(spellName, sentFrom)
                     mq.cmd('/stopcast')
                     return 'CAST_CANCELLED'
                 end
-                local cls = (mq.TLO.Me.Class.ShortName() or ''):lower()
-                if haveHeals() and cls ~= 'nec' and cls ~= 'mag' then
-                    local maName = state.session.mainAssist or ''
-                    local maHP   = (maName ~= '' and mq.TLO.Spawn('=' .. maName).PctHPs()) or 100
-                    local intAt  = math.min(state.heal.singleHealPointMA or 70, 70)
-                    if maHP < intAt then
-                        mq.cmd('/stopcast')
-                        return 'CAST_CANCELLED'
-                    end
+                if Cast.maNeedsHeal() then
+                    mq.cmd('/stopcast')
+                    return 'CAST_CANCELLED'
                 end
             end
             -- CastingInterruptOn: interrupt for higher-priority cast (mac:2895)
