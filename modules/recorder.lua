@@ -5,6 +5,8 @@
 --
 -- Lua addition, no .mac equivalent. Utils.debug feeds it with every category,
 -- printed or not; Recorder.install wraps mq.cmd / mq.cmdf.
+local Helpers = require('modules.helpers')
+
 local Recorder = {}
 
 -- Entries kept per category. Each has its own ring, so a chatty category can't push
@@ -143,7 +145,7 @@ end
 -- The dump both callers use: reason goes on top with who, where and the main state.
 function Recorder.dumpState(mq, state, version, reason)
     local me, s = mq.TLO.Me, state
-    return Recorder.dump(mq.luaDir, me.CleanName() or 'unknown', {
+    return Recorder.dump(mq.luaDir, Helpers.ownName(me.CleanName()) or 'unknown', {
         string.format('KissAssist %s, %s', version, os.date('%Y-%m-%d %H:%M:%S', Recorder.now())),
         string.format('Reason: %s', reason),
         string.format('Class: %s  Role: %s  MA: %s  Zone: %s', tostring(me.Class.ShortName()),

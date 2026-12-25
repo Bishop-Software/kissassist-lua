@@ -16,6 +16,7 @@
 --  - PullPause 0 / ChainPull 0 for non-pullers: the pull phase never runs for
 --    them, and pull/settings.lua already clears ChainPull.
 local mq     = require('mq')
+local Helpers = require('modules.helpers')
 local Config = require('modules.config')
 
 local Roles = {}
@@ -204,7 +205,7 @@ function Roles.switchMA(newMA, newRole, broadcast, cmd)
         _comms.broadcast('SWITCHMA', { newMA = newMA, newRole = newRole })
     end
 
-    local me    = mq.TLO.Me.CleanName() or ''
+    local me    = Helpers.ownName(mq.TLO.Me.CleanName()) or ''
     local petID = mq.TLO.Me.Pet.ID() or 0
     local pet   = petID > 0 and (mq.TLO.Me.Pet.CleanName() or '') or ''
     local lname = newMA:lower()
@@ -301,7 +302,7 @@ function Roles.maSnapshot()
     end
     local petID = mq.TLO.Me.Pet.ID() or 0
     return {
-        me        = mq.TLO.Me.CleanName() or '',
+        me        = Helpers.ownName(mq.TLO.Me.CleanName()) or '',
         members   = members,
         pet       = petID > 0 and (mq.TLO.Me.Pet.CleanName() or '') or '',
         currentMA = _state.session.mainAssist or '',

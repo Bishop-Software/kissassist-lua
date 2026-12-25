@@ -1,4 +1,5 @@
 local mq     = require('mq')
+local Helpers = require('modules.helpers')
 local Config = require('modules.config')
 
 local Buffs = {}
@@ -321,7 +322,7 @@ local _petReqSeq = 0
 function Buffs._groupPetTargetActor(name, buff, timeoutMs)
     if not (_comms and _comms.send) then return nil end
     _petReqSeq = _petReqSeq + 1
-    local reqID = string.format('%s:%d', mq.TLO.Me.CleanName() or '', _petReqSeq)
+    local reqID = string.format('%s:%d', Helpers.ownName(mq.TLO.Me.CleanName()) or '', _petReqSeq)
     local replies = _state.buffs.petBuffReplies
     replies[reqID] = nil
     _comms.send(name, 'PETBUFFQ', { buff = buff, reqID = reqID })
@@ -344,7 +345,7 @@ end
 -- else (a .mac character) over DanNet, when DanNet is on (mac:4581-4590).
 function Buffs._groupPetTarget(name, id, buff)
     if name == '' then return nil end
-    if name:lower() == (mq.TLO.Me.CleanName() or ''):lower() then
+    if name:lower() == (Helpers.ownName(mq.TLO.Me.CleanName()) or ''):lower() then
         return Buffs._petTargetFromInfo(Buffs.petBuffInfo(buff))
     end
     if isLuaPeer(name, id) then return Buffs._groupPetTargetActor(name, buff) end
@@ -447,7 +448,7 @@ function Buffs.writeBuffs()
     -- Actors broadcast: received by other Lua chars and stored in state.buffs.remote[charName]
     if _comms then
         _comms.broadcast('BUFFS', {
-            charName    = mq.TLO.Me.CleanName() or '',
+            charName    = Helpers.ownName(mq.TLO.Me.CleanName()) or '',
             role        = _state.session.role,
             buffList    = bufflist,
             blockedList = blockedlist,
