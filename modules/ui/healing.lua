@@ -65,7 +65,6 @@ function HealingUI.drawHealThresholds()
     if healsChanged then set('Heals', 'HealsOn', healsMode - 1) end
 
     checkbox('Rez Guild/Fellowship', s.heal.rezGuildFellowship ~= false, function(v) set('Heals', 'RezGuildFellowship', v) end)
-    checkbox('Rez Guild/Fellowship', s.heal.rezGuildFellowship ~= false, function(v) set('Heals', 'RezGuildFellowship', v) end)
     if ImGui.IsItemHovered() then
         ImGui.SetTooltip('Out of combat, rez nearby corpses of guild and fellowship members.\nNeeds AutoRezOn and a rez in the heal list.')
     end
@@ -157,13 +156,7 @@ function HealingUI.drawHealThresholds()
 
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##hrem' .. i) then
-                if i == healsSize and healsSize > 1 then
-                    healsRaw[i] = nil
-                    healsSize   = healsSize - 1
-                else
-                    healsRaw[i] = 'null'
-                end
-                Control.setEntries('heals', healsRaw, healsSize)
+                healsSize = Control.removeEntry('heals', healsRaw, healsSize, i)
             end
 
             if sc or pc or tac or cc then
@@ -316,13 +309,7 @@ function HealingUI.drawCures()
             -- Remove
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##crem' .. i) then
-                if i == curesSize and curesSize > 1 then
-                    curesRaw[curesSize] = nil
-                    curesSize = curesSize - 1
-                else
-                    curesRaw[i] = 'null'
-                end
-                Control.setEntries('cures', curesRaw, curesSize)
+                curesSize = Control.removeEntry('cures', curesRaw, curesSize, i)
             end
         end
         ImGui.EndTable()

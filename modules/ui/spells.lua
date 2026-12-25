@@ -189,13 +189,7 @@ function SpellsUI.drawBuffs()
 
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##buffrem' .. i) then
-                if i == buffsSize and buffsSize > 1 then
-                    buffsRaw[i] = nil
-                    buffsSize   = buffsSize - 1
-                else
-                    buffsRaw[i] = 'null'
-                end
-                Control.setEntries('buffs', buffsRaw, buffsSize)
+                buffsSize = Control.removeEntry('buffs', buffsRaw, buffsSize, i)
             end
 
             if sc or tc or cc then
@@ -271,13 +265,7 @@ function SpellsUI.drawGoM()
 
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##gomrem' .. i) then
-                if i == gomSize and gomSize > 1 then
-                    gomRaw[i] = nil
-                    gomSize   = gomSize - 1
-                else
-                    gomRaw[i] = 'null'
-                end
-                Control.setEntries('gom', gomRaw, gomSize)
+                gomSize = Control.removeEntry('gom', gomRaw, gomSize, i)
             end
 
             if sc or tc then

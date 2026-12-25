@@ -272,13 +272,7 @@ function CombatUI.drawAggro()
 
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##agrem' .. i) then
-                if i == aggroSize and aggroSize > 1 then
-                    aggroRaw[i] = nil
-                    aggroSize   = aggroSize - 1
-                else
-                    aggroRaw[i] = 'null'
-                end
-                Control.setEntries('aggro', aggroRaw, aggroSize)
+                aggroSize = Control.removeEntry('aggro', aggroRaw, aggroSize, i)
             end
 
             if sc or pc or gc or tac or cc then
@@ -364,13 +358,7 @@ function CombatUI.drawDebuffs()
 
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##dbrem' .. i) then
-                if i == debuffSize and debuffSize > 1 then
-                    debuffRaw[i] = nil
-                    debuffSize   = debuffSize - 1
-                else
-                    debuffRaw[i] = 'null'
-                end
-                Control.setEntries('debuff', debuffRaw, debuffSize)
+                debuffSize = Control.removeEntry('debuff', debuffRaw, debuffSize, i)
             end
 
             if sc or cc then
@@ -483,13 +471,7 @@ function CombatUI.drawDPS()
 
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##drem' .. i) then
-                if i == dpsSize and dpsSize > 1 then
-                    dpsRaw[i] = nil
-                    dpsSize   = dpsSize - 1
-                else
-                    dpsRaw[i] = 'null'
-                end
-                Control.setEntries('dps', dpsRaw, dpsSize)
+                dpsSize = Control.removeEntry('dps', dpsRaw, dpsSize, i)
             end
 
             if sc or tc or tac or dc or cc then
@@ -610,13 +592,7 @@ function CombatUI.drawBurn()
 
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##brem' .. i) then
-                if i == burnSize and burnSize > 1 then
-                    burnRaw[i] = nil
-                    burnSize   = burnSize - 1
-                else
-                    burnRaw[i] = 'null'
-                end
-                Control.setEntries('burn', burnRaw, burnSize)
+                burnSize = Control.removeEntry('burn', burnRaw, burnSize, i)
             end
 
             if sc or tac or cc then
@@ -735,13 +711,7 @@ function CombatUI.drawAE()
 
             ImGui.TableNextColumn()
             if ImGui.Button('[-]##aerem' .. i) then
-                if i == aeSize and aeSize > 1 then
-                    aeRaw[i] = nil
-                    aeSize   = aeSize - 1
-                else
-                    aeRaw[i] = 'null'
-                end
-                Control.setEntries('ae', aeRaw, aeSize)
+                aeSize = Control.removeEntry('ae', aeRaw, aeSize, i)
             end
 
             if sc or nc or tac or cc then

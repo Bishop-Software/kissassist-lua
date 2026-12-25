@@ -147,6 +147,7 @@ function Settings.drawConditions()
             ImGui.Text(string.format('Cond%d', i))
             ImGui.TableSetColumnIndex(2)
             if ImGui.Button('[-]##condrem' .. i) then
+                -- Only the last row is removed: entries use conditions by number.
                 if i == condSize and condSize > 1 then
                     condArr[condSize] = nil
                     condSize = condSize - 1
