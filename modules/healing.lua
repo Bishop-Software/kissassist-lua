@@ -185,6 +185,34 @@ local MAX_HEAL_PASSES = 5
 -- Classes that can cast group heals (mac:6522)
 local GROUP_HEAL_CLASSES = {BST=true, CLR=true, SHM=true, DRU=true, PAL=true}
 
+-- When a tap with a duration can be cast again (mac Spell${i}GM0), by spell name.
+local _tapUntil = {}
+
+-- 'tap' heal entry: a life tap cast on the fight target when my own HP is at or
+-- below its HP% (mac:6604-6625). Returns true if the heal pass should stop there;
+-- false (not usable now, or the cast didn't land) moves on to the next entry.
+local function castTap(spell)
+    local mobID = _state.combat.myTargetID or 0
+    if _state.pull.pulled or not _state.combat.combatStart or mobID == 0 then return false end
+    if os.clock() < (_tapUntil[spell] or 0) then return false end
+    local mob = mq.TLO.Spawn('id ' .. mobID)
+    if (mob.ID() or 0) == 0 or (mob.Type() or ''):lower() == 'corpse' then return false end
+    local sp    = mq.TLO.Spell(spell)
+    local range = tonumber(sp.Range()) or 0
+    if range == 0 then range = 100 end
+    if (mob.Distance() or 9999) > range then return false end
+
+    _utils.debug('heals', 'castTap: %s on id %d', spell, mobID)
+    local result = _cast.castWhat(spell, mobID, 'SingleHeal')
+    if result == 'CAST_SUCCESS' then
+        printf('\ag** %s for >> %s <<', spell, mq.TLO.Me.CleanName() or '')
+        local dur = tonumber(sp.MyDuration.TotalSeconds()) or 0
+        if dur > 0 then _tapUntil[spell] = os.clock() + dur end
+        return true
+    end
+    return result == 'CAST_CANCELLED' or result == 'CAST_CASTING'
+end
+
 -- Iterate healsArray to find and cast the first spell whose threshold covers hpPct.
 -- Mirrors Sub SingleHeal dispatch (mac:6546). targetID must already be resolved.
 local function singleHeal(name, targetID, hpPct, sentFrom)
@@ -231,8 +259,13 @@ local function singleHeal(name, targetID, hpPct, sentFrom)
         if tag == 'pet' and not petsOn then goto next_sh end
         if tag == 'ma' and targetID ~= maID then goto next_sh end
         if tag == '!ma' and targetID == maID then goto next_sh end
-        -- Life taps and nuke heals are cast on a mob, never on the friend being healed
-        if tag:find('tap', 1, true) or tag:find('mob', 1, true) then goto next_sh end
+        -- Life taps go on the fight target and only heal me
+        if tag:find('tap', 1, true) then
+            if targetID == myID and castTap(spell) then return end
+            goto next_sh
+        end
+        -- Nuke heals are cast on a mob, never on the friend being healed (not ported)
+        if tag:find('mob', 1, true) then goto next_sh end
 
         do
             local sp       = mq.TLO.Spell(spell)

@@ -104,6 +104,12 @@ local unitTests = {
         clearModules = { 'modules.healing', 'modules.config' },
     },
     {
+        name         = 'test_healing_tap',
+        path         = 'tests.unit.test_healing_tap',
+        useMock      = true,
+        clearModules = { 'modules.healing', 'modules.config', 'modules.cast' },
+    },
+    {
         name         = 'test_healing_xtar',
         path         = 'tests.unit.test_healing_xtar',
         useMock      = true,
