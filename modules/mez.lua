@@ -2,7 +2,7 @@ local mq     = require('mq')
 local Config = require('modules.config')
 
 local Mez = {}
-local _state, _utils, _cast, _comms
+local _state, _utils, _cast, _comms, _bard
 
 local MEZ_CLASSES = { BRD = true, ENC = true, NEC = true }
 
@@ -30,10 +30,11 @@ local function setMezCount(slot, mobID, n)
     _state.mez.mezCount[slot] = { id = mobID, n = n }
 end
 
-function Mez.init(state, utils, cast, _bard, comms)  -- bard: unused, kept for the init.lua call
+function Mez.init(state, utils, cast, bard, comms)
     _state = state
     _utils = utils
     _cast  = cast
+    _bard  = bard
     _comms = comms
     _state.mez.mezCount = {}
 
@@ -339,28 +340,34 @@ local function stillMezzed(mobID, slotIndex, spell, dur)
     return true
 end
 
--- Port of Sub MezMobs (kissassist.mac:7491) — cast single mez on one mob.
-local function mezMobs(mobID, slotIndex)
-    local spell = _state.mez.spell
-    _utils.debug('mez', 'mezMobs: casting %s on ID:%d', spell, mobID)
-    local dur = (mq.TLO.Spell(spell).Duration() and
-                 mq.TLO.Spell(spell).Duration.TotalSeconds() or 60)
+-- A bard's songs land on whatever is targeted, so they are stopped before a mezzed
+-- mob is targeted (mac:7502 CastBardCheck, "Mob to mez was getting DOTed").
+local function pauseSongs()
+    if _state.session.iAmABard and _bard then _bard.pauseMedley() end
+end
 
-    -- Already mezzed with our mez: don't recast (mac:7505-7513). A bard goes back
-    -- to the kill target so its songs don't land on the mob.
+-- Off the mezzed mob first, then the songs again. Both do nothing if castWhat
+-- already did them.
+local function resumeSongs(mobID)
+    if not _state.session.iAmABard then return end
+    if _cast.bardOffMezTarget then _cast.bardOffMezTarget(mobID) end
+    if _bard then _bard.resumeMedley() end
+end
+
+-- The check and cast of mezMobs. Attack is off and a bard's songs are stopped.
+local function checkAndMez(mobID, slotIndex)
+    local spell = _state.mez.spell
+    -- MyDuration includes our focus effects and AAs (mac:7506, 7532, 7571).
+    local dur = mq.TLO.Spell(spell).MyDuration.TotalSeconds() or 0
+    if dur <= 0 then dur = 60 end
+
+    -- Already mezzed with our mez: don't recast (mac:7505-7513).
     if stillMezzed(mobID, slotIndex, spell, dur) then
         setMezCount(slotIndex, mobID, 1)  -- mac:7509
-        if _state.session.iAmABard and _cast.bardOffMezTarget then _cast.bardOffMezTarget(mobID) end
         return
     end
 
     if mq.TLO.Me.Invis() then mq.cmd('/makemevisible') end
-
-    -- Stop attack before mezzing (mac:7496-7498)
-    if mq.TLO.Me.Combat() then
-        mq.cmd('/attack off')
-        mq.delay(2500, function() return not mq.TLO.Me.Combat() or _state.terminate end)
-    end
     if _state.terminate then return end
 
     local mobName = (mq.TLO.Spawn('id ' .. tostring(mobID)).CleanName() or tostring(mobID))
@@ -382,7 +389,7 @@ local function mezMobs(mobID, slotIndex)
         if _state.terminate then return end
 
         if result == 'CAST_SUCCESS' then
-            _state.timers['mezTimer' .. slotIndex] = mq.gettime() + (dur * 1000 * 0.90)
+            _state.timers['mezTimer' .. slotIndex] = mq.gettime() + math.floor(dur * 1000 * 90 / 100)
             landed()
             return
         elseif result == 'CAST_IMMUNE' then
@@ -395,10 +402,14 @@ local function mezMobs(mobID, slotIndex)
             -- AAMezImmune: remember the name for this zone (mac:7552)
             if _state.mez.aaImmune and mobName ~= tostring(mobID) then Mez.addImmuneName(mobName) end
             return
-        elseif result == 'CAST_RESISTED' and stillMezzed(mobID, slotIndex, spell, dur) then
+        end
+
+        -- castWhat started the songs again; the check below targets the mob
+        if result == 'CAST_RESISTED' then pauseSongs() end
+
+        if result == 'CAST_RESISTED' and stillMezzed(mobID, slotIndex, spell, dur) then
             -- Reported resisted, but the mob has our mez: it landed
             landed()
-            if _state.session.iAmABard and _cast.bardOffMezTarget then _cast.bardOffMezTarget(mobID) end
             return
         elseif result == 'CAST_RESISTED' and tryNum < 2 then
             announce('y', 'MEZ Resisted -> %s <- ID:%d', mobName, mobID)  -- mac:7535
@@ -420,6 +431,23 @@ local function mezMobs(mobID, slotIndex)
             return
         end
     end
+end
+
+-- Port of Sub MezMobs (kissassist.mac:7491) — cast single mez on one mob.
+local function mezMobs(mobID, slotIndex)
+    _utils.debug('mez', 'mezMobs: checking %s on ID:%d', _state.mez.spell, mobID)
+
+    -- Attack off and songs stopped before the mob is targeted, even just to read
+    -- its mez: a hit or a song landing then wakes it (mac:7496-7502).
+    if mq.TLO.Me.Combat() then
+        mq.cmd('/attack off')
+        mq.delay(2500, function() return not mq.TLO.Me.Combat() or _state.terminate end)
+    end
+    if _state.terminate then return end
+
+    pauseSongs()
+    checkAndMez(mobID, slotIndex)
+    resumeSongs(mobID)
 end
 
 Mez._mezMobs   = mezMobs    -- for tests

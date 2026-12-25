@@ -1102,6 +1102,7 @@ function Cast.bardOffMezTarget(mezID)
     else
         mq.cmd('/squelch /target clear')
     end
+    mq.delay(1000, function() return (mq.TLO.Target.ID() or 0) ~= mezID end)
 end
 
 -- ignoreSelfBuff: skip the "already on me" check below (a forced group-buff

@@ -44,8 +44,9 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Target.Mezzed.Name', function() return mezLeft > 0 and SPELL .. ' Rk. II' or nil end)
         MockMQ.set('TLO.Target.BuffDuration', function() return { TotalSeconds = function() return mezLeft end } end)
         MockMQ.set('TLO.Spell', function()
-            return { Duration = setmetatable({ TotalSeconds = function() return 18 end },
-                                             { __call = function() return 3 end }) }
+            return { Duration   = setmetatable({ TotalSeconds = function() return 18 end },
+                                               { __call = function() return 3 end }),
+                     MyDuration = { TotalSeconds = function() return 18 end } }
         end)
         MockMQ.set('TLO.Spawn', function() return { CleanName = function() return 'an add' end } end)
         MockMQ.set('TLO.Me.Invis', false)
