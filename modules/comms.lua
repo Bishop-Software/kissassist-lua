@@ -1,4 +1,5 @@
 local mq      = require('mq')
+local Helpers = require('modules.helpers')
 local actors  = require('actors')
 local Control = require('modules.control')
 
@@ -47,7 +48,7 @@ end
 -- Build an outbound message table; mutates data in place, returns it.
 local function payload(msgType, data)
     data.msgType = msgType
-    data.from    = mq.TLO.Me.CleanName() or ''
+    data.from    = Helpers.ownName(mq.TLO.Me.CleanName()) or ''
     return data
 end
 
@@ -70,7 +71,7 @@ local function onMessage(message)
     if not msgType then return end
 
     -- Ignore echoes of our own broadcasts
-    local myName   = (mq.TLO.Me.CleanName() or ''):lower()
+    local myName   = (Helpers.ownName(mq.TLO.Me.CleanName()) or ''):lower()
     local fromName = (data.from or ''):lower()
     if fromName == myName then return end
 
@@ -304,7 +305,7 @@ end
 function Comms.relayChat(channel, speaker, text)
     if not relayOn(channel) then return end
     speaker = tostring(speaker or '')
-    if speaker == '' or speaker == (mq.TLO.Me.CleanName() or '') then return end
+    if speaker == '' or speaker == (Helpers.ownName(mq.TLO.Me.CleanName()) or '') then return end
     -- EQ quotes the text: Name tells the guild, 'hello'
     text = tostring(text or ''):gsub("^'(.*)'$", '%1')
     local msg = payload('CHATRELAY', {

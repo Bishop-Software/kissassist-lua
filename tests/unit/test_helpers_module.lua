@@ -59,6 +59,13 @@ function M.run(TH, _MockMQ)
     TH.assert_eq(Helpers.applyDAMod(30, '45'),  45, 'applyDAMod fixed 45')
     TH.assert_eq(Helpers.applyDAMod(30, '0'),   0,  'applyDAMod fixed 0')
     TH.assert_eq(Helpers.applyDAMod(0,  '60'),  60, 'applyDAMod fixed 60 from 0 base')
+
+    -- Own name while dead and hovering
+    TH.assert_eq(Helpers.ownName('Cleric'), 'Cleric', 'ownName: alive, unchanged')
+    TH.assert_eq(Helpers.ownName("Cleric's corpse"), 'Cleric', 'ownName: CleanName while hovering')
+    TH.assert_eq(Helpers.ownName("Cleric's corpse0"), 'Cleric', 'ownName: Name while hovering')
+    TH.assert_eq(Helpers.ownName('Cleric`s corpse12'), 'Cleric', 'ownName: backtick form')
+    TH.assert_nil(Helpers.ownName(nil), 'ownName: nil stays nil')
 end
 
 return M

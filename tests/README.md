@@ -26,7 +26,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | --- | --- |
 | `unit/test_state.lua` | All `State.*` sub-tables exist with correct default values and array sizes |
 | `unit/test_utils.lua` | `timerExpired()` / `setTimer()` math; `setFlag` / `setAll` helpers; zone list text (#347): `stripListPlaceholder` (the mac's help sentence dropped, names after it kept) and `cleanZoneListPlaceholders` (rewrites those keys to the names or `NULL` / `all`), `splitList`, `listRemove` (case, spaces, `:` mark, wildcards, last entry, `\|` separators), `listSetFirst` |
-| `unit/test_helpers_module.lua` | `dist2D`, `applyDAMod` (all DAMod forms: `+N`, `-N`, absolute, empty) |
+| `unit/test_helpers_module.lua` | `dist2D`, `applyDAMod` (all DAMod forms: `+N`, `-N`, absolute, empty), `ownName` (the name without "'s corpse" while hovering) |
 | `unit/test_cond.lua` | `Cond.evalStr()` / `Cond.eval()`: truthy/falsy `mq.parse` results, TLO-expanded comparisons including `!=`, all `TARGETCHECK` sub-conditions |
 | `unit/test_config_args.lua` | `Config.parseArgs()`: roles, MA name, `assistAt` clamping, startup keyword and debug flags; `paused` starts soft-paused and isn't taken as the MA name (#353) |
 | `unit/test_config_cond.lua` | `Config.parseCondArray()` with case-insensitive `\|condN` detection (#172) |

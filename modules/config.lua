@@ -1,4 +1,5 @@
 local mq = require('mq')
+local Helpers = require('modules.helpers')
 
 local Config = {}
 
@@ -65,7 +66,7 @@ end
 -- Mirrors the INI detection block in Sub Main.
 function Config.resolveIniName(state)
     if state.session.iniSet then return end
-    local name     = mq.TLO.Me.CleanName()
+    local name     = Helpers.ownName(mq.TLO.Me.CleanName())
     local class    = mq.TLO.Me.Class.ShortName()
     local server   = mq.TLO.EverQuest.Server()
     local macroName = state.session.macroName
@@ -112,7 +113,7 @@ local function migrateBardMedley(readFn, cfg)
     local mqIniPath, mqIniFile = Config.findMQCharIni()
 
     if not mqIniPath then
-        printf('\ayKissAssist: \awCould not find MQ2 character config for %s — add [MQ2Medley-ooc] and [MQ2Medley-melee] manually.', mq.TLO.Me.CleanName())
+        printf('\ayKissAssist: \awCould not find MQ2 character config for %s — add [MQ2Medley-ooc] and [MQ2Medley-melee] manually.', Helpers.ownName(mq.TLO.Me.CleanName()))
     else
         local function writeMedleySection(setName, songs)
             if #songs == 0 then return end
@@ -952,7 +953,7 @@ end
 -- (e.g. "ServerName_CharName.ini" in mq.configDir).  Returns nil, nil if
 -- not found.  Used by bard.lua to locate the [MQ2Medley-*] sections.
 function Config.findMQCharIni()
-    local charName  = mq.TLO.Me.CleanName()
+    local charName  = Helpers.ownName(mq.TLO.Me.CleanName())
     local configWin = mq.configDir:gsub('/', '\\')
     local handle = io.popen(string.format('dir /b "%s\\*_%s.ini" 2>nul', configWin, charName))
     if not handle then return nil, nil end

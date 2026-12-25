@@ -1,4 +1,5 @@
 local mq      = require('mq')
+local Helpers = require('modules.helpers')
 local Utils   = require('modules.utils')
 local Aliases = require('modules.aliases')
 local Control = require('modules.control')
@@ -342,7 +343,7 @@ end
 -- /chaseme: the other boxes chase this toon; this toon is left as it is
 -- (mac:11349 sends /chase on <me> to the group). /kactl mode chase me others
 local function onChaseMe()
-    local myName = mq.TLO.Me.CleanName() or ''
+    local myName = Helpers.ownName(mq.TLO.Me.CleanName()) or ''
     Control.setMode('chase', { who = myName, others = true })
     printf('\ay>> ChaseMe %s', myName)
 end

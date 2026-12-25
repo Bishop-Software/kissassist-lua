@@ -6,6 +6,7 @@ if args[1] == 'test' then
 end
 
 local mq     = require('mq')
+local Helpers = require('modules.helpers')
 local Recorder = require('modules.recorder')
 Recorder.install(mq)  -- before anything sends a command
 local State  = require('modules.state')
@@ -56,7 +57,7 @@ printf('\agKissAssist \aw%s starting... Role: \at%s', VERSION, State.session.rol
 do
     local TANK_ROLES = {tank=true, pullertank=true, pettank=true, pullerpettank=true,
                         hunter=true, hunterpettank=true}  -- hunter is its own MA too (mac:8739)
-    local myName = mq.TLO.Me.CleanName() or ''
+    local myName = Helpers.ownName(mq.TLO.Me.CleanName()) or ''
     if TANK_ROLES[State.session.role] then
         State.session.iAmMA = true
         if State.session.mainAssist == '' then
