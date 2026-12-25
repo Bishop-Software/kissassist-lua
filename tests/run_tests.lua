@@ -507,6 +507,12 @@ local unitTests = {
         clearModules = { 'modules.control', 'modules.binds', 'modules.tlo' },
     },
     {
+        name         = 'test_assist_retarget',
+        path         = 'tests.unit.test_assist_retarget',
+        useMock      = true,
+        clearModules = { 'modules.combat.util', 'modules.combat.radar', 'modules.combat.targeting' },
+    },
+    {
         name         = 'test_forced_target',
         path         = 'tests.unit.test_forced_target',
         useMock      = true,

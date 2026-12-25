@@ -78,8 +78,12 @@ local function assist(_fromWhere)
                     -- Group MA shortcut: use Me.GroupAssistTarget
                     local assistTgtID = mq.TLO.Me.GroupAssistTarget.ID() or 0
                     if assistTgtID ~= 0 then
-                        mq.cmd('/target id ' .. assistTgtID)
-                        mq.delay(1000, function() return (mq.TLO.Target.ID() or 0) == assistTgtID end)
+                        -- Only when it isn't our target yet. The mac re-sends this every
+                        -- pass (mac:766), which repeats while waiting to engage.
+                        if (mq.TLO.Target.ID() or 0) ~= assistTgtID then
+                            mq.cmd('/target id ' .. assistTgtID)
+                            mq.delay(1000, function() return (mq.TLO.Target.ID() or 0) == assistTgtID end)
+                        end
                     elseif (mq.TLO.Target.ID() or 0) ~= 0 then
                         mq.cmd('/squelch /target clear')
                         mq.delay(1000, function() return (mq.TLO.Target.ID() or 0) == 0 end)
