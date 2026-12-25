@@ -85,6 +85,19 @@ function M.run(TH, MockMQ)
     TH.assert_eq(st.buffs.slotTimers[1][1], 9e9, 'outsider died: timers kept')
     TH.assert_eq(st.timers.readBuffs, 9e9, 'outsider died: throttle kept')
 
+    -- Buff Now: timers are dropped wherever the real buffs can be checked.
+    seed()
+    st.buffs.memberBuffsExpiry[201] = 0  -- old list
+    Buffs.recheckTimers()
+    TH.assert_eq(st.buffs.slotTimers[1][0], 0, 'buff now: my timer dropped, entry 1')
+    TH.assert_eq(st.buffs.slotTimers[2][0], 0, 'buff now: my timer dropped, entry 2')
+    TH.assert_eq(st.buffs.slotTimers[1][2], 0, 'buff now: dropped for a member with a fresh buff list')
+    TH.assert_eq(st.buffs.slotTimers[1][1], 9e9, 'buff now: kept for a member with an old list')
+    st.buffs.memberBuffs = {}
+    st.buffs.slotTimers  = { { [0] = 9e9, 9e9, 9e9 } }
+    Buffs.recheckTimers()
+    TH.assert_eq(st.buffs.slotTimers[1][2], 9e9, 'buff now: kept for a member without a list (mercenary)')
+
     for _, name in ipairs({ 'actors', 'modules.buffs', 'modules.comms', 'modules.events', 'modules.config' }) do
         package.loaded[name] = nil
     end

@@ -75,7 +75,10 @@ function M.run(TH, MockMQ)
         combatTargetCheck = function() end,
     }
     local cast  = { castWhat = function(what, id) calls.cast = { what, id } end }
-    local buffs = { checkBuffs = function() calls.buffs = calls.buffs + 1 end }
+    local buffs = {
+        recheckTimers = function() calls.rechecked = true end,
+        checkBuffs    = function() calls.buffs = calls.buffs + 1 end,
+    }
     Binds.register(state, buffs, cast, combat, cfg, nil)
 
     local function kactl(...) return Control.command({ ... }) end
@@ -398,7 +401,9 @@ function M.run(TH, MockMQ)
     end
 
     TH.assert_true(kactl('buff', 'now'), 'buff now')
-    TH.assert_eq(calls.buffs, 1, 'buff now: a buff pass')
+    TH.assert_true(state.buffs.forceBuffs, 'buff now: the main loop is asked for a forced pass')
+    TH.assert_eq(calls.buffs, 0, 'buff now: no pass of its own')
+    TH.assert_true(calls.rechecked, 'buff now: timers rechecked')
     TH.assert_false(kactl('buff'), 'buff needs now')
 
     local saves = cfg.saves
