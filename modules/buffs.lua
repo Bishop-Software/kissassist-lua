@@ -714,6 +714,21 @@ function Buffs.memberDied(spawnID)
     _utils.debug('buffs', 'memberDied: cleared buff timers for group slot %d', slot)
 end
 
+-- Buff Now: drop the rebuff timers of everyone whose buffs can be checked, so the
+-- pass goes by the buffs they really have. A timer runs for the buff's full duration
+-- even if the buff was lost early. That's me, and members with a fresh buff list
+-- (the pass times them again if they still have the buff); the others keep theirs.
+function Buffs.recheckTimers()
+    local b, slots = _state.buffs, { 0 }
+    for j = 1, (mq.TLO.Group.Members() or 0) do
+        local id = mq.TLO.Group.Member(j).ID() or 0
+        if b.memberBuffs[id] and (b.memberBuffsExpiry[id] or 0) > os.clock() then slots[#slots + 1] = j end
+    end
+    for _, timers in pairs(b.slotTimers) do
+        for _, j in ipairs(slots) do timers[j] = 0 end
+    end
+end
+
 -- Mirrors Sub CheckBuffs (mac:4170-4660).
 -- Guards → PowerSource refuel → mount cast → per-entry loop.
 -- Step 6.3: entry parsing + group-v + self target-type dispatch.

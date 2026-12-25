@@ -428,11 +428,13 @@ end
 
 -- ─── Buffs / group ────────────────────────────────────────────────────────────
 
+-- Asks the main loop for a forced pass instead of running one here (the mac calls
+-- CheckBuffs): a bind runs alongside the main loop, so both would cast at once.
 local function onBuffGroup(_flag)
     state.buffs.forceBuffs = true
     state.timers.readBuffs = 0  -- mac:11734
     state.timers.iniNext   = 0
-    _buffs.checkBuffs(true)
+    _buffs.recheckTimers()
 end
 
 -- /campfire: place a fellowship campfire (mac Bind_Campfire, mac:11840)
