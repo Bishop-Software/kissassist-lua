@@ -1,5 +1,6 @@
 local mq     = require('mq')
 local Config = require('modules.config')
+local Avoid  = require('modules.avoid')
 
 local Movement = {}
 local _state
@@ -42,9 +43,10 @@ end
 -- Soft pause (#353): camp returns and chasing stop while paused, unless
 -- MoveWhilePaused is on. Hold (/kactl hold, #364) stops them too, including a
 -- walk back to camp already under way (the mac's never re-checks: mac:3521-3546).
+-- So does running from a mob or /kactl evade (#420).
 local function moveBlocked()
     local s = _state.session
-    return (s.paused == true and not s.moveWhilePaused) or s.hold == true
+    return (s.paused == true and not s.moveWhilePaused) or s.hold == true or Avoid.noMove()
 end
 
 -- A live forced target (/kactl target, #364): no walk back to camp until it's
@@ -479,7 +481,8 @@ function Movement.doWeChase()
                     local d = chaseSpawn.Distance() or 999
                     if d <= chaseDistance then break end
                 end
-                while mq.TLO.Me.Moving() do mq.delay(50) end
+                while mq.TLO.Me.Moving() and not moveBlocked() do mq.delay(50) end
+                if moveBlocked() then break end
                 local d2 = chaseSpawn.Distance() or 999
                 if d2 > chaseDistance and chaseSpawn.LineOfSight() then
                     mq.cmdf('/moveto id %d uw mdist %d', spawnID, chaseDistance)
@@ -514,7 +517,7 @@ function Movement.doWeChase()
             end
             mq.cmdf('/squelch /stick %d id %d loose%s', chaseDistance, stickID, uwFlag)
             mq.delay(100)
-            while mq.TLO.Me.Moving() do mq.delay(100) end
+            while mq.TLO.Me.Moving() and not moveBlocked() do mq.delay(100) end
         end
 
         if not mq.TLO.Me.Moving() and not (chaseSpawn.Moving() or false) then break end
@@ -574,6 +577,7 @@ function Movement.checkStick(flag, useAttack)
 
     local myID = comb.myTargetID
     if myID == 0 or sess.paused then return end  -- soft pause (#353)
+    if Avoid.tick() or Avoid.noMelee(myID) then return end  -- keep away (#420)
     local mob  = mq.TLO.Spawn('id ' .. myID)
     local maDist = comb.meleeDistance
     local cr     = mv.campRadius
@@ -603,6 +607,7 @@ function Movement.checkStick(flag, useAttack)
                 local navExp = os.clock() + 30
                 while os.clock() < navExp do
                     if sess.paused then break end
+                    if Avoid.tick() then return end
                     if not mq.TLO.Navigation.Active() then
                         mq.cmdf('/squelch /nav id %d dist=%d log=off', myID, _dist)
                     end

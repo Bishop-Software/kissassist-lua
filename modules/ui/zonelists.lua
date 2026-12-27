@@ -1,6 +1,6 @@
--- ui/zonelists.lua — the five zone lists (#347), each drawn on the tab it
+-- ui/zonelists.lua — the zone lists (#347), each drawn on the tab it
 -- belongs to: Pull and Ignore on the Pull tab, Mez Immune on CC > Mez, Charm
--- Immune on CC > Charm, Burn on Combat > Burn.
+-- Immune on CC > Charm, Burn on Combat > Burn, Avoid on Config > Settings.
 --
 -- The lists are this zone's MobsToPull, MobsToIgnore, MezImmune, MobsToBurn and
 -- CharmImmune in KissAssist_Info.ini, shared by every character in the zone.
@@ -131,6 +131,15 @@ function ZoneLists.drawBurn(s)
     zoneNote(s)
     entries('burn', names, 'none')
     addRow('burn', true)
+end
+
+-- Config > Settings: AvoidMobs, the mobs AvoidOn keeps away from (#420).
+function ZoneLists.drawAvoid(s)
+    local names = Utils.splitList(s.avoid.listRaw)
+    if not ImGui.CollapsingHeader(string.format('Avoid List (%d)###zlavoid', #names)) then return end
+    zoneNote(s)
+    entries('avoid', names, 'none')
+    addRow('avoid', true)
 end
 
 -- CC > Charm: CharmImmune names, plus the spawn IDs found immune this session.

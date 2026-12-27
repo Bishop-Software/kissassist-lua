@@ -5,6 +5,7 @@ local Abilities = require('modules.combat.abilities')
 local Radar     = require('modules.combat.radar')
 local Targeting = require('modules.combat.targeting')
 local Fight     = require('modules.combat.fight')
+local Avoid     = require('modules.avoid')
 
 local Combat = {}
 local _state, _utils, _heal, _movement, _bard, _mez, _debuff, _comms, _charm, _buffs
@@ -328,6 +329,7 @@ end
 local _combatPosSpam = 0
 local function getCombatPosition(mobID)
     if _state.dps.paused or _state.session.hold then return end  -- no repositioning while holding (#364)
+    if Avoid.noMove() or Avoid.isAvoided(mobID) then return end  -- keep away (#420)
     local function mob() return mq.TLO.Spawn('id ' .. mobID) end
     local function dist() return math.floor(mob().Distance3D() or 999) end
     if (mob().ID() or 0) == 0 then return end
@@ -353,6 +355,7 @@ local function getCombatPosition(mobID)
     local meshLoaded = _state.pull.moveUse == 'nav' and (mq.TLO.Navigation.MeshLoaded() or false)
     if meshLoaded then
         while os.clock() < timeout do
+            if Avoid.tick() then return end
             if not mq.TLO.Navigation.Active() then
                 mq.cmdf('/squelch /nav id %d dist=%d los=on log=off', mobID, distanceFrom)
             end
@@ -365,7 +368,8 @@ local function getCombatPosition(mobID)
         end
     else
         mq.cmdf('/squelch /moveto id %d dist %d', mobID, distanceFrom)
-        mq.delay(5000, inPosition)
+        mq.delay(5000, function() return inPosition() or Avoid.tick() end)
+        if Avoid.running() then return end
         if mq.TLO.MoveTo.Moving() then mq.cmd('/squelch /moveto off') end
     end
 end
