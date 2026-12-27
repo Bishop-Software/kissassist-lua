@@ -27,6 +27,7 @@ function T.run(TH, MockMQ)
             session = { paused = false, hold = false, iAmDead = false, iAmABard = false },
             combat  = { attacking = true, useMQ2Melee = false },
             dps     = { paused = false },
+            movement = { returnToCamp = false, campX = 0, campY = 0, campZone = 1 },
             avoid   = { on = false, distance = 40, listRaw = 'null', names = {}, running = false,
                         evadeID = 0, evadeDist = 0 },
         }
@@ -61,6 +62,41 @@ function T.run(TH, MockMQ)
         TH.assert_eq(Avoid.pick({ 1, 2, 3 }, function(v) return v > 1 end, 0), 2, 'pick: first reachable')
         TH.assert_eq(Avoid.pick({ 1, 2, 3 }, function(v) return v < 3 end, 2), 1, 'pick: shift wraps around')
         TH.assert_nil(Avoid.pick({ 1, 2 }, function() return false end, 0), 'pick: nothing reachable')
+
+        -- Staying near the fight
+        local home = { x = 0, y = 0 }
+        s = Avoid.nearHome(Avoid.spots(0, 0, { { x = 10, y = 0 } }, 40), home, 100)
+        TH.assert_near(s[1].x, -40, 0.1, 'inside the leash: straight away')
+        s = Avoid.nearHome(Avoid.spots(-90, 0, { { x = -80, y = 0 } }, 40), home, 100)
+        TH.assert_true(math.sqrt(s[1].x^2 + s[1].y^2) <= 100, 'at the leash: turns instead of going further')
+        s = Avoid.nearHome(Avoid.spots(-200, 0, { { x = -190, y = 0 } }, 40), home, 100)
+        TH.assert_eq(s[1].deg, 90, 'past the leash: sideways, not further out')
+        TH.assert_eq(s[#s].deg > 90, true, 'back past the mob is last')
+
+        -- A mob that follows forever is led round the fight
+        setup(); state.avoid.on = false; add(8, 'Follower', 10)
+        Avoid.evade(8, 50)
+        local farthest, closest = 0, 999
+        for _ = 1, 120 do
+            now = now + 1.1
+            local before = #MockMQ.calls()
+            Avoid.tick()
+            local gx, gy
+            for i = before + 1, #MockMQ.calls() do
+                local a, b = MockMQ.calls()[i]:match('/nav locxyz (%S+) (%S+)')
+                if a then gx, gy = tonumber(a), tonumber(b) end
+            end
+            local function toward(o, tx, ty, by)
+                local d = math.sqrt((tx - o.x)^2 + (ty - o.y)^2)
+                if d > 0 then local f = math.min(1, by / d); o.x, o.y = o.x + (tx - o.x) * f, o.y + (ty - o.y) * f end
+            end
+            if gx then toward(me, gx, gy, 30) end
+            toward(mobs[1], me.x, me.y, 25)
+            farthest = math.max(farthest, math.sqrt(me.x^2 + me.y^2))
+            closest  = math.min(closest, dist(mobs[1]))
+        end
+        TH.assert_true(farthest < 170, 'follower: stays near the start, got ' .. math.floor(farthest))
+        TH.assert_true(closest > 5, 'follower: never caught, closest ' .. math.floor(closest))
 
         -- Trigger
         setup(); add(7, 'Lucksworn Doubt', 60)

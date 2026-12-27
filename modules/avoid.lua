@@ -21,10 +21,12 @@ local _state
 local _goal          -- { x, y, expires }: the spot being run to
 local _lastX, _lastY -- position at the last re-plan, to notice being stuck
 local _shift = 0     -- how many candidate spots to skip after being stuck
+local _home          -- { x, y }: where the run (or the evade) started; see anchor()
 local _melee = false -- MQ2Melee was turned off for the run
 
 local REPLAN_SECS = 1    -- re-aim this often while running
 local STUCK_DIST  = 3    -- moved less than this since the last re-plan: try another way
+local LEASH_EXTRA = 25   -- stay within the release distance plus this of the fight
 local MAX_SCAN    = 40   -- nearest NPCs looked at per check
 local ANGLES = { 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }
 
@@ -78,9 +80,30 @@ function Avoid.spots(meX, meY, mobs, step)
     local out = {}
     for _, deg in ipairs(ANGLES) do
         local r = base + math.rad(deg)
-        out[#out + 1] = { x = meX + math.cos(r) * step, y = meY + math.sin(r) * step }
+        out[#out + 1] = { x = meX + math.cos(r) * step, y = meY + math.sin(r) * step, deg = math.abs(deg) }
     end
     return out
+end
+
+-- Reorder spots to stay near the fight: a mob that follows is led round it, not
+-- off across the zone. First the spots within leash of home, then the others,
+-- closest to home first. Turning more than 90 degrees goes back past the mob, so
+-- those are always last.
+function Avoid.nearHome(spots, home, leash)
+    local near, far, back = {}, {}, {}
+    for i, p in ipairs(spots) do
+        p.home, p.order = math.sqrt((p.x - home.x)^2 + (p.y - home.y)^2), i
+        local group = (p.deg or 0) > 90 and back or p.home <= leash and near or far
+        group[#group + 1] = p
+    end
+    table.sort(far, function(a, b)
+        if a.home ~= b.home then return a.home < b.home end
+        return a.order < b.order
+    end)
+    for _, group in ipairs({ far, back }) do
+        for _, p in ipairs(group) do near[#near + 1] = p end
+    end
+    return near
 end
 
 -- The first reachable spot, starting after `shift` of them (wraps around).
@@ -136,6 +159,22 @@ local function findThreats()
     return out
 end
 
+-- The middle of the fight, to stay near: camp when returning to it, else the main
+-- assist (when it's someone else in this zone), else where the running started.
+local function anchor()
+    local mv, s = _state.movement, _state.session
+    if mv.returnToCamp and (mv.campX ~= 0 or mv.campY ~= 0) and mq.TLO.Zone.ID() == mv.campZone then
+        return { x = mv.campX, y = mv.campY }
+    end
+    if not s.iAmMA and (s.mainAssist or '') ~= '' then
+        local ma = mq.TLO.Spawn('=' .. s.mainAssist)
+        if isLiveSpawn(ma) then return { x = ma.X() or 0, y = ma.Y() or 0 } end
+    end
+    return _home
+end
+
+local function here() return { x = mq.TLO.Me.X() or 0, y = mq.TLO.Me.Y() or 0 } end
+
 -- ─── Moving ───────────────────────────────────────────────────────────────────
 
 local function stopMoving()
@@ -146,6 +185,7 @@ end
 local function start(t)
     local a, c = _state.avoid, _state.combat
     a.running = true
+    if a.evadeID == 0 or not _home then _home = here() end  -- an evade keeps its own
     _goal, _lastX, _lastY, _shift = nil, nil, nil, 0
     printf('\arAvoiding \at%s\ar (%d away): running.', t.name, math.floor(t.dist))
     if c.useMQ2Melee then
@@ -194,11 +234,13 @@ local function run(threats)
     end
     _lastX, _lastY = x, y
 
-    local step = 40
+    local step, leash = 40, 0
     for _, t in ipairs(threats) do
+        leash = math.max(leash, Avoid.releaseDistance(t.trigger) + LEASH_EXTRA)
         step = math.max(step, Avoid.releaseDistance(t.trigger) - t.dist + 15)
     end
-    local spot = Avoid.pick(Avoid.spots(x, y, threats, step), function(p)
+    local spots = Avoid.nearHome(Avoid.spots(x, y, threats, step), anchor() or here(), leash)
+    local spot = Avoid.pick(spots, function(p)
         if useNav then
             -- A path much longer than the straight line goes round a wall,
             -- quite possibly past the mob.
@@ -274,6 +316,7 @@ function Avoid.evade(id, dist)
     local a = _state.avoid
     a.evadeID   = id
     a.evadeDist = dist or a.distance
+    _home       = here()
     _state.combat.attacking = false
     mq.cmd('/squelch /attack off')
     if mq.TLO.Stick.Active() then mq.cmd('/squelch /stick off') end
