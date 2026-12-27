@@ -15,6 +15,7 @@
 -- Split for testing: snapshot() reads the TLOs, decide() is pure, respond()
 -- sends the commands.
 local mq = require('mq')
+local Avoid = require('modules.avoid')
 
 local CantSee = {}
 
@@ -114,6 +115,7 @@ end
 local function navToTarget(tID)
     local deadline = mq.gettime() + CantSee.NAV_MS
     while mq.gettime() < deadline do
+        if Avoid.tick() then return end
         if not mq.TLO.Navigation.Active() then mq.cmdf('/squelch /nav id %d log=off', tID) end
         local t = mq.TLO.Target
         if (t.MaxRangeTo() or 0) >= (t.Distance() or 999) and t.LineOfSight() then break end
@@ -129,9 +131,11 @@ function CantSee.respond()
     s.movement.cantSeePending = false
     if s.session.iAmDead or mq.TLO.Me.Hovering() then return end
     if s.session.hold then return end  -- holding (#364): no moving back into sight
+    if Avoid.tick() or Avoid.noMelee(s.combat.myTargetID) then return end  -- keep away (#420)
 
     local snap = CantSee.snapshot()
     for _, step in ipairs(CantSee.decide(snap)) do
+        if Avoid.running() then break end
         if step.cmd then
             mq.cmd(step.cmd)
         elseif step.nav then

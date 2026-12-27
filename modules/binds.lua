@@ -691,6 +691,33 @@ local function addBurn(name)
     return true, 'added ' .. name .. ' to the burn list'
 end
 
+-- /kactl list avoid add [name]: the mob (or the target) goes on this zone's
+-- AvoidMobs list, the mobs AvoidOn keeps away from (#420). A name another
+-- character already added is loaded here too, since the file is shared.
+local function addAvoid(name)
+    if not name or name == '' then
+        name = (mq.TLO.Target.CleanName() or ''):gsub('^#', '')
+        if name == '' then return false, 'no name and no target' end
+    end
+    local iniFile, zone = state.session.infoFileName, state.session.zoneName
+    if not iniFile or iniFile == '' or not zone or zone == '' then return false, 'zone not available yet' end
+    local Avoid = require('modules.avoid')
+    local existing = Utils.zoneIniGet(iniFile, zone, 'AvoidMobs') or ''
+    local note = state.avoid.on and '' or ' (AvoidOn is off: /kactl set AvoidOn on)'
+    if select(2, Utils.listRemove(existing, name, 'null')) then
+        Avoid.setList(existing)
+        printf('\at%s\ay is already on the avoid list%s.', name, note)
+        return true, name .. ' is already on the avoid list' .. note
+    end
+    local entries = Utils.splitList(existing)
+    entries[#entries + 1] = name
+    local updated = table.concat(entries, ',')
+    mq.cmdf('/ini "%s" "%s" "AvoidMobs" "%s"', iniFile, zone, updated)
+    Avoid.setList(updated)
+    printf('\ayAdded \at%s\ay to the avoid list%s.', name, note)
+    return true, 'added ' .. name .. ' to the avoid list' .. note
+end
+
 -- Drop the IDs of spawns named name from a '|id|id' runtime immune list (the
 -- mez and charm ones), so removing a name also ends the session's immunity.
 -- Returns the new list and how many IDs were dropped.
@@ -707,7 +734,7 @@ local function dropIdsNamed(ids, name)
     return #kept > 0 and ('|' .. table.concat(kept, '|')) or '', dropped
 end
 
--- The five zone lists in KissAssist_Info.ini (#347): INI key, the value written
+-- The six zone lists in KissAssist_Info.ini (#347): INI key, the value written
 -- when the list is empty, how a new list text reaches the live state, and for
 -- the immune lists the state table and field of the session's '|id' list.
 local ZONE_LISTS = {
@@ -720,6 +747,9 @@ local ZONE_LISTS = {
     end },
     burn = { key = 'MobsToBurn', empty = 'null', apply = function(v)
         require('modules.combat.settings').setBurnList(state, v)
+    end },
+    avoid = { key = 'AvoidMobs', empty = 'null', apply = function(v)
+        require('modules.avoid').setList(v)
     end },
     mezimmune = { key = 'MezImmune', empty = 'null', ids = { 'mez', 'immuneIDs' }, apply = function(v)
         local Mez = require('modules.mez')
@@ -787,6 +817,7 @@ end
 -- friend, toobuff) are added in Binds.register, where their commands are.
 local LISTS = {
     burn        = { add = function(name) return addBurn(name) end },
+    avoid       = { add = function(name) return addAvoid(name) end },
     charmimmune = { add = function(name)
         if name then return false, 'charmimmune adds the target; no name' end
         return addCharmImmune()
@@ -1150,6 +1181,34 @@ local function kactlBackoff(words)
     return true, on and 'backed off' or 'fighting'
 end
 
+-- /kactl evade on [distance] | <id> [distance] | off: run from the target (or that
+-- spawn) and keep that far from it until off or the mob dies (#420).
+local function kactlEvade(words)
+    local Avoid = require('modules.avoid')
+    local what  = tostring(words[1] or ''):lower()
+    if what == 'off' and #words == 1 then
+        if state.avoid.evadeID == 0 then return true, 'not evading' end
+        Avoid.evadeOff()
+        printf('\agEvade off.')
+        return true, 'evade off'
+    end
+    local id = what == 'on' and (mq.TLO.Target.ID() or 0) or tonumber(what)
+    if not id or #words > 2 then return false, 'expects on [distance], <id> [distance] or off' end
+    local dist = tonumber(words[2])
+    if words[2] and (not dist or dist < 5 or dist > 300) then return false, 'expects a distance from 5 to 300' end
+    if id == 0 then return false, 'no target' end
+    local sp = mq.TLO.Spawn('id ' .. id)
+    if (sp.ID() or 0) == 0 or id == mq.TLO.Me.ID() or (sp.Type() or ''):lower() == 'corpse' then
+        return false, 'no mob with ID ' .. id
+    end
+    if state.session.paused then return false, 'KissAssist is paused' end
+    if state.session.hold then return false, 'holding position (hold off first)' end
+    Avoid.evade(id, dist)
+    printf('\ayEvading \at%s\ay: keeping %d away. \at/kactl evade off\ay to stop.', sp.CleanName() or '?',
+        state.avoid.evadeDist)
+    return true, string.format('evading %s, distance %d', sp.CleanName() or '?', state.avoid.evadeDist)
+end
+
 -- /kactl burn [<id>]: burn now on that spawn, the fight target or the NPC
 -- target. Turns BurnOn on for the session first, as MQ2Boxr's /burn on doburn does.
 local function kactlBurn(words)
@@ -1294,7 +1353,7 @@ function Binds.register(s, b, cast, combat, config, _comms)
         end
     end
     LISTS.toobuff = { add = tb('add'), remove = tb('remove'), clear = tb('clear'), reset = tb('reset') }
-    -- remove for the five zone lists, and pull first (#347).
+    -- remove for the six zone lists, and pull first (#347).
     for list in pairs(ZONE_LISTS) do
         LISTS[list].remove = function(name) return zoneListRemove(list, name) end
     end
@@ -1307,10 +1366,11 @@ function Binds.register(s, b, cast, combat, config, _comms)
     Control.verb('target', 'target <id>|clear', kactlTarget)
     Control.verb('charm',  'charm on|off|toggle | keep on|off|toggle  [save] | set | reset', kactlCharm)
     Control.verb('medley', 'medley quiet on|off|toggle', kactlMedley)
-    Control.verb('list',   'list pull|ignore|burn|mezimmune|charmimmune add [name] | <list> remove <name>'
+    Control.verb('list',   'list pull|ignore|burn|avoid|mezimmune|charmimmune add [name] | <list> remove <name>'
         .. ' | pull first <name> on|off | friend add | toobuff add|remove|clear|reset [<id>]', kactlList)
     Control.verb('test',   'test <suite>|all', kactlTest)
     Control.verb('backoff', 'backoff on|off|toggle [wait]', kactlBackoff)
+    Control.verb('evade',   'evade on [distance] | <id> [distance] | off', kactlEvade)
     Control.verb('burn',    'burn [<id>]', kactlBurn)
     Control.verb('ignore',  'ignore <id>|clear', kactlIgnore)
     Control.verb('switch',  'switch <id>', kactlSwitch)

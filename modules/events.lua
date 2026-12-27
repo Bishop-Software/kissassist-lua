@@ -212,7 +212,9 @@ local function onTooClose()
        and (state.combat.myTargetID or 0) ~= 0 then
         if mq.TLO.Me.AutoFire() then mq.cmd('/autofire') end
         state.combat.autoFireOn = 2
-        if state.combat.useMQ2Melee then mq.cmd('/killthis') end
+        if state.combat.useMQ2Melee and not require('modules.avoid').noMelee(state.combat.myTargetID) then
+            mq.cmd('/killthis')
+        end
     end
     if state.pull.pulling and state.pull.withAlt == 'Melee' then
         -- pull module handles TooClose during pulls

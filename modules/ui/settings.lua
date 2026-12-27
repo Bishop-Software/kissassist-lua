@@ -3,6 +3,7 @@
 local Helpers  = require('modules.ui.helpers')
 local Control  = require('modules.control')
 local Roles    = require('modules.roles')
+local ZoneLists = require('modules.ui.zonelists')
 local Config   = Helpers.Config
 local checkbox = Helpers.checkbox
 local set      = Helpers.set
@@ -66,6 +67,17 @@ function Settings.drawControls()
     intInput('Chase Distance', s.movement.chaseDistance, 1, 500, 'General', 'ChaseDistance')
     intInput('Med Start %', s.heal.medStart,        1,  100, 'General', 'MedStart')
     intInput('Med Stop %',  s.heal.medStop,         1,  100, 'General', 'MedStop')
+
+    -- Mobs that kill on contact (#420)
+    ImGui.Spacing()
+    ImGui.Separator()
+    checkbox('Avoid Listed Mobs', s.avoid.on, function(v) set('General', 'AvoidOn', v) end)
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Run when a mob on this zone\'s Avoid List comes within Avoid Distance, and\n'
+            .. 'never melee it. Goes back to normal once clear of it. (AvoidOn)')
+    end
+    intInput('Avoid Distance', s.avoid.distance, 5, 300, 'General', 'AvoidDistance')
+    ZoneLists.drawAvoid(s)
 
     -- What keeps running under /kactl pause (#353)
     ImGui.Spacing()

@@ -226,6 +226,18 @@ local State = {
         xpCheck          = true,
     },
 
+    -- Mobs to keep away from (modules/avoid.lua, #420)
+    avoid = {
+        on        = false,   -- [General] AvoidOn
+        distance  = 40,      -- [General] AvoidDistance: run when a listed mob is this close
+        listRaw   = 'null',  -- this zone's AvoidMobs as written in KissAssist_Info.ini
+        names     = {},      -- the same, [lowercase name] = true
+        running   = false,   -- running from a mob right now
+        evadeID   = 0,       -- /kactl evade: the mob to keep away from
+        evadeDist = 0,
+        restart   = false,   -- an evade just ended: fight() starts over to engage again
+    },
+
     movement = {
         advpathPoint    = 0,
         advpathX        = 0.0,

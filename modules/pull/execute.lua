@@ -8,6 +8,7 @@
 
 local mq   = require('mq')
 local Util = require('modules.pull.util')
+local Avoid = require('modules.avoid')
 
 local Execute = {}
 local _state, _utils, _cast, _combat, _movement
@@ -35,6 +36,7 @@ end
 -- pull, so no ignore list and no walk back.
 local function halted()
     return _state.session.paused == true or _state.session.hold == true
+        or Avoid.noMove()  -- running from a mob (#420)
 end
 
 -- After a successful pull, wait in camp for the mob to arrive. Mirrors

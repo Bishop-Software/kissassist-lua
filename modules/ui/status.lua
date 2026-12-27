@@ -38,6 +38,8 @@ function Status.drawStatus()
         combatLabel, cr, cg, cb = 'DEAD',      1.0, 0.2, 0.2
     elseif s.session.paused then
         combatLabel, cr, cg, cb = 'PAUSED',    1.0, 0.3, 0.8
+    elseif s.avoid.running or s.avoid.evadeID ~= 0 then
+        combatLabel, cr, cg, cb = 'EVADING',   1.0, 0.3, 0.3
     elseif s.dps.paused then
         combatLabel, cr, cg, cb = 'BACKED OFF', 1.0, 0.6, 0.2
     elseif s.combat.combatStart then

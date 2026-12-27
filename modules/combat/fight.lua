@@ -5,6 +5,7 @@
 local mq        = require('mq')
 local Util      = require('modules.combat.util')
 local Abilities = require('modules.combat.abilities')
+local Avoid     = require('modules.avoid')
 
 local Fight = {}
 local _state, _utils, _cast, _heal, _movement, _bard, _mez, _debuff, _buffs, _comms, _merc
@@ -94,7 +95,7 @@ local function closeInOnForced(myID)
     if _state.session.hold then return end
     local c = _state.combat
     local function mob() return mq.TLO.Spawn('id ' .. myID) end
-    local melee = c.meleeOn and c.autoFireOn ~= 1
+    local melee = c.meleeOn and c.autoFireOn ~= 1 and not Avoid.isAvoided(myID)
     local reach = math.floor(mob().MaxRangeTo() or c.meleeDistance or 15)
     local function inPosition()
         if not mob().LineOfSight() then return false end
@@ -105,6 +106,7 @@ local function closeInOnForced(myID)
         local s = _state.session
         return s.paused or s.hold or s.iAmDead or _state.dps.paused
             or (c.forcedTargetID or 0) ~= myID or isDeadOrGone(myID)
+            or Avoid.noMove()  -- keep away (#420)
     end
     if mustStop() then return end
 
@@ -124,6 +126,7 @@ local function closeInOnForced(myID)
         end
         mq.delay(250)
     end
+    if Avoid.running() then return end  -- the move under way is the run
     if useNav then
         if mq.TLO.Navigation.Active() then mq.cmd('/squelch /nav stop') end
     elseif mq.TLO.MoveTo.Moving() then
@@ -273,6 +276,10 @@ local function tickPreamble(myID, fromWhere)
         Combat.combatReset(0, fromWhere .. '_died')
         return BREAK
     end
+
+    -- Running from a mob (#420): the main loop takes over until clear of it. The
+    -- next fight() engages again.
+    if Avoid.tick() or Avoid.takeRestart() then return BREAK end
 
     -- Event_GotHit's response, which the mac runs inside the /doevents above (mac:11054)
     require('modules.gothit').respond()
@@ -435,6 +442,7 @@ local function reEngage(myID, combatRadius)
                     end
                 end
             elseif not mq.TLO.Me.Combat() and _state.session.iAmMA
+                   and not Avoid.noMelee(myID)
                    and not _state.combat.useMQ2Melee
                    and (mq.TLO.Target.ID() or 0) ~= 0 then
                 -- MA only: keep attack on while standing (mac:1231-1237)
@@ -535,6 +543,7 @@ end
 -- Called from checkForCombat once a target has been acquired.
 local function fight(fromWhere)
     mq.doevents()
+    if Avoid.tick() then return end  -- running from a mob (#420)
 
     local myID = _state.combat.myTargetID
     local role = _state.session.role
@@ -593,7 +602,7 @@ local function fight(fromWhere)
             end
 
             -- Paused by a bind during the casts above (#353)
-            if _state.session.paused then break end
+            if _state.session.paused or Avoid.running() then break end
 
             -- Sync target state (mac:1216)
             Combat.combatTargetCheck(1)

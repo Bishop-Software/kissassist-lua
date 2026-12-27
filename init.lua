@@ -20,6 +20,7 @@ local Heal     = require('modules.healing')
 local Buffs    = require('modules.buffs')
 local Pet      = require('modules.pet')
 local Bard     = require('modules.bard')
+local Avoid    = require('modules.avoid')
 local Movement = require('modules.movement')
 local Pull     = require('modules.pull')
 local Loot     = require('modules.loot')
@@ -132,6 +133,7 @@ Cast.init(State, Utils)
 Cast.setCond(Cond)
 Heal.init(State, Utils, Cast, Cond, Movement, Comms)
 Movement.init(State, Utils)
+Avoid.init(State)  -- mobs to keep away from (#420)
 Campfire.init(State, Movement)
 GotHit.init(State)
 CantSee.init(State)
@@ -232,6 +234,7 @@ while not State.terminate do
         Pull.pickMoveUse(true)
         Combat.loadNamedList()
         Charm.loadZoneLists()
+        Avoid.loadZoneList()
         Mez.loadZoneLists()   -- MezImmune + alert list 4 for the new zone
         Combat.combatReset(0, 'zoned')
     end
@@ -263,6 +266,8 @@ while not State.terminate do
         Pause.warnAggro()
         goto pass_done
     end
+    -- Running from a mob (#420): nothing else until clear of it
+    if Avoid.tick() then goto pass_done end
     -- Phase 1.4: stuck gem (mac:367; skipped while ChainPull is 2, like the mac)
     if (State.pull.chainPull or 0) ~= 2 then
         Cast.checkStuckGems()
@@ -277,6 +282,7 @@ while not State.terminate do
     if State.combat.dpsOn or State.combat.meleeOn then
         Combat.checkForCombat(0, 'main', 0)
     end
+    if Avoid.running() then goto pass_done end  -- started running during the fight
     -- Phase 2.5: corpse recovery (mac:369)
     if State.heal.corpsRecoveryOn == 1 then Heal.recoverCorpses() end
     -- Phase 2.6: restore misc gem if displaced during last buff/heal pass (mac:370-374)
@@ -358,6 +364,7 @@ while not State.terminate do
         -- fail counter, hunter return-to-camp and PullWait live.
         if not State.pull.hold and not State.pull.pauseHold and not State.pull.watchHold
            and not State.heal.medding and not State.heal.petMedding and not State.misc.dragCorpse
+           and State.avoid.evadeID == 0
            and not Pull.pullWaiting() and not Pull.heldByCond() and Pull.pullAbilityReady() then
             if State.pull.mob == 0 then Pull.findMobToPull(1, 1, 0) end
             local pullRet = Pull.pullCheck()
