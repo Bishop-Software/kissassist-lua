@@ -560,6 +560,12 @@ local unitTests = {
         clearModules = { 'modules.recorder', 'modules.utils' },
     },
     {
+        name         = 'test_avoid',
+        path         = 'tests.unit.test_avoid',
+        useMock      = true,
+        clearModules = { 'modules.avoid', 'modules.config', 'modules.utils' },
+    },
+    {
         name         = 'test_ui_api',
         path         = 'tests.unit.test_ui_api',
         useMock      = false,

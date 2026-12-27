@@ -28,7 +28,7 @@ end
 -- State sub-tables searched for a variable, in order.
 local VAR_TABLES = {
     'session', 'combat', 'cast', 'pull', 'movement', 'heal', 'buffs', 'pet',
-    'loot', 'dps', 'misc', 'bard', 'mez', 'afk', 'merc', 'charm', 'debuff', 'cond',
+    'loot', 'dps', 'misc', 'bard', 'mez', 'afk', 'merc', 'charm', 'debuff', 'cond', 'avoid',
 }
 
 -- Names that don't match their state field (lowercase name -> table, field):
@@ -44,6 +44,7 @@ local NAMES = {
     debuffon     = { 'debuff', 'on' },    pullhold    = { 'pull', 'hold' },
     dpspaused    = { 'dps', 'paused' },
     pullranking  = { 'pull', 'ranking' },
+    avoidon      = { 'avoid', 'on' },     avoiddistance = { 'avoid', 'distance' },
     -- session.assistAt is only the command-line value; combat uses this one
     assistat     = { 'combat', 'assistAt' },
     mercassistat = { 'merc', 'assistAt' },

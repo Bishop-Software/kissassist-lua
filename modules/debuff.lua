@@ -1,5 +1,6 @@
 local mq     = require('mq')
 local Config = require('modules.config')
+local Avoid  = require('modules.avoid')
 
 local Debuff = {}
 local _state, _utils, _cast, _healing, _cond, _combat
@@ -287,7 +288,7 @@ function Debuff.check(firstMobID)
             mq.delay(1000, function() return (mq.TLO.Target.ID() or 0) == myID end)
             resume = resume or _state.combat.attacking
         end
-        if resume and _state.combat.meleeOn and (mq.TLO.Target.ID() or 0) == myID then
+        if resume and _state.combat.meleeOn and not Avoid.noMelee(myID) and (mq.TLO.Target.ID() or 0) == myID then
             mq.cmd('/squelch /attack on')
         end
     end

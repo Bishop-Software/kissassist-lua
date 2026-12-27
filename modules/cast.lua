@@ -9,6 +9,7 @@ local Cast = {}
 
 local Config = require('modules.config')
 local Events = require('modules.events')
+local Avoid = require('modules.avoid')
 local state, utils, _bard, _cond
 
 -- Outcomes reported by a chat message after the cast itself completed. Casts that
@@ -280,6 +281,7 @@ local function castSpell(spellName, sentFrom)
         -- Wait for gem recast timer to clear
         while (mq.TLO.Me.GemTimer(spellName)() or 0) > 0
                 and not mq.TLO.Me.SpellReady(spellName)() do
+            if Avoid.tick() then return 'CAST_CANCELLED' end
             mq.delay(250)
         end
 
@@ -324,6 +326,7 @@ local function castSpell(spellName, sentFrom)
             Events.doCastEvents()
             if (mq.TLO.Me.Casting.ID() or 0) == 0 then break end
             if state.cast.castReturn == 'CAST_CANCELLED' then break end
+            if Avoid.tick() then return 'CAST_CANCELLED' end  -- running from a mob (#420)
             if isBard then
                 local open = mq.TLO.Window('CastingWindow').Open()
                 if open then sawWindow = true end
@@ -469,6 +472,7 @@ local function castAA(whatAA, sentFrom)
     local timeout    = os.clock() + 30
     while os.clock() < timeout do
         mq.delay(100)
+        if Avoid.tick() then return 'CAST_CANCELLED' end
         if pullHasAggro(sentFrom) then
             return 'CAST_SUCCESS'
         end
@@ -592,6 +596,7 @@ local function castDisc(whatDisc, sentFrom)
             local castTimeout = os.clock() + 2.0
             while os.clock() < castTimeout do
                 mq.delay(100)
+                if Avoid.tick() then return 'CAST_CANCELLED' end
                 if (mq.TLO.Me.Casting.ID() or 0) == 0 then break end
             end
         end
@@ -672,6 +677,7 @@ local function castItem(whatItem, sentFrom)
         local timeout = os.clock() + 30
         while os.clock() < timeout do
             mq.delay(100)
+            if Avoid.tick() then return 'CAST_CANCELLED' end
             if pullHasAggro(sentFrom) then
                 return 'CAST_SUCCESS'
             end
@@ -698,6 +704,7 @@ local function castItem(whatItem, sentFrom)
             local timeout = os.clock() + 30
             while os.clock() < timeout do
                 mq.delay(100)
+                if Avoid.tick() then return 'CAST_CANCELLED' end
                 if not mq.TLO.Window('CastingWindow').Open()
                         and (mq.TLO.Me.Casting.ID() or 0) == 0 then
                     break
@@ -868,6 +875,10 @@ local function castMem(whatMemSpell, sentFrom)
         local timeout = os.clock() + 35.0
         while os.clock() < timeout and not mq.TLO.Me.SpellReady(whatMemSpell)() do
             mq.delay(500)
+            if Avoid.tick() then
+                state.cast.castResult = 'CAST_CANCELLED'
+                return false
+            end
             -- Cancel if aggro closes in while memming during buff context
             if BUFF_SENTFROM[sentFrom] and state.combat.aggroTargetID ~= '' then
                 local dist = mq.TLO.Spawn(tonumber(state.combat.aggroTargetID) or 0).Distance() or 999
@@ -1115,6 +1126,8 @@ function Cast.castWhat(castWhat, whatID, sentFrom, condNumber, ignoreSelfBuff)
             return 'CAST_CASTING'
         end
     end
+
+    if Avoid.tick() then return 'CAST_CANCELLED' end  -- running from a mob (#420)
 
     state.cast.castReturn = 'CAST_NO_RESULT'
     state.cast.castResult = 'CAST_NO_RESULT'
@@ -1618,7 +1631,7 @@ function Cast.combatCast()
         myID = state.combat.myTargetID
         if (mq.TLO.Spawn('id ' .. myID).Type() or ''):lower() == 'corpse'
                 or (mq.TLO.Spawn('id ' .. myID).ID() or 0) == 0
-                or state.dps.paused then
+                or state.dps.paused or Avoid.running() then
             return
         end
 
@@ -1762,6 +1775,7 @@ function Cast.combatCast()
 
         -- Restore melee if we dropped attack for a self/MA spell
         if state.combat.meleeOn and not mq.TLO.Me.Combat()
+                and not Avoid.noMelee(state.combat.myTargetID)
                 and mq.TLO.Target.ID() == state.combat.myTargetID then
             mq.cmd('/squelch /attack on')
         end
