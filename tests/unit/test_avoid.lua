@@ -11,7 +11,8 @@ function T.run(TH, MockMQ)
     local function mobTLO(m)
         local function f(field) return function() return m and m[field] end end
         return { ID = f('id'), CleanName = f('name'), Type = f('type'), X = f('x'), Y = f('y'),
-                 Distance = f('dist'), Distance3D = f('dist'), PctHPs = f('hp') }
+                 Distance = f('dist'), Distance3D = f('dist'), PctHPs = f('hp'),
+                 MaxRangeTo = f('reach') }
     end
     local function dist(m) return math.sqrt((m.x - me.x)^2 + (m.y - me.y)^2) end
     local function place()
@@ -224,8 +225,17 @@ function T.run(TH, MockMQ)
         Avoid.tick()
         TH.assert_true(Avoid.canRejoin(8), 'rejoin: clear of it, back to the fight')
         TH.assert_false(Avoid.canRejoin(7), 'rejoin: never to the avoided mob')
-        for _, m in ipairs(mobs) do if m.id == 7 then m.x = 45 end end
+        TH.assert_false(Avoid.waitClear(8), 'wait: nothing to wait for')
+        local function doubtAt(x) for _, m in ipairs(mobs) do if m.id == 7 then m.x = x end end end
+        doubtAt(45)
         TH.assert_false(Avoid.canRejoin(8), 'rejoin: not while the avoided mob stands by the fight')
+        doubtAt(65)   -- 55 from Xev: past the 40 trigger, inside the 60 release distance
+        TH.assert_false(Avoid.canRejoin(8), 'rejoin: not until it is the release distance from the fight')
+        TH.assert_true(Avoid.waitClear(8), 'wait: the avoided mob is near the fight')
+        doubtAt(75)
+        TH.assert_true(Avoid.canRejoin(8), 'rejoin: the avoided mob has moved off')
+        doubtAt(65); now = 200
+        TH.assert_false(Avoid.waitClear(8), 'wait: only soon after a run')
         ran(); Avoid.tick(); now = 200
         TH.assert_false(Avoid.canRejoin(8), 'rejoin: only soon after a run')
         setup(); add(8, 'Xev Bristlebane', 58)
@@ -242,7 +252,11 @@ function T.run(TH, MockMQ)
             state.session.mainAssist, state.session.iAmMA = 'Tank', o.iAmMA or false
             state.movement.returnToCamp, state.movement.campRadius = o.camp or false, 40
             state.movement.campX, state.movement.campY = 900, 900
-            state.combat.forcedTargetID = 0
+            state.combat.forcedTargetID, state.combat.meleeOn = o.forced or 0, o.melee ~= false
+            for _, m in ipairs(mobs) do
+                if m.id == 7 then m.x = o.doubtX or 200 else m.reach = 18 end
+            end
+            me.x = o.meX or me.x
             maSpawn = { id = o.noTank and 0 or 50, name = 'Tank', type = 'PC', x = o.tankX or 0, y = 0 }
             MockMQ.set('TLO.Spawn', function(q)
                 place()
@@ -259,6 +273,13 @@ function T.run(TH, MockMQ)
         TH.assert_false(inRange({ noTank = true }), 'fight: not without a main assist')
         TH.assert_false(inRange({ iAmMA = true }), 'fight: the main assist keeps its own range rule')
         TH.assert_false(inRange({ camp = true }), 'fight: with a camp, camp range decides')
+        -- 30 from Xev, inside melee range, with the avoided mob 55 from Xev
+        TH.assert_true(inRange({ meX = -20 }), 'fight: in melee range, the avoided mob far off: goes in')
+        TH.assert_false(inRange({ meX = -20, doubtX = 65 }), 'fight: in melee range but the avoided mob is near it: waits')
+        TH.assert_true(inRange({ meX = -5, doubtX = 65 }), 'fight: already in reach of the mob: keeps fighting')
+        TH.assert_true(inRange({ meX = -20, doubtX = 65, melee = false }), 'fight: a caster does not wait')
+        TH.assert_true(inRange({ meX = -20, doubtX = 65, iAmMA = true }), 'fight: the main assist does not wait')
+        TH.assert_true(inRange({ meX = -20, doubtX = 65, forced = 8 }), 'fight: a forced target is not held back')
 
         -- /kactl set AvoidOn on save: the config knows the section to write to
         local Config, Control = require('modules.config'), require('modules.control')

@@ -333,27 +333,44 @@ function Avoid.noMelee(id)
     return _state.avoid.running or _state.avoid.evadeID ~= 0 or Avoid.isAvoided(id)
 end
 
--- True when a run in the last minute may have left us out of range of this mob, so
--- the fight should walk back to it. Not while running or evading, nor while a
--- listed mob is close enough to it to make us run again.
-function Avoid.canRejoin(id)
-    if not _state or _state.avoid.running or _state.avoid.evadeID ~= 0 then return false end
-    if not _ranAt or Avoid.clock() - _ranAt >= HOME_SECS then return false end
-    local a, mob = _state.avoid, mq.TLO.Spawn('id ' .. id)
-    if not isLiveSpawn(mob) or Avoid.isAvoided(id) then return false end
-    if not a.on or not next(a.names) then return true end
-    local trigger = math.max(a.distance, 5)
-    local mx, my  = mob.X() or 0, mob.Y() or 0
-    local search  = string.format('npc radius %d', math.ceil(distanceTo(mob) + trigger))
+-- Is a listed mob so close to this one that walking up to it would make us run again?
+-- Uses the release distance, not the trigger: at the trigger we'd run straight away.
+local function listedNear(mob)
+    local a = _state.avoid
+    if not a.on or not next(a.names) then return false end
+    local within = Avoid.releaseDistance(math.max(a.distance, 5))
+    local mx, my = mob.X() or 0, mob.Y() or 0
+    local search = string.format('npc radius %d', math.ceil(distanceTo(mob) + within))
     for i = 1, REJOIN_SCAN do
         local sp = mq.TLO.NearestSpawn(i, search)
         if (sp.ID() or 0) == 0 then break end
         if a.names[key(sp.CleanName())] and isLiveSpawn(sp)
-           and math.sqrt(((sp.X() or 0) - mx)^2 + ((sp.Y() or 0) - my)^2) < trigger then
-            return false
+           and math.sqrt(((sp.X() or 0) - mx)^2 + ((sp.Y() or 0) - my)^2) < within then
+            return true
         end
     end
-    return true
+    return false
+end
+
+local function ranLately()
+    return _state ~= nil and _ranAt ~= nil and Avoid.clock() - _ranAt < HOME_SECS
+end
+
+-- True when a run in the last minute may have left us out of range of this mob, so
+-- the fight should walk back to it. Not while running or evading, nor while a
+-- listed mob is near it.
+function Avoid.canRejoin(id)
+    if not ranLately() or _state.avoid.running or _state.avoid.evadeID ~= 0 then return false end
+    local mob = mq.TLO.Spawn('id ' .. id)
+    return isLiveSpawn(mob) and not Avoid.isAvoided(id) and not listedNear(mob)
+end
+
+-- True for a minute after a run while a listed mob is near this one: wait for it to
+-- move off before walking up, instead of running in and straight out again.
+function Avoid.waitClear(id)
+    if not ranLately() then return false end
+    local mob = mq.TLO.Spawn('id ' .. id)
+    return isLiveSpawn(mob) and listedNear(mob)
 end
 
 -- /kactl evade on|<id> [distance]. Starts on the next tick.
