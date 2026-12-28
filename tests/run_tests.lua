@@ -79,6 +79,12 @@ local unitTests = {
         clearModules = { 'modules.combat.settings', 'modules.cast', 'modules.config', 'modules.utils' },
     },
     {
+        name         = 'test_mash',
+        path         = 'tests.unit.test_mash',
+        useMock      = true,
+        clearModules = { 'modules.cast', 'modules.config', 'modules.utils' },
+    },
+    {
         name         = 'test_helpers',
         path         = 'tests.unit.test_helpers_module',
         useMock      = false,
