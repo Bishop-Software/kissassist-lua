@@ -573,6 +573,12 @@ local unitTests = {
         clearModules = { 'modules.movement', 'modules.config' },
     },
     {
+        name         = 'test_camp_cleared_walk',
+        path         = 'tests.unit.test_camp_cleared_walk',
+        useMock      = true,
+        clearModules = { 'modules.movement', 'modules.config', 'modules.events' },
+    },
+    {
         name         = 'test_loot_lootly',
         path         = 'tests.unit.test_loot_lootly',
         useMock      = true,
