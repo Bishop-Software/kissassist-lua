@@ -1,13 +1,10 @@
 -- tests/integration/test_charm_cmds.lua
 -- Integration tests for the charm system at runtime.
 -- Run in-game while kissassist is running: /kactl test charm_cmds
---
--- NOTE: /kactl charm on|keep cannot be tested via mq.cmd() from within
--- another bind callback — MQ2 defers nested bind dispatches until the outer bind
--- returns, by which time test state has already been restored. Bind handler logic
--- is covered by unit tests (test_charm.lua). These tests verify runtime
--- initialization and state field accessibility.
+-- The run is started by the main loop, so /kactl commands take effect here.
 local M = {}
+
+local D = 50  -- ms after each mq.cmd() for the deferred bind to run
 
 function M.run(mq, State, TH)
     TH.setSuite('test_charm_cmds')
@@ -38,42 +35,35 @@ function M.run(mq, State, TH)
         'iAmACharmClass correct for class=' .. cls)
 
     -- -----------------------------------------------------------------------
-    -- State field mutability (simulates what /kactl charm on and keep do)
+    -- /kactl charm on|off and keep on|off (not saved); refused on other classes
     -- -----------------------------------------------------------------------
+    local last = mq.TLO.KissAssist.LastResult
+    local origOn, origKeep = State.charm.on, State.charm.keep
 
-    local origOn   = State.charm.on
-    local origKeep = State.charm.keep
-
-    State.charm.on = not origOn
-    TH.assert_eq(State.charm.on, not origOn, 'charm.on field is mutable')
-    State.charm.on = origOn
-
-    State.charm.keep = not origKeep
-    TH.assert_eq(State.charm.keep, not origKeep, 'charm.keep field is mutable')
-    State.charm.keep = origKeep
+    if expected then
+        for _, v in ipairs({ { 'charm', 'on' }, { 'charm keep', 'keep' } }) do
+            local orig = State.charm[v[2]]
+            mq.cmdf('/kactl %s %s', v[1], orig and 'off' or 'on') ; mq.delay(D)
+            TH.assert_eq(State.charm[v[2]], not orig, '/kactl ' .. v[1] .. ' changes it')
+            mq.cmdf('/kactl %s %s', v[1], orig and 'on' or 'off') ; mq.delay(D)
+            TH.assert_eq(State.charm[v[2]], orig, '/kactl ' .. v[1] .. ' changes it back')
+        end
+    else
+        mq.cmd('/kactl charm on') ; mq.delay(D)
+        TH.assert_true((last() or ''):find('^error:') ~= nil, '/kactl charm on: refused, not a charm class')
+        TH.assert_eq(State.charm.on, origOn, '/kactl charm on: nothing changed')
+    end
+    State.charm.on, State.charm.keep = origOn, origKeep
 
     -- -----------------------------------------------------------------------
-    -- /kactl charm reset: sets petId=0 and petZone='' (bind fires after /kactl test
-    -- returns, so we verify the field contract directly here, then fire the
-    -- bind and let it silently confirm at end of frame)
+    -- /kactl charm reset forgets the kept charm pet
     -- -----------------------------------------------------------------------
-
-    local origPetId   = State.charm.petId
-    local origPetZone = State.charm.petZone
-
-    State.charm.petId   = 99999
-    State.charm.petZone = 'crushbone'
-    TH.assert_eq(State.charm.petId,   99999,       '/kactl charm reset setup: petId=99999')
-    TH.assert_eq(State.charm.petZone, 'crushbone', '/kactl charm reset setup: petZone=crushbone')
-
-    -- Directly exercise the same logic the bind runs (onResetCharmed body):
-    State.charm.petId   = 0
-    State.charm.petZone = ''
+    local origPetId, origPetZone = State.charm.petId, State.charm.petZone
+    State.charm.petId, State.charm.petZone = 99999, 'crushbone'
+    mq.cmd('/kactl charm reset') ; mq.delay(D)
     TH.assert_eq(State.charm.petId,   0,  '/kactl charm reset: petId cleared')
     TH.assert_eq(State.charm.petZone, '', '/kactl charm reset: petZone cleared')
-
-    State.charm.petId   = origPetId
-    State.charm.petZone = origPetZone
+    State.charm.petId, State.charm.petZone = origPetId, origPetZone
 end
 
 return M

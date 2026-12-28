@@ -54,6 +54,12 @@ function M.run(TH, _MockMQ)
     TH.assert_eq(#M.scan("Control.set('MeleeOn', true)"), 0, 'scan: Control.set allowed')
     TH.assert_eq(#M.scan("local v = Config.get('DPS', 'DPS', nil)"), 0, 'scan: Config.get allowed')
 
+    -- Every setting a tab saves can also be saved with '/kactl set <name> <value> save':
+    -- save looks the section up in the default config, so a new setting must be in it.
+    local Control = require('modules.control')
+    Control.init({}, require('modules.config'))
+    local settings = 0
+
     -- Every GUI file
     for _, name in ipairs(M.FILES) do
         local path = package.searchpath('modules.ui.' .. name, package.path)
@@ -65,8 +71,13 @@ function M.run(TH, _MockMQ)
             local found = M.scan(text)
             TH.assert_eq(#found, 0, string.format('modules/ui/%s.lua uses the control API only%s',
                 name, #found > 0 and (': ' .. table.concat(found, '; ')) or ''))
+            for section, key in stripComments(text):gmatch("%f[%w]set%('(%w+)',%s*'(%w+)'") do
+                settings = settings + 1
+                TH.assert_eq(Control.sectionOf(key), section, 'can be saved by command: ' .. section .. '.' .. key)
+            end
         end
     end
+    TH.assert_true(settings > 40, 'found the settings the tabs save')
 end
 
 return M

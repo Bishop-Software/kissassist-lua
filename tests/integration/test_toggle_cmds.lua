@@ -82,13 +82,14 @@ function M.run(mq, State, TH)
     TH.assert_eq(State.movement.campRadius, 75, '/changevarint campRadius 75')
     State.movement.campRadius = origRadius
 
-    -- Unknown / unsupported variables -> no crash -----------------------------------
-    local ok1 = pcall(function() mq.cmd('/changevarint notARealVar 5') mq.delay(D) end)
-    TH.assert_true(ok1, '/changevarint unknown var no crash')
-    local ok2 = pcall(function() mq.cmd('/togglevariable notARealVar') mq.delay(D) end)
-    TH.assert_true(ok2, '/togglevariable unknown var no crash')
-    local ok3 = pcall(function() mq.cmd('/togglevariable DPSMeter on') mq.delay(D) end)
-    TH.assert_true(ok3, '/togglevariable unsupported mac var no crash')
+    -- Unknown / unsupported names are refused ----------------------------------------
+    for _, name in ipairs({ 'notARealVar', 'DPSMeter' }) do
+        mq.cmd('/kactl debug combat off') ; mq.delay(D)
+        TH.assert_eq(mq.TLO.KissAssist.LastResult(), 'ok', name .. ': LastResult starts as ok')
+        mq.cmdf('/kactl set %s 1', name) ; mq.delay(D)
+        TH.assert_true((mq.TLO.KissAssist.LastResult() or ''):find('^error:') ~= nil,
+            '/kactl set ' .. name .. ' is refused')
+    end
 
     -- /kactl pause (#353, was /kapause): on/off/toggle; anything else rejected ----
     -- Pausing stops attack/stick/nav and resets combat, so run it out of combat.
