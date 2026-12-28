@@ -154,6 +154,10 @@ local function sideEffects(tbl, field, on, who, save, raw)
         end
     elseif field == 'autoHide' and save then
         _config.set('General', 'AutoHide', nil)  -- older UI builds saved it here
+    elseif field == 'useSpawnMaster' then
+        -- On: load this zone's names; stays off here when it has none (mac:8468, 11340)
+        _state.session.spawnMasterWanted = on
+        require('modules.combat.settings').loadSpawnMaster(_state)
     elseif field == 'dStickHow' then
         require('modules.movement').resolveStickHow()
     elseif field == 'xTarHealList' then
