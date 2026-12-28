@@ -233,6 +233,7 @@ while not State.terminate do
         Pull.loadZoneLists()
         Pull.pickMoveUse(true)
         Combat.loadNamedList()
+        Combat.loadSpawnMaster()
         Charm.loadZoneLists()
         Avoid.loadZoneList()
         Mez.loadZoneLists()   -- MezImmune + alert list 4 for the new zone

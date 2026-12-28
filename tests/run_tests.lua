@@ -589,6 +589,12 @@ local unitTests = {
         clearModules = { 'modules.avoid', 'modules.config', 'modules.utils' },
     },
     {
+        name         = 'test_spawnmaster',
+        path         = 'tests.unit.test_spawnmaster',
+        useMock      = true,
+        clearModules = { 'modules.combat.settings', 'modules.config', 'modules.utils', 'modules.control' },
+    },
+    {
         name         = 'test_ui_api',
         path         = 'tests.unit.test_ui_api',
         useMock      = false,

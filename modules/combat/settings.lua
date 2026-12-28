@@ -85,6 +85,49 @@ function Settings.setBurnList(state, raw)
     end
 end
 
+-- The mob names in one zone's section of MQ2SpawnMaster.ini, read the way the plugin
+-- does (its ReadSpawnListFromINI): the short-name section, or the long-name one when
+-- there is no short one; only 'Spawn...' keys, since 'Sound...' keys hold sound files.
+-- read(section[, key]) returns the '|'-separated keys, or one key's value.
+function Settings.spawnMasterNames(read, shortName, longName)
+    local section, keys = shortName, read(shortName) or ''
+    if keys == '' and (longName or '') ~= '' then section, keys = longName, read(longName) or '' end
+    local names, seen = {}, {}
+    for key in keys:gmatch('[^|]+') do
+        if key:lower():find('spawn', 1, true) then
+            local name = (read(section, key) or ''):gsub('"', ''):match('^%s*(.-)%s*$')
+            if name ~= '' and not seen[name:lower()] then
+                seen[name:lower()] = true
+                names[#names + 1] = name
+            end
+        end
+    end
+    return names
+end
+
+-- Mirrors Sub LoadSpawnMaster (mac:12448, #345): with UseSpawnMaster on, this zone's
+-- MQ2SpawnMaster.ini names go on alert list 5, which the named check reads. Called at
+-- startup, after zoning and when UseSpawnMaster is turned on. A zone with no names uses
+-- the normal named check. The mac turns the setting off for good there; here
+-- spawnMasterWanted keeps it, so the next zone's names load.
+function Settings.loadSpawnMaster(state)
+    local s = state.session
+    if not s.spawnMasterWanted then return end
+    local file = (mq.configDir or '') .. '/MQ2SpawnMaster.ini'
+    local names = Settings.spawnMasterNames(function(section, key)
+        if key then return mq.TLO.Ini(file, section, key)() end
+        return mq.TLO.Ini(file, section)()
+    end, mq.TLO.Zone.ShortName() or '', mq.TLO.Zone.Name() or '')
+    mq.cmd('/squelch /alert clear 5')
+    for _, name in ipairs(names) do mq.cmdf('/squelch /alert add 5 "%s"', name) end
+    s.useSpawnMaster = #names > 0
+    if #names > 0 then
+        printf('Loaded %d SpawnMaster entries. Using SpawnMaster for named mobs.', #names)
+    else
+        printf('\ayNo named mobs for this zone in MQ2SpawnMaster.ini. Using the normal named check here.')
+    end
+end
+
 -- Turn MQ2Melee handling on or off for this session. Returns false (and leaves
 -- it off) when enabling but the plugin isn't loaded: with UseMQ2Melee on,
 -- checkStick only sends /killthis, so without the plugin nothing attacks.
@@ -198,7 +241,9 @@ function Settings.load(state, utils)
                                   or Config.get('General', 'AutoHide', '0') == '1'
 
     -- SpawnMaster mode: use Alert[5] instead of Spawn.Named for named-mob detection.
-    _state.session.useSpawnMaster = Config.get('General', 'UseSpawnMaster', '0') == '1'
+    -- loadSpawnMaster fills the list and turns useSpawnMaster on.
+    _state.session.spawnMasterWanted = Config.get('General', 'UseSpawnMaster', '0') == '1'
+    Settings.loadSpawnMaster(_state)
 
     -- GroupEscape: WIZ/DRU only — auto-evac group when MA dies mid-combat (mac:14611).
     local cls = (mq.TLO.Me.Class.ShortName() or ''):lower()
