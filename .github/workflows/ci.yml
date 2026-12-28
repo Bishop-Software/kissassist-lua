@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Branch protection requires these jobs by name: update it if you rename one.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The same Lua that MacroQuest embeds
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends luajit
+
+      - name: Check syntax
+        run: |
+          set -euo pipefail
+          git ls-files '*.lua' | while read -r file; do
+            luajit -bl "$file" > /dev/null || { echo "::error file=$file::Syntax error"; exit 1; }
+          done
+
+      - name: Run unit tests
+        run: luajit tests/run_tests.lua
+
+  package:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the zip
+        run: git archive --format=zip --prefix=kissassist-lua/ -o kissassist-lua.zip HEAD
+
+      # tests/ is shipped: "/kactl test" and "/lua run kissassist-lua test" load it
+      - name: Check its contents
+        run: |
+          set -euo pipefail
+          unzip -Z1 kissassist-lua.zip > contents.txt
+          { git ls-files '*.lua' | grep -v '^\.'; printf '%s\n' README.md LICENSE CHANGELOG.md; } > expected.txt
+          while read -r file; do
+            grep -qxF "kissassist-lua/$file" contents.txt || { echo "::error::$file is missing from the zip."; exit 1; }
+          done < expected.txt
+          if grep -E '^kissassist-lua/\.' contents.txt; then
+            echo "::error::Development files are in the zip."
+            exit 1
+          fi
+
+      # Catches a forgotten version bump or changelog entry before the merge, not after it
+      - name: Check the version and release notes
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: bash .github/release-info.sh
