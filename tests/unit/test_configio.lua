@@ -105,6 +105,19 @@ function M.run(TH, MockMQ)
     eq(table.concat(kept, ' '), 'StickHow PullWith', 'the kept settings are reported')
     cfg = ConfigIO.merge(mine, src, { 'Pull', 'DPS' }, true)
     eq(cfg.Pull.PullWith, 'Their Spell', 'same class: PullWith copied')
+    -- What the source doesn't have stays mine; class-dependent settings too.
+    local bard, other = config(), theirs()
+    bard.General.AvoidOn, bard.General.OOCMedley, bard.General.MeleeMedley = '1', 'mySongs', 'mine'
+    other.General.MeleeMedley, other.General.TwistWhat, other.Melee.AutoHide = 'melee', '1 2', '1'
+    local merged, _, stay = ConfigIO.merge(bard, other, { 'General', 'Melee' }, false)
+    eq(merged.General.CampRadius, '60', 'their setting is copied')
+    eq(merged.General.AvoidOn, '1', 'a setting the source lacks stays mine')
+    eq(merged.General.OOCMedley, 'mySongs', 'other class: my song sets stay')
+    eq(merged.General.MeleeMedley, 'mine', 'other class: also when the source has them')
+    TH.assert_nil(merged.General.TwistWhat, 'other class: their twist list is not copied')
+    TH.assert_nil(merged.Melee.AutoHide, 'other class: nor auto-hide')
+    eq(table.concat(stay, ' '), 'MeleeMedley TwistWhat StickHow AutoHide', 'only settings that differ are reported as kept')
+    eq(ConfigIO.merge(bard, other, { 'General' }, true).General.MeleeMedley, 'melee', 'same class: song sets are copied')
     cfg.DPS.DPS[1] = 'changed'
     eq(src.DPS.DPS[1], 'Their Nuke|95|cond1', 'the source is not changed')
     eq(mine.Pull.MaxRadius, '350', 'the running config is not changed')
@@ -119,6 +132,9 @@ function M.run(TH, MockMQ)
     eq(conflicts({ 'DPS' }, nil, same), '', 'the condition is the same on both')
     local watch = theirs(); watch.General.GroupWatchCheck = 'cond1'
     eq(conflicts({ 'General' }, nil, watch), 'General: cond1', 'a setting that names a condition')
+    local lacks, own = theirs(), config()
+    own.General.PullPause = 'cond1'
+    eq(conflicts({ 'General', 'KConditions', 'DPS' }, own, lacks), 'General: cond1', 'my setting left in a copied section, under their conditions')
     local empty = theirs(); empty.KConditions.Cond = { 'null' }
     local mineEmpty = config(); mineEmpty.KConditions.Cond = {}
     eq(conflicts({ 'DPS' }, mineEmpty, empty), '', 'both empty: the same')

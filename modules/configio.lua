@@ -18,7 +18,12 @@ ConfigIO.SECTIONS = {
 -- The ones that make sense for any class.
 local GENERAL = { General = true, Melee = true, Pull = true, PullAdvanced = true, AFKTools = true, Merc = true }
 -- Settings in those that depend on the class or its job: kept when the class differs.
-local KEEP = { Pull = { 'PullWith' }, Melee = { 'StickHow' } }
+local KEEP = {
+    General = { 'OOCMedley', 'MeleeMedley', 'BurnMedley', 'GoMMedley', 'MedMedley',
+                'TwistOn', 'TwistWhat', 'TwistMed', 'TwistHold' },
+    Melee   = { 'StickHow', 'AutoHide', 'MeleeTwistOn', 'MeleeTwistWhat' },
+    Pull    = { 'PullWith', 'PullTwistOn' },
+}
 
 local CLASSES = {}
 for c in ('WAR CLR PAL RNG SHD DRU MNK BRD ROG SHM NEC WIZ MAG ENC BST BER'):gmatch('%S+') do CLASSES[c] = true end
@@ -131,18 +136,24 @@ function ConfigIO.parseSections(words)
     return out
 end
 
--- mine with the given sections taken from source. Neither is changed. Also returns the
--- sections copied (a source without a section leaves mine) and the settings kept.
+-- mine with the given sections taken from source. Neither is changed. Whatever the
+-- source doesn't have, a section or a single setting, stays mine. Also returns the
+-- sections copied and the settings kept although the source has another value.
 function ConfigIO.merge(mine, source, sections, sameClass)
     local out, copied, kept = copy(mine), {}, {}
     for _, s in ipairs(sections) do
         if source[s] then
-            out[s] = copy(source[s])
-            copied[#copied + 1] = s
+            local keep = {}
             for _, key in ipairs(not sameClass and KEEP[s] or {}) do
-                out[s][key] = mine[s] and mine[s][key]
-                kept[#kept + 1] = key
+                keep[key] = true
+                local theirs, own = source[s][key], mine[s] and mine[s][key]
+                if theirs ~= nil and tostring(theirs) ~= tostring(own) then kept[#kept + 1] = key end
             end
+            out[s] = out[s] or {}
+            for key, v in pairs(source[s]) do
+                if not keep[key] then out[s][key] = copy(v) end
+            end
+            copied[#copied + 1] = s
         end
     end
     return out, copied, kept
@@ -176,12 +187,15 @@ function ConfigIO.condConflicts(mine, source, copied)
         end
     end
     for _, s in ipairs(ConfigIO.SECTIONS) do
-        local origin = from[s] and source or mine
-        if s ~= 'KConditions' and origin ~= result then
-            local keys = {}
-            for k in pairs(origin[s] or {}) do keys[#keys + 1] = k end
+        if s ~= 'KConditions' then
+            local origin, keys = {}, {}  -- setting -> the config it comes from
+            for k in pairs(mine[s] or {}) do origin[k] = mine end
+            for k in pairs(from[s] and source[s] or {}) do origin[k] = source end
+            for k in pairs(origin) do keys[#keys + 1] = k end
             table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-            for _, k in ipairs(keys) do scan(s, origin, origin[s][k]) end
+            for _, k in ipairs(keys) do
+                if origin[k] ~= result then scan(s, origin[k], origin[k][s][k]) end
+            end
         end
     end
     return out
@@ -288,7 +302,14 @@ local function show(plan)
     if #plan.conflicts > 0 then printList('These entries would get a different condition', plan.conflicts) end
 end
 
+-- /kactl prints a verb's failures but not its successes, so those are printed here.
 function ConfigIO.command(words)
+    local ok, msg = ConfigIO.run(words)
+    if ok then printf('\agImport: \aw%s', msg) end
+    return ok, msg
+end
+
+function ConfigIO.run(words)
     local first = tostring(words[1] or ''):lower()
     if first == '' then return false, 'expects list, undo or a character name' end
     if first == 'list' or first == 'undo' then
