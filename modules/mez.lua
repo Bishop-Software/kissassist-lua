@@ -1,4 +1,5 @@
 local mq     = require('mq')
+local Helpers = require('modules.helpers')
 local Config = require('modules.config')
 
 local Mez = {}
@@ -395,7 +396,7 @@ local function checkAndMez(mobID, slotIndex)
         elseif result == 'CAST_IMMUNE' then
             -- AddMezImmune (mac:8218-8223): skip this mob from now on
             local ids = _state.mez.immuneIDs or ''
-            if not ids:find('|' .. tostring(mobID), 1, true) then
+            if not Helpers.hasID(ids, mobID) then
                 _state.mez.immuneIDs = ids .. '|' .. tostring(mobID)
                 announce('r', 'MEZ Immune -> %s <- ID:%d Skipping.', mobName, mobID)
             end
@@ -581,7 +582,7 @@ function Mez.check(sentFrom)
 
         -- Runtime immune IDs (mac:7405-7408)
         local ids = _state.mez.immuneIDs or ''
-        if ids ~= '' and ids:find('|' .. tostring(mobID), 1, true) then
+        if Helpers.hasID(ids, mobID) then
             entry[1] = 'NULL'; entry[2] = 'NULL'; entry[3] = 'NULL'
             goto continue_mez
         end

@@ -66,6 +66,16 @@ function M.run(TH, _MockMQ)
     TH.assert_eq(Helpers.ownName("Cleric's corpse0"), 'Cleric', 'ownName: Name while hovering')
     TH.assert_eq(Helpers.ownName('Cleric`s corpse12'), 'Cleric', 'ownName: backtick form')
     TH.assert_nil(Helpers.ownName(nil), 'ownName: nil stays nil')
+
+    -- hasID: whole IDs only, in both list forms ('|1|2' and '|1|2|') --------------
+    TH.assert_true(Helpers.hasID('|12|345', 345), 'hasID: last ID')
+    TH.assert_true(Helpers.hasID('|12|345', '12'), 'hasID: first ID, given as text')
+    TH.assert_true(Helpers.hasID('|12|345|', 345), 'hasID: list with a closing bar')
+    TH.assert_false(Helpers.hasID('|12|345', 34), 'hasID: the start of an ID')
+    TH.assert_false(Helpers.hasID('|12|345', 45), 'hasID: the end of an ID')
+    TH.assert_false(Helpers.hasID('', 12), 'hasID: empty list')
+    TH.assert_false(Helpers.hasID('null', 12), "hasID: 'null'")
+    TH.assert_false(Helpers.hasID(nil, 12), 'hasID: no list')
 end
 
 return M

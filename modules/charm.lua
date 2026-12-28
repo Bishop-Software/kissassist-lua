@@ -1,4 +1,5 @@
 local mq     = require('mq')
+local Helpers = require('modules.helpers')
 local Config = require('modules.config')
 
 local Charm = {}
@@ -309,8 +310,7 @@ function Charm.check(sentFrom)
         end
 
         -- Runtime immune IDs (set by Charm.cast on CAST_IMMUNE)
-        if _state.charm.immuneIds ~= ''
-           and _state.charm.immuneIds:find('|' .. tostring(mobID), 1, true) then
+        if Helpers.hasID(_state.charm.immuneIds, mobID) then
             clearSlot(entry, i)
             goto continue_charm
         end
@@ -347,7 +347,7 @@ end
 -- Port of Sub AddCharmImmune + Bind_AddCharmImmune (KS_Charm.inc / kisscharm.mac).
 local function addCharmImmune(spawnId, mobName)
     local tag = '|' .. tostring(spawnId)
-    if not _state.charm.immuneIds:find(tag, 1, true) then
+    if not Helpers.hasID(_state.charm.immuneIds, spawnId) then
         _state.charm.immuneIds = _state.charm.immuneIds .. tag
     end
     if _state.charm.aaImmune and mobName and mobName ~= '' and mobName:lower() ~= 'null' then
