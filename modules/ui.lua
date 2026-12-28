@@ -20,6 +20,7 @@ local LootUI   = require('modules.ui.loot')
 local CC       = require('modules.ui.cc')
 local Settings = require('modules.ui.settings')
 local BardUI   = require('modules.ui.bard')
+local ImportUI = require('modules.ui.import')
 
 local UI = {}
 local _state
@@ -178,6 +179,10 @@ local function draw()
                     end
                     if ImGui.BeginTabItem('AFK Tools') then
                         Settings.drawAfkTools()
+                        ImGui.EndTabItem()
+                    end
+                    if ImGui.BeginTabItem('Import') then
+                        ImportUI.drawImport()
                         ImGui.EndTabItem()
                     end
                     ImGui.EndTabBar()
