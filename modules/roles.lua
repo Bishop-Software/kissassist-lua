@@ -161,6 +161,12 @@ function Roles.checkRoles(_specialK, cmd)
         s.debuff.on             = 0
         s.heal.healsOn          = 0
         s.mez.on                = 0
+        -- Nothing refreshes these in manual (checkForCombat and combatReset both
+        -- return), so a fight left by the last role would stay forever.
+        local c = s.combat
+        c.combatStart, c.attacking, c.burnActive, c.validTarget = false, false, false, false
+        c.mobCount, c.myTargetID, c.lastTargetID = 0, 0, 0
+        c.myTargetName, c.aggroTargetID, c.aggroTargetID2 = '', '', '0'
     end
 
     -- StickHow per role, and 'auto'/'null' left over → plain stick (mac:8840)

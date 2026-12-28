@@ -149,6 +149,29 @@ function M.run(TH, MockMQ)
     TH.assert_eq(st.mez.on, 0, 'manual: mez off')
     TH.assert_eq(st.debuff.on, 0, 'manual: debuffs off')
 
+    -- Nothing refreshes the fight state in manual, so what the last role left is cleared.
+    local function midFight(c)
+        c.combatStart, c.attacking, c.burnActive, c.validTarget = true, true, true, true
+        c.mobCount, c.myTargetID, c.lastTargetID = 1, 77, 77
+        c.myTargetName, c.aggroTargetID, c.aggroTargetID2 = 'a mob', '77', '77'
+    end
+    st, rec = setup('manual')
+    midFight(st.combat)
+    Roles.checkRoles(1, rec)
+    TH.assert_eq(st.combat.mobCount, 0, 'manual: mob count cleared')
+    TH.assert_eq(st.combat.aggroTargetID, '', 'manual: aggro target cleared')
+    TH.assert_eq(st.combat.aggroTargetID2, '0', 'manual: second aggro target cleared')
+    TH.assert_eq(st.combat.myTargetID, 0, 'manual: target cleared')
+    TH.assert_eq(st.combat.myTargetName, '', 'manual: target name cleared')
+    TH.assert_eq(st.combat.lastTargetID, 0, 'manual: last target cleared')
+    TH.assert_true(not st.combat.combatStart and not st.combat.attacking
+        and not st.combat.burnActive and not st.combat.validTarget, 'manual: fight flags cleared')
+    st, rec = setup('assist')
+    midFight(st.combat)
+    Roles.checkRoles(1, rec)
+    TH.assert_eq(st.combat.mobCount, 1, 'assist: a fight under way is left alone')
+    TH.assert_true(st.combat.combatStart, 'assist: still fighting')
+
     -- ── MezDebuffOnResist check (mac:8844) ──────────────────────────────────
     local realAvail = Roles.spellAvailable
     st, rec = setup('assist')

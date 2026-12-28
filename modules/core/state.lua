@@ -265,6 +265,7 @@ local State = {
         navPathHelper   = true,
         rememberCamp    = false,
         returnToCamp    = false,
+        walkingToCamp   = false, -- doWeMove is walking to camp right now (status line)
         stayPut         = false,
         stickDist       = 13,
         stickDistUW     = 10,

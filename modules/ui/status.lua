@@ -16,23 +16,8 @@ local AF_COLORS = {
 local Status = {}
 local _state
 
--- True only while actually away from camp (not merely because ReturnToCamp is
--- enabled). Mirrors Movement.doWeMove gating: same zone, camp set, and beyond
--- camp radius. Movement settles within campRadius, so inside it we're "home".
-local function isReturningToCamp(s)
-    local mv = s.movement
-    if mv.campX == 0 and mv.campY == 0 then return false end
-    if mq.TLO.Zone.ID() ~= mv.campZone then return false end
-    local dy = (mq.TLO.Me.Y() or 0) - mv.campY
-    local dx = (mq.TLO.Me.X() or 0) - mv.campX
-    return math.sqrt(dy * dy + dx * dx) > (mv.campRadius or 50)
-end
-
-function Status.drawStatus()
-    local s = _state
-    local C2, C3 = 160, 320  -- fixed column offsets (px from window left edge)
-
-    -- Combat state label + color
+-- What the character is doing now: the label and its color (r, g, b).
+function Status.combatLabel(s)
     local combatLabel, cr, cg, cb
     if s.session.iAmDead then
         combatLabel, cr, cg, cb = 'DEAD',      1.0, 0.2, 0.2
@@ -46,7 +31,7 @@ function Status.drawStatus()
         combatLabel, cr, cg, cb = 'FIGHTING',  1.0, 0.4, 0.4
     elseif s.pull.pulling then
         combatLabel, cr, cg, cb = 'PULLING',   1.0, 0.9, 0.1
-    elseif s.movement.returnToCamp and isReturningToCamp(s) then
+    elseif s.movement.walkingToCamp then
         combatLabel, cr, cg, cb = 'RETURNING', 1.0, 0.7, 0.2
     elseif s.heal.medding then
         combatLabel, cr, cg, cb = 'MEDDING',   0.4, 0.8, 1.0
@@ -59,6 +44,14 @@ function Status.drawStatus()
     else
         combatLabel, cr, cg, cb = 'IDLE',      0.4, 1.0, 0.4
     end
+    return combatLabel, cr, cg, cb
+end
+
+function Status.drawStatus()
+    local s = _state
+    local C2, C3 = 160, 320  -- fixed column offsets (px from window left edge)
+
+    local combatLabel, cr, cg, cb = Status.combatLabel(s)
 
     -- Row 1: role | MA
     ImGui.Text('Role: ' .. (s.session.role or ''))
