@@ -170,6 +170,16 @@ function T.run(TH, MockMQ)
         Avoid.tick()
         TH.assert_true(MockMQ.cmdCalled('/squelch /attack off'), 'attack turned off on a listed mob')
 
+        -- /kactl set AvoidOn on save: the config knows the section to write to
+        local Config, Control = require('modules.config'), require('modules.control')
+        Control.init(state, Config)
+        for _, k in ipairs({ 'AvoidOn', 'AvoidDistance' }) do
+            local section, saveKey = Control.sectionOf(k)
+            TH.assert_eq(section, 'General', k .. ': saved under [General]')
+            TH.assert_eq(saveKey, k, k .. ': saved under its own name')
+        end
+        TH.assert_eq(Config.defaultCfg().General.AvoidOn, '0', 'AvoidOn: off by default')
+
         -- Evade by hand
         setup(); state.avoid.on = false; add(8, 'Xev Bristlebane', 20)
         Avoid.evade(8, 50)

@@ -586,7 +586,7 @@ local unitTests = {
         name         = 'test_avoid',
         path         = 'tests.unit.test_avoid',
         useMock      = true,
-        clearModules = { 'modules.avoid', 'modules.config', 'modules.utils' },
+        clearModules = { 'modules.avoid', 'modules.config', 'modules.utils', 'modules.control' },
     },
     {
         name         = 'test_ui_api',
