@@ -1,4 +1,4 @@
--- modules/campfire.lua
+-- modules/movement/campfire.lua
 -- Fellowship campfire handling from kissassist.mac:
 --   Campfire.check()        Sub Campfire (mac:12855): place one at camp when out of
 --                           combat and 3+ fellowship members are near ([General] CampfireOn)
@@ -15,7 +15,7 @@
 -- out of combat.
 
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 
 local Campfire = {}
 local _state, _movement

@@ -44,8 +44,8 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_camp_cleared_walk')
     MockMQ.reset()
 
-    local savedCfg = package.loaded['modules.config']
-    package.loaded['modules.config'] = { get = function(_, _, d) return d end }
+    local savedCfg = package.loaded['modules.core.config']
+    package.loaded['modules.core.config'] = { get = function(_, _, d) return d end }
     package.loaded['modules.movement'] = nil
     local Movement = require('modules.movement')
     local savedDelay, savedEvents = MockMQ.delay, MockMQ.doevents
@@ -98,7 +98,7 @@ function M.run(TH, MockMQ)
     MockMQ.reset()
     MockMQ.delay, MockMQ.doevents = savedDelay, savedEvents
     local mq = require('mq')
-    local Events = require('modules.events')
+    local Events = require('modules.control.events')
     local realEvent, handlers = mq.event, {}
     mq.event = function(name, _, cb) handlers[name] = cb end
     local est = {
@@ -116,7 +116,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(walked, 0, 'too far: no walk to camp')
     TH.assert_true(est.pull.tooFar, 'too far: still noted for the puller')
 
-    package.loaded['modules.config'] = savedCfg
+    package.loaded['modules.core.config'] = savedCfg
     package.loaded['modules.movement'] = nil
 end
 

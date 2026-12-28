@@ -1,5 +1,5 @@
 local mq = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 
 local Config = {}
 
@@ -784,7 +784,7 @@ function Config.save()
     mq.pickle(_picklePath, _cfg)
 end
 
--- For the config import (modules/configio.lua): the loaded table, its file, and
+-- For the config import (modules/core/configio.lua): the loaded table, its file, and
 -- replacing that file. The running config stays as it is until the restart.
 function Config.current() return _cfg end
 function Config.path() return _picklePath end

@@ -1,5 +1,5 @@
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 
 local Merc = {}
 

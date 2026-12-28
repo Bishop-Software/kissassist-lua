@@ -1,5 +1,5 @@
 local mq      = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 local actors  = require('actors')
 local Control = require('modules.control')
 
@@ -184,11 +184,11 @@ local function onMessage(message)
 
     elseif msgType == 'BEG' then
         -- |begfor ... |alias|BEGFORBUFFS / BEGFORITEMS from another box (#399)
-        require('modules.events').kaBeg(data.from, data.what)
+        require('modules.control.events').kaBeg(data.from, data.what)
 
     elseif msgType == 'PETTOYS' then
         -- pettoys|begfor from another box's pet owner (#399)
-        require('modules.events').petToys(data.pet)
+        require('modules.control.events').petToys(data.pet)
 
     elseif msgType == 'ANNOUNCE' then
         -- Comms.announce from a box in our group/raid. Skipped when it also went
@@ -207,7 +207,7 @@ function Comms.init(s, u)
     _state = s
     _utils = u
 
-    _state.session.chatRelay = tonumber(require('modules.config').get('General', 'ChatRelay', '0')) or 0
+    _state.session.chatRelay = tonumber(require('modules.core.config').get('General', 'ChatRelay', '0')) or 0
 
     _actor = actors.register(MAILBOX, onMessage)
     _utils.debug('comms', 'Comms.init: mailbox [%s] registered', MAILBOX)

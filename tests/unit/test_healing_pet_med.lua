@@ -8,8 +8,8 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_healing_pet_med')
 
-    local RealConfig = require('modules.config')
-    package.loaded['modules.config'] = {
+    local RealConfig = require('modules.core.config')
+    package.loaded['modules.core.config'] = {
         parseCondArray = RealConfig.parseCondArray,
         get = function(_, _, default) return default end,
     }
@@ -139,7 +139,7 @@ function M.run(TH, MockMQ)
     TH.assert_false(h.petMedding, 'MedOn off: pet heal hold ends')
 
     package.loaded['modules.healing'] = nil
-    package.loaded['modules.config']  = nil
+    package.loaded['modules.core.config']  = nil
 end
 
 return M

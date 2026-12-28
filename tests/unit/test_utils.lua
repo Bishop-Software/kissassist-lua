@@ -4,7 +4,7 @@
 local M = {}
 
 function M.run(TH, _MockMQ)
-    local Utils = require('modules.utils')
+    local Utils = require('modules.core.utils')
 
     TH.setSuite('test_utils')
 

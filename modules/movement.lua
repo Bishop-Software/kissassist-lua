@@ -1,6 +1,6 @@
 local mq     = require('mq')
-local Config = require('modules.config')
-local Avoid  = require('modules.avoid')
+local Config = require('modules.core.config')
+local Avoid  = require('modules.movement.avoid')
 
 local Movement = {}
 local _state

@@ -9,7 +9,7 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_bard_pause_medley')
 
-    package.loaded['modules.config'] = {
+    package.loaded['modules.core.config'] = {
         get = function(_, _, default) return default end,
         findMQCharIni = function() return nil, nil end,
     }

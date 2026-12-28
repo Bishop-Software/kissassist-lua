@@ -1,5 +1,5 @@
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 
 local Pet = {}
 local _state, _utils, _cast, _buffs, _movement
@@ -616,7 +616,7 @@ function Pet.petToys(petName)
         -- A |condN entry is only given while condition N is true (mac:5639-5652);
         -- Cond.eval is true for everything when ConOn is off, as in the mac.
         local condNo = tonumber(rawEntry:lower():match('|cond(%d+)')) or 0
-        if condNo > 0 and not require('modules.cond').eval(condNo) then goto continue end
+        if condNo > 0 and not require('modules.core.cond').eval(condNo) then goto continue end
         -- Strip |cond... suffix
         local fullText = rawEntry:match('^(.-)%|[Cc][Oo][Nn][Dd]') or rawEntry
 

@@ -1,8 +1,8 @@
 local Utils = {}
 
 local mq      = require('mq')
-local Config  = require('modules.config')
-local Recorder = require('modules.recorder')
+local Config  = require('modules.core.config')
+local Recorder = require('modules.core.recorder')
 local VERSION = Config.VERSION
 
 -- Internal debug flags. Wired to State.debug in Step 1.5 via Utils.init().

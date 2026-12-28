@@ -27,18 +27,18 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_control')
     MockMQ.reset()
 
-    package.loaded['modules.state'] = nil
-    local state = deepCopy(require('modules.state'))
-    package.loaded['modules.state'] = nil
+    package.loaded['modules.core.state'] = nil
+    local state = deepCopy(require('modules.core.state'))
+    package.loaded['modules.core.state'] = nil
     local cfg = fakeConfig()
 
     -- GroupWatch has its own suite; a stub checks Control routes to it.
-    local savedGW = package.loaded['modules.groupwatch']
+    local savedGW = package.loaded['modules.pull.groupwatch']
     local gw = { saved = 0 }
     function gw.isVar(n) return tostring(n):lower() == 'groupwatchon' end
     function gw.setVar(_, v) if v == 'bad' then return nil end return '1|' .. v end
     function gw.save() gw.saved = gw.saved + 1 end
-    package.loaded['modules.groupwatch'] = gw
+    package.loaded['modules.pull.groupwatch'] = gw
 
     package.loaded['modules.control'] = nil
     local Control = require('modules.control')
@@ -349,15 +349,15 @@ function M.run(TH, MockMQ)
     local reloads = {}
     local function note(what) reloads[#reloads + 1] = what end
     local savedEntryMods = {}
-    for _, n in ipairs({ 'modules.buffs', 'modules.debuff', 'modules.cond' }) do
+    for _, n in ipairs({ 'modules.buffs', 'modules.cc.debuff', 'modules.core.cond' }) do
         savedEntryMods[n] = package.loaded[n] or false
     end
     package.loaded['modules.combat.settings'] = { loadList = function(st, sec)
         TH.assert_true(st == state, 'combat loadList gets State'); note('combat:' .. sec) end }
     package.loaded['modules.healing'] = { loadList = function(sec) note('heal:' .. sec) end }
     package.loaded['modules.buffs']   = { loadList = function(name) note('buffs:' .. name) end }
-    package.loaded['modules.debuff']  = { loadList = function() note('debuff') end }
-    package.loaded['modules.cond']    = { load = function() note('cond') end }
+    package.loaded['modules.cc.debuff']  = { loadList = function() note('debuff') end }
+    package.loaded['modules.core.cond']    = { load = function() note('cond') end }
 
     local function setOf(section, key)
         for i = #cfg.sets, 1, -1 do
@@ -451,12 +451,12 @@ function M.run(TH, MockMQ)
     TH.assert_eq(#ran, 2, 'runDeferred: the queue is emptied')
 
     -- ── /togglevariable and /changevarint adapters ──────────────────────────
-    local saved = { aliases = package.loaded['modules.aliases'], bind = MockMQ.bind }
-    package.loaded['modules.aliases'] = { sync = function() return 0, 0 end }
-    package.loaded['modules.binds'] = nil
+    local saved = { aliases = package.loaded['modules.control.aliases'], bind = MockMQ.bind }
+    package.loaded['modules.control.aliases'] = { sync = function() return 0, 0 end }
+    package.loaded['modules.control.binds'] = nil
     local bound = {}
     MockMQ.bind = function(cmd, fn) bound[cmd] = fn end
-    local Binds = require('modules.binds')
+    local Binds = require('modules.control.binds')
     Binds.register(state, {}, {}, {}, cfg, nil)
 
     cfg.reset()
@@ -485,10 +485,10 @@ function M.run(TH, MockMQ)
     TH.assert_eq(state.combat.assistAt, before, '/changevarint unknown name: nothing changes')
 
     MockMQ.bind = saved.bind
-    package.loaded['modules.aliases']    = saved.aliases
-    package.loaded['modules.binds']      = nil
+    package.loaded['modules.control.aliases']    = saved.aliases
+    package.loaded['modules.control.binds']      = nil
     package.loaded['modules.control']    = nil
-    package.loaded['modules.groupwatch'] = savedGW
+    package.loaded['modules.pull.groupwatch'] = savedGW
 end
 
 return M

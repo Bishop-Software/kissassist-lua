@@ -15,16 +15,16 @@ function M.run(TH, MockMQ)
             return { send = function(_, msg) sent[#sent + 1] = msg end }
         end,
     }
-    package.loaded['modules.config'] = {
-        parseCondArray = require('modules.config').parseCondArray,
+    package.loaded['modules.core.config'] = {
+        parseCondArray = require('modules.core.config').parseCondArray,
         get = function(_, _, default) return default end,
     }
-    for _, name in ipairs({ 'modules.buffs', 'modules.comms', 'modules.events' }) do
+    for _, name in ipairs({ 'modules.buffs', 'modules.control.comms', 'modules.control.events' }) do
         package.loaded[name] = nil
     end
     local Buffs  = require('modules.buffs')
-    local Comms  = require('modules.comms')
-    local Events = require('modules.events')
+    local Comms  = require('modules.control.comms')
+    local Events = require('modules.control.events')
     MockMQ.set('TLO.Plugin', function() return { IsLoaded = function() return false end } end)
 
     local st = {
@@ -99,7 +99,7 @@ function M.run(TH, MockMQ)
     Buffs.recheckTimers()
     TH.assert_eq(st.buffs.slotTimers[1][2], 9e9, 'buff now: kept for a member without a list (mercenary)')
 
-    for _, name in ipairs({ 'actors', 'modules.buffs', 'modules.comms', 'modules.events', 'modules.config' }) do
+    for _, name in ipairs({ 'actors', 'modules.buffs', 'modules.control.comms', 'modules.control.events', 'modules.core.config' }) do
         package.loaded[name] = nil
     end
 end

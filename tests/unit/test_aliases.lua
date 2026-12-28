@@ -4,7 +4,7 @@
 local M = {}
 
 function M.run(TH, _MockMQ)
-    local Aliases = require('modules.aliases')
+    local Aliases = require('modules.control.aliases')
 
     TH.setSuite('test_aliases')
 

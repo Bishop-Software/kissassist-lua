@@ -57,7 +57,7 @@ function M.run(TH, _MockMQ)
     -- Every setting a tab saves can also be saved with '/kactl set <name> <value> save':
     -- save looks the section up in the default config, so a new setting must be in it.
     local Control = require('modules.control')
-    Control.init({}, require('modules.config'))
+    Control.init({}, require('modules.core.config'))
     local settings = 0
 
     -- Every GUI file

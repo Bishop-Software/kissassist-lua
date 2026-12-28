@@ -1,7 +1,7 @@
 -- ui/helpers.lua — shared ImGui widgets and lookup tables used across the
 -- ui/* tab modules. Stateless: takes everything it needs as parameters.
 
-local Config  = require('modules.config')
+local Config  = require('modules.core.config')
 local Control = require('modules.control')
 
 local Helpers = {}

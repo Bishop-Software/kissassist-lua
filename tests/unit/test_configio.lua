@@ -1,5 +1,5 @@
 -- tests/unit/test_configio.lua
--- /kactl import (modules/configio.lua, #198): which configs can be copied from, which
+-- /kactl import (modules/core/configio.lua, #198): which configs can be copied from, which
 -- sections are copied, the condition check, what this character doesn't have, writing
 -- with a backup, undo, and the restart line. Files are kept in a table, not on disk.
 ---@diagnostic disable: assign-type-mismatch, duplicate-set-field, need-check-nil, param-type-mismatch
@@ -40,8 +40,8 @@ function M.run(TH, MockMQ)
     MockMQ.reset()
     local oldDir = MockMQ.configDir
     MockMQ.configDir = 'Z:/none'
-    local Config   = require('modules.config')
-    local ConfigIO = require('modules.configio')
+    local Config   = require('modules.core.config')
+    local ConfigIO = require('modules.core.configio')
     local eq, yes, no = TH.assert_eq, TH.assert_true, TH.assert_false
 
     -- ── File names ────────────────────────────────────────────────────────────────
@@ -184,8 +184,8 @@ function M.run(TH, MockMQ)
         -- ── Plan and commands ────────────────────────────────────────────────────────
         local function seed(class_)
             MockMQ.reset()
-            package.loaded['modules.config'] = nil
-            Config = require('modules.config')
+            package.loaded['modules.core.config'] = nil
+            Config = require('modules.core.config')
             files = { [MINE] = config(), [DIR .. 'KissAssist_Bob_PAL.lua'] = theirs() }
             MockMQ.set('TLO.EverQuest.Server', 'srv')
             MockMQ.set('TLO.Me.Class.ShortName', class_ or 'SHD')

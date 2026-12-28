@@ -1,7 +1,7 @@
 name: Release
 
 # Runs when a release/* or hotfix/* pull request is merged into main.
-# Publishes a GitHub release tagged with Config.VERSION from modules/config.lua.
+# Publishes a GitHub release tagged with Config.VERSION from modules/core/config.lua.
 on:
   push:
     branches: [main]

@@ -3,13 +3,13 @@
 -- CastMem/CastReMem/CastMemSpell added in Step 3.4.
 -- CastWhat dispatcher completed in Step 3.5.
 local mq      = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 
 local Cast = {}
 
-local Config = require('modules.config')
-local Events = require('modules.events')
-local Avoid = require('modules.avoid')
+local Config = require('modules.core.config')
+local Events = require('modules.control.events')
+local Avoid = require('modules.movement.avoid')
 local state, utils, _bard, _cond
 
 -- Outcomes reported by a chat message after the cast itself completed. Casts that
@@ -1882,7 +1882,7 @@ function Cast.combatCast()
 end
 
 -- ─── Burn sequence (mac:11770) ────────────────────────────────────────────────
--- NOTE: debuffCast / Cast.doDebuffStuff moved to modules/debuff.lua (M14.3)
+-- NOTE: debuffCast / Cast.doDebuffStuff moved to modules/cc/debuff.lua (M14.3)
 
 function Cast.doBurn()
     -- Guards (mac:11771-11773)
@@ -1897,7 +1897,7 @@ function Cast.doBurn()
     -- Announce on first activation (mac:11782 BroadCast r): to DanNet peers when
     -- connected, else a local echo (Comms.announce).
     if not state.combat.burnActive then
-        require('modules.comms').announce('BURN ACTIVATED => Autobots Transform <=', 'r')
+        require('modules.control.comms').announce('BURN ACTIVATED => Autobots Transform <=', 'r')
     end
 
     -- Tribute (mac:11783-11787)

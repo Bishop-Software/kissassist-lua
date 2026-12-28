@@ -1,4 +1,4 @@
--- modules/cantsee.lua
+-- modules/movement/cantsee.lua
 -- Port of Sub Event_CantSee (mac:10820-10900): "You cannot see your target."
 --
 -- While pulling, the event handler (events.lua onCantSee) only sets
@@ -15,7 +15,7 @@
 -- Split for testing: snapshot() reads the TLOs, decide() is pure, respond()
 -- sends the commands.
 local mq = require('mq')
-local Avoid = require('modules.avoid')
+local Avoid = require('modules.movement.avoid')
 
 local CantSee = {}
 

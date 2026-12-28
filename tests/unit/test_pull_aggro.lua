@@ -7,7 +7,7 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_pull_aggro')
 
-    local Utils = require('modules.utils')
+    local Utils = require('modules.core.utils')
 
     local state = {
         debug  = {},
@@ -69,10 +69,10 @@ function M.run(TH, MockMQ)
     TH.assert_eq(Utils.pullAggroID(), 777, 'chainPull=2 uses chain rules')
 
     -- Before Utils.init: safe 0.
-    package.loaded['modules.utils'] = nil
-    local fresh = require('modules.utils')
+    package.loaded['modules.core.utils'] = nil
+    local fresh = require('modules.core.utils')
     TH.assert_eq(fresh.pullAggroID(), 0, 'before init -> 0')
-    package.loaded['modules.utils'] = nil
+    package.loaded['modules.core.utils'] = nil
 end
 
 return M

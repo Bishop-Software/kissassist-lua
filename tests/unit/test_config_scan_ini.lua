@@ -5,7 +5,7 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_config_scan_ini')
     MockMQ.reset()
-    local Config = require('modules.config')
+    local Config = require('modules.core.config')
 
     -- Known names: book spells, an AA, a disc, an item, a skill
     local known = {

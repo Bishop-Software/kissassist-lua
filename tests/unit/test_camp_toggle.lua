@@ -126,12 +126,12 @@ function M.run(TH, MockMQ)
     TH.assert_false(Control.command({ 'dance' }), '/kactl unknown verb: fails')
 
     -- ── the mac's camp/chase commands ───────────────────────────────────────
-    local saved = { aliases = package.loaded['modules.aliases'], bind = MockMQ.bind }
-    package.loaded['modules.aliases'] = { sync = function() return 0, 0 end }
-    package.loaded['modules.binds'] = nil
+    local saved = { aliases = package.loaded['modules.control.aliases'], bind = MockMQ.bind }
+    package.loaded['modules.control.aliases'] = { sync = function() return 0, 0 end }
+    package.loaded['modules.control.binds'] = nil
     local bound = {}
     MockMQ.bind = function(cmd, fn) bound[cmd] = fn end
-    local Binds = require('modules.binds')
+    local Binds = require('modules.control.binds')
     Binds.register(state, {}, {}, {}, fakeConfig(), comms)
 
     TH.assert_nil(bound['/campon'], '/campon is gone (now /kactl mode camp resume)')
@@ -160,8 +160,8 @@ function M.run(TH, MockMQ)
     TH.assert_true(ses.chaseAssist and mv.whoToChase == 'Leader', '/kactl mode chase Leader (bound)')
 
     MockMQ.bind = saved.bind
-    package.loaded['modules.aliases'] = saved.aliases
-    package.loaded['modules.binds']   = nil
+    package.loaded['modules.control.aliases'] = saved.aliases
+    package.loaded['modules.control.binds']   = nil
 
     -- ── group messages received ─────────────────────────────────────────────
     local onMessage, actorSent = nil, {}
@@ -171,8 +171,8 @@ function M.run(TH, MockMQ)
             return { send = function(_, m) actorSent[#actorSent + 1] = m end }
         end,
     }
-    package.loaded['modules.comms'] = nil
-    local Comms = require('modules.comms')
+    package.loaded['modules.control.comms'] = nil
+    local Comms = require('modules.control.comms')
     local rstate = newState()
     rstate.movement.campX, rstate.movement.campY = 1, 2
     Control.init(rstate, fakeConfig(), nil)
@@ -217,11 +217,11 @@ function M.run(TH, MockMQ)
     TH.assert_false(MockMQ.cmdCalled('/dgge /stayhere'), 'no /stayhere relay (it would be broadcast again)')
 
     package.loaded['actors'] = nil
-    package.loaded['modules.comms'] = nil
+    package.loaded['modules.control.comms'] = nil
 
     -- ── ${KissAssist.Mode} ──────────────────────────────────────────────────
-    package.loaded['modules.tlo'] = nil
-    local Tlo = require('modules.tlo')
+    package.loaded['modules.control.tlo'] = nil
+    local Tlo = require('modules.control.tlo')
     local tstate = newState()
     Tlo.init(tstate)
     TH.assert_eq(select(2, Tlo.members.Mode()), 'manual', 'TLO Mode manual')
@@ -229,7 +229,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(select(2, Tlo.members.Mode()), 'camp', 'TLO Mode camp')
     tstate.session.chaseAssist = true
     TH.assert_eq(select(2, Tlo.members.Mode()), 'chase', 'TLO Mode chase')
-    package.loaded['modules.tlo'] = nil
+    package.loaded['modules.control.tlo'] = nil
 
     package.loaded['modules.control'] = nil
 end

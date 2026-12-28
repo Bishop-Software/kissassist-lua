@@ -1,9 +1,9 @@
 local mq      = require('mq')
-local Helpers = require('modules.helpers')
-local Utils   = require('modules.utils')
-local Aliases = require('modules.aliases')
+local Helpers = require('modules.core.helpers')
+local Utils   = require('modules.core.utils')
+local Aliases = require('modules.control.aliases')
 local Control = require('modules.control')
-local Recorder = require('modules.recorder')
+local Recorder = require('modules.core.recorder')
 
 local Binds = {}
 
@@ -439,7 +439,7 @@ end
 
 -- /campfire: place a fellowship campfire (mac Bind_Campfire, mac:11840)
 local function onCampfire()
-    require('modules.campfire').place()
+    require('modules.movement.campfire').place()
 end
 
 -- Mirrors Bind_TooBuffList (kissassist.mac:16086). The "too buff" list holds the
@@ -604,8 +604,8 @@ local function onAddMezImmune(_mti)
     end
     state.mez.immuneIDs = ids .. '|' .. sID
     -- The name goes on this zone's MezImmune list: Info INI, state and alert
-    -- list 4, so it takes effect at once (modules/mez.lua).
-    require('modules.mez').addImmuneName(name)
+    -- list 4, so it takes effect at once (modules/cc/mez.lua).
+    require('modules.cc.mez').addImmuneName(name)
     printf('\ay>> Mez Immune -> %s <- ID:%d Added to immune list.', name, tID)
     return true, 'added ' .. name .. ' to the mez immune list'
 end
@@ -701,7 +701,7 @@ local function addAvoid(name)
     end
     local iniFile, zone = state.session.infoFileName, state.session.zoneName
     if not iniFile or iniFile == '' or not zone or zone == '' then return false, 'zone not available yet' end
-    local Avoid = require('modules.avoid')
+    local Avoid = require('modules.movement.avoid')
     local existing = Utils.zoneIniGet(iniFile, zone, 'AvoidMobs') or ''
     local note = state.avoid.on and '' or ' (AvoidOn is off: /kactl set AvoidOn on)'
     if select(2, Utils.listRemove(existing, name, 'null')) then
@@ -749,10 +749,10 @@ local ZONE_LISTS = {
         require('modules.combat.settings').setBurnList(state, v)
     end },
     avoid = { key = 'AvoidMobs', empty = 'null', apply = function(v)
-        require('modules.avoid').setList(v)
+        require('modules.movement.avoid').setList(v)
     end },
     mezimmune = { key = 'MezImmune', empty = 'null', ids = { 'mez', 'immuneIDs' }, apply = function(v)
-        local Mez = require('modules.mez')
+        local Mez = require('modules.cc.mez')
         local names = Mez.parseImmuneList(v)
         state.mez.immuneList = table.concat(names, ',')
         for _, c in ipairs(Mez.alertCommands(names)) do mq.cmd(c) end  -- alert list 4
@@ -1184,7 +1184,7 @@ end
 -- /kactl evade on [distance] | <id> [distance] | off: run from the target (or that
 -- spawn) and keep that far from it until off or the mob dies (#420).
 local function kactlEvade(words)
-    local Avoid = require('modules.avoid')
+    local Avoid = require('modules.movement.avoid')
     local what  = tostring(words[1] or ''):lower()
     if what == 'off' and #words == 1 then
         if state.avoid.evadeID == 0 then return true, 'not evading' end
@@ -1314,7 +1314,7 @@ function Binds.register(s, b, cast, combat, config, _comms)
     legacy('/switchnow',      onSwitch,       '/kactl switch <id>')
     legacy('/switchma',       onSwitchMA,     '/kactl ma <name> [role] [group]')
     legacy('/kisscast',       onKissCast,     '/kactl cast <spell> [<id>]')
-    -- /peton and /autofireon are mac aliases (modules/aliases.lua), not commands.
+    -- /peton and /autofireon are mac aliases (modules/control/aliases.lua), not commands.
     legacy('/makecamphere',   onMakeCampHere, '/kactl mode camp here group')
     legacy('/stayhere',       onStayHere,     '/kactl mode manual others')
     legacy('/chaseme',        onChaseMe,      '/kactl mode chase me others')
@@ -1407,7 +1407,7 @@ function Binds.register(s, b, cast, combat, config, _comms)
         if what == 'mem' and #words <= 2 then onMemMySpells(nil, words[2]); return true, 'memming spells' end
         return false, 'expects write or mem [set]'
     end)
-    local ConfigIO = require('modules.configio')
+    local ConfigIO = require('modules.core.configio')
     ConfigIO.init(state, _config)
     Control.verb('import', 'import list | undo | <name> [preview] [sections] [force]', ConfigIO.command)
     Control.verb('check', 'check [sections]', function(words)

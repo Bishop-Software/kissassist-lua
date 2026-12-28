@@ -16,8 +16,8 @@
 --  - PullPause 0 / ChainPull 0 for non-pullers: the pull phase never runs for
 --    them, and pull/settings.lua already clears ChainPull.
 local mq     = require('mq')
-local Helpers = require('modules.helpers')
-local Config = require('modules.config')
+local Helpers = require('modules.core.helpers')
+local Config = require('modules.core.config')
 
 local Roles = {}
 

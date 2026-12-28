@@ -11,7 +11,7 @@ function M.run(TH, MockMQ)
     local function callable(v) return function() return v end end
 
     -- ── Cast.stopMoving ─────────────────────────────────────────────────────
-    local Utils = require('modules.utils')
+    local Utils = require('modules.core.utils')
     local Cast  = require('modules.cast')
     Cast.init({ cast = {}, session = {}, combat = {}, buffs = {} }, Utils)
 

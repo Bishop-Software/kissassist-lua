@@ -1,4 +1,4 @@
--- modules/aliases.lua
+-- modules/control/aliases.lua
 -- Creates kissassist.mac's /alias shortcuts at startup (mac Sub LoadAliases,
 -- mac:16565-16645). MacroQuest keeps aliases in MacroQuest.ini [Aliases], so
 -- without this /chaseon, /camphere, /assistat ... only exist on installs where

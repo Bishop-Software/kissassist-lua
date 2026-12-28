@@ -5,7 +5,7 @@
 local mq        = require('mq')
 local Util      = require('modules.combat.util')
 local Abilities = require('modules.combat.abilities')
-local Avoid     = require('modules.avoid')
+local Avoid     = require('modules.movement.avoid')
 
 local Fight = {}
 local _state, _utils, _cast, _heal, _movement, _bard, _mez, _debuff, _buffs, _comms, _merc
@@ -294,9 +294,9 @@ local function tickPreamble(myID, fromWhere)
     if Avoid.tick() or Avoid.takeRestart() then return BREAK end
 
     -- Event_GotHit's response, which the mac runs inside the /doevents above (mac:11054)
-    require('modules.gothit').respond()
+    require('modules.movement.gothit').respond()
     -- Event_CantSee: move back into line of sight and re-stick (mac:10820)
-    require('modules.cantsee').respond()
+    require('modules.movement.cantsee').respond()
 
     -- Manual target mode: if player switches in-game target to a different
     -- NPC mid-fight, break out so checkForCombat picks up the new target.

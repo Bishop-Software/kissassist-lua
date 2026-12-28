@@ -13,7 +13,7 @@
 -- decides what to show. The side effects keep the mac's messages
 -- ("New camp set", "I Will Now Chase ...").
 local mq = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 
 local Control = {}
 
@@ -304,7 +304,7 @@ function Control.set(name, value, opts)
     if UNSUPPORTED[lname] then return false, 'unsupported' end
 
     -- GroupWatchOn "1|20", GroupWatchPct, GroupWatchCheck "condN" (mac:14569-14587)
-    local GroupWatch = require('modules.groupwatch')
+    local GroupWatch = require('modules.pull.groupwatch')
     if GroupWatch.isVar(name) then
         local shown = GroupWatch.setVar(name, value)
         if not shown then return false, 'badvalue' end
@@ -356,13 +356,13 @@ local ENTRY_LISTS = {
     burn     = { 'Burn',        'Burn',     'BurnSize',     combatList('Burn') },
     aggro    = { 'Aggro',       'Aggro',    'AggroSize',    combatList('Aggro') },
     ae       = { 'AE',          'AE',       'AESize',       combatList('AE') },
-    debuff   = { 'Debuff',      'Debuff',   'DebuffSize',   function() require('modules.debuff').loadList() end },
+    debuff   = { 'Debuff',      'Debuff',   'DebuffSize',   function() require('modules.cc.debuff').loadList() end },
     heals    = { 'Heals',       'Heals',    'HealsSize',    healList('Heals') },
     cures    = { 'Cures',       'Cures',    'CuresSize',    healList('Cures') },
     buffs    = { 'Buffs',       'Buffs',    'BuffsSize',    buffList('Buffs') },
     petbuffs = { 'Pet',         'PetBuffs', 'PetBuffsSize', buffList('PetBuffs') },
     pettoys  = { 'Pet',         'PetToys',  'PetToysSize',  buffList('PetToys') },
-    cond     = { 'KConditions', 'Cond',     'CondSize',     function() require('modules.cond').load() end },
+    cond     = { 'KConditions', 'Cond',     'CondSize',     function() require('modules.core.cond').load() end },
     gom      = { 'GoM',         'GoMSpell', 'GoMSize' },  -- read when used (combat/abilities.lua)
     gems     = { 'Spells',      'Gems' },                 -- read when used (cast.lua)
 }
@@ -459,7 +459,7 @@ local function setCampSpot(at)
 end
 
 -- The group message for a mode; the boxes that get it run the same setMode
--- (modules/comms.lua). Only members of our group/raid are listened to.
+-- (modules/control/comms.lua). Only members of our group/raid are listened to.
 local function broadcastMode(mode, opts)
     if not _comms then return end
     if mode == 'camp' then
@@ -547,7 +547,7 @@ end
 --
 -- Verbs live where their code is: this file registers mode, set, pause, hold,
 -- pullhold and stop;
--- modules/binds.lua registers target, charm, medley, list and test;
+-- modules/control/binds.lua registers target, charm, medley, list and test;
 -- modules/ui.lua registers ui. Control.verb(name, usage, run) adds one;
 -- run(words) gets the words after the verb ('verbose' removed) and returns
 -- ok, msg (msg: what happened, or why it failed).
@@ -581,7 +581,7 @@ function Control.takeFlag(words, flag)
 end
 
 -- The INI section and key spelling a setting is saved under, from the default
--- config (modules/config.lua). nil if unknown or in more than one section.
+-- config (modules/core/config.lua). nil if unknown or in more than one section.
 function Control.sectionOf(name)
     if not (_config and _config.defaultCfg) then return nil end
     local lname = tostring(name or ''):lower()
@@ -750,12 +750,12 @@ Control.verb('set', 'set <name> <value>|toggle [save]', function(words)
 end)
 
 -- ── pause, stop ──────────────────────────────────────────────────────────────
---   /kactl pause on|off|toggle   soft pause (modules/pause.lua, #353)
+--   /kactl pause on|off|toggle   soft pause (modules/control/pause.lua, #353)
 --   /kactl stop                  end the script
 
 Control.verb('pause', 'pause on|off|toggle', function(words)
     if #words ~= 1 then return false, 'expects on, off or toggle' end
-    local Pause = require('modules.pause')
+    local Pause = require('modules.control.pause')
     local on, err = Control.onOff(words[1], Pause.isPaused())
     if on == nil then return false, err end
     Pause.set(on)

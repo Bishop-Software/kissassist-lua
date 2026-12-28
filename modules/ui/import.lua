@@ -6,7 +6,7 @@
 local mq       = require('mq')
 local Helpers  = require('modules.ui.helpers')
 local Control  = require('modules.control')
-local ConfigIO = require('modules.configio')
+local ConfigIO = require('modules.core.configio')
 local checkbox = Helpers.checkbox
 
 local Import = {}

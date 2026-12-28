@@ -4,7 +4,7 @@
 local M = {}
 
 function M.run(TH, _MockMQ)
-    local Helpers = require('modules.helpers')
+    local Helpers = require('modules.core.helpers')
 
     TH.setSuite('test_helpers')
 

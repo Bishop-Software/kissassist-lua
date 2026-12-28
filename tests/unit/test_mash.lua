@@ -9,7 +9,7 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_mash')
     MockMQ.reset()
 
-    local Utils = require('modules.utils')
+    local Utils = require('modules.core.utils')
     local Cast  = require('modules.cast')
     local mq    = require('mq')
     local state = {

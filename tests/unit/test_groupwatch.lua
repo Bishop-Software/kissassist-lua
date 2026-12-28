@@ -19,7 +19,7 @@ end
 function M.run(TH, MockMQ)
     TH.setSuite('test_groupwatch')
     MockMQ.reset()
-    local GroupWatch = require('modules.groupwatch')
+    local GroupWatch = require('modules.pull.groupwatch')
 
     local announced = {}
     local comms = { announce = function(msg) announced[#announced + 1] = msg end }

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Reads Config.VERSION from modules/config.lua, checks that it can be released, and
+# Reads Config.VERSION from modules/core/config.lua, checks that it can be released, and
 # writes its changelog section to release-notes.md. Prints version=x.y.z.
 set -euo pipefail
 
-version=$(tr -d '\r' < modules/config.lua | sed -nE "s/^Config\.VERSION = '([0-9]+\.[0-9]+\.[0-9]+)'$/\1/p")
+version=$(tr -d '\r' < modules/core/config.lua | sed -nE "s/^Config\.VERSION = '([0-9]+\.[0-9]+\.[0-9]+)'$/\1/p")
 if [ -z "$version" ]; then
-  echo "::error::modules/config.lua has no line like: Config.VERSION = '1.2.3'" >&2
+  echo "::error::modules/core/config.lua has no line like: Config.VERSION = '1.2.3'" >&2
   exit 1
 fi
 
 tag_status=0
 git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || tag_status=$?
 if [ "$tag_status" -eq 0 ]; then
-  echo "::error::v$version is already released. Raise Config.VERSION in modules/config.lua." >&2
+  echo "::error::v$version is already released. Raise Config.VERSION in modules/core/config.lua." >&2
   exit 1
 elif [ "$tag_status" -ne 2 ]; then # 2 means no such tag; anything else is a real failure
   echo "::error::Could not check the existing tags." >&2

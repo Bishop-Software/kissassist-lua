@@ -8,8 +8,8 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_healing_tap')
 
     -- ---- Heals list ----
-    local RealConfig = require('modules.config')
-    package.loaded['modules.config'] = {
+    local RealConfig = require('modules.core.config')
+    package.loaded['modules.core.config'] = {
         parseCondArray = RealConfig.parseCondArray,
         get = function(_, _, default) return default end,
     }
@@ -90,7 +90,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(check(80), '', 'a tap with a duration is not recast while it runs')
 
     package.loaded['modules.healing'] = nil
-    package.loaded['modules.config']  = nil
+    package.loaded['modules.core.config']  = nil
 
     -- ---- cancelling DPS casts for a hurt MA ----
     package.loaded['modules.cast'] = nil

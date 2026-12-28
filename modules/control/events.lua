@@ -1,6 +1,6 @@
 local mq      = require('mq')
-local Helpers = require('modules.helpers')
-local Startup = require('modules.startup')
+local Helpers = require('modules.core.helpers')
+local Startup = require('modules.control.startup')
 
 local Events = {}
 
@@ -171,7 +171,7 @@ local function onGotHit(_, mob)
     state.timers.sitToMed     = os.clock() + 6  -- delay sit-to-med on hit; M7 uses configured value
     -- The response (pet tank, puller tank waiting in camp) runs from GotHit.respond()
     -- in the main loop, fight() and waitForMob (mac:11054-11113).
-    require('modules.gothit').note(mob)
+    require('modules.movement.gothit').note(mob)
 end
 
 local function onAttackCalled(_, caller, mobID)
@@ -200,7 +200,7 @@ local function onCantSee()
     utils.debug('move', 'CantSee')
     -- While pulling: flag for the ranged pull's retry. Otherwise the response
     -- (face, move back into sight, re-stick) runs from CantSee.respond() (mac:10820).
-    require('modules.cantsee').note()
+    require('modules.movement.cantsee').note()
 end
 
 local function onTooClose()
@@ -212,7 +212,7 @@ local function onTooClose()
        and (state.combat.myTargetID or 0) ~= 0 then
         if mq.TLO.Me.AutoFire() then mq.cmd('/autofire') end
         state.combat.autoFireOn = 2
-        if state.combat.useMQ2Melee and not require('modules.avoid').noMelee(state.combat.myTargetID) then
+        if state.combat.useMQ2Melee and not require('modules.movement.avoid').noMelee(state.combat.myTargetID) then
             mq.cmd('/killthis')
         end
     end

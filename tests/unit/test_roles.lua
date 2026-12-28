@@ -254,7 +254,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(Roles.MA_ROLE_CHOICES[1], 'tank', 'MA_ROLE_CHOICES: tank first (the bind default)')
     local allKnown = true
     for _, r in ipairs(Roles.MA_ROLE_CHOICES) do
-        if not require('modules.config').ROLES[r] then allKnown = false end
+        if not require('modules.core.config').ROLES[r] then allKnown = false end
     end
     TH.assert_true(allKnown, 'MA_ROLE_CHOICES: every entry is a role /switchma accepts')
 

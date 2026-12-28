@@ -3,8 +3,8 @@
 -- sections, kissassist.mac:14750). Called once from Combat.init.
 
 local mq     = require('mq')
-local Config = require('modules.config')
-local Utils  = require('modules.utils')
+local Config = require('modules.core.config')
+local Utils  = require('modules.core.utils')
 
 local Settings = {}
 

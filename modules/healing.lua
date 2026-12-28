@@ -1,5 +1,5 @@
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 
 local Heal = {}
 
@@ -120,7 +120,7 @@ function Heal.init(state, utils, cast, cond, movement, comms)
     _movement = movement
     _comms    = comms
 
-    -- [General] medding (GroupWatchOn/GroupWatchCheck are read by modules/groupwatch.lua)
+    -- [General] medding (GroupWatchOn/GroupWatchCheck are read by modules/pull/groupwatch.lua)
     _state.heal.medOn           = Config.get('General', 'MedOn',     '1') == '1'
     _state.heal.medStart        = tonumber(Config.get('General', 'MedStart',   '20'))  or 20
     _state.heal.medStop         = tonumber(Config.get('General', 'MedStop',    '100')) or 100
