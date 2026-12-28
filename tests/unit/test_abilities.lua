@@ -1,6 +1,7 @@
 -- tests/unit/test_abilities.lua
 -- modules/combat/abilities.lua: which mobs start a named burn (BurnAllNamed 1 / 2
--- and the zone's burn list), the druid / wizard group escape, and rogue auto-hide.
+-- and the zone's burn list), the druid / wizard group escape, rogue auto-hide,
+-- and the AE list's check for mobs that aren't on XTarget.
 local M = {}
 
 function M.run(TH, MockMQ)
@@ -134,6 +135,49 @@ function M.run(TH, MockMQ)
     TH.assert_eq(hide({ hovering = true }), '', 'dead and hovering: nothing')
     TH.assert_eq(hide({ auto = false }), '', 'AutoHide off: nothing')
     TH.assert_eq(hide({ rogue = false }), '', 'not a rogue: nothing')
+
+    -- ── aeCheck: the count of mobs an AE would hit ───────────────────────────────
+    -- Like MQ, the mock only applies loc and radius when written "loc X Y radius R";
+    -- with a comma ("loc X,Y") it counts the whole zone.
+    local function ae(o)
+        reset()
+        s.combat.aeOn, s.combat.aeRadius, s.combat.aggroTargetID = true, 75, '100'
+        Abilities.init(s, { debug = function() end }, cast, nil, nil, { mobRadar = function() end })
+        local Config  = require('modules.config')
+        local realGet = Config.get
+        Config.get = function(_, k, d)
+            if k == 'AE' then return { 'Explosion|2|' .. (o.target or 'Mob') } end
+            if k == 'AESize' then return '1' end
+            return d
+        end
+        MockMQ.set('TLO.Spawn', function()
+            return { ID = function() return 100 end, X = function() return 10.5 end,
+                     Y = function() return -20 end, CleanName = function() return 'Mob' end }
+        end)
+        MockMQ.set('TLO.Spell', function() return { AERange = function() return 50 end } end)
+        MockMQ.set('TLO.SpawnCount', function(search)
+            local x, y, r = search:match('loc (%-?[%d.]+) (%-?[%d.]+) radius (%d+)')
+            local n = 0
+            for _, m in ipairs(o.mobs) do
+                local near = not x or math.sqrt((m[1] - x)^2 + (m[2] - y)^2) <= tonumber(r)
+                if near and (m[3] or not search:find('xtarhater', 1, true)) then n = n + 1 end
+            end
+            return function() return n end
+        end)
+        local ok, err = pcall(Abilities.aeCheck)
+        Config.get = realGet
+        if not ok then error(err, 0) end
+        return casts[1]
+    end
+    -- mobs: { x, y, on XTarget }
+    local far = { 900, 900, false }
+    TH.assert_eq(ae({ mobs = { { 10, -20, true }, { 20, -30, true }, far } }), 'Explosion',
+        'AE: every mob in range is on XTarget, others far away in the zone: cast')
+    TH.assert_nil(ae({ mobs = { { 10, -20, true }, { 20, -30, true }, { 30, -20, false } } }),
+        'AE: a mob in range is not on XTarget: not cast')
+    TH.assert_eq(ae({ target = 'Single', mobs = { { 10, -20, true }, { 20, -30, true }, { 30, -20, false } } }),
+        'Explosion', 'AE with target Single: cast without the check')
+    TH.assert_nil(ae({ mobs = { { 10, -20, true }, far } }), 'AE: fewer mobs than the entry asks for: not cast')
 end
 
 return M
