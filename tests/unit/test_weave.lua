@@ -1,6 +1,7 @@
 -- tests/unit/test_weave.lua
 -- |weave DPS entries (#296): Settings.splitDps routes tagged entries (case-insensitive,
 -- like the mac's ${String.Find[]}) and Cast.castWeave mirrors Sub CastWeave (mac:3004).
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 local function nulls(n)

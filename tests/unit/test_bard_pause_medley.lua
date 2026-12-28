@@ -3,6 +3,7 @@
 -- (mac:3048-3052 CastBardCheck). It used to resend it every pulse, which spammed
 -- "You can't use that command while casting..." while the medley was casting a
 -- queued clicky or AA that /stopsong can't cut short.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

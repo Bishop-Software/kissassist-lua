@@ -4,6 +4,7 @@
 -- mezMobs (the add counted as mezzed and was left on the bard). After the mez,
 -- before the medley resumes, the bard targets the kill target again so melee
 -- songs don't break the mez (mac:7501-7502, 7569).
+---@diagnostic disable: need-check-nil
 local M = {}
 
 function M.run(TH, MockMQ)

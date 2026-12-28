@@ -2,6 +2,7 @@
 -- #231: PullOnReturn - after a failed pull, look for another mob on the way
 -- back to camp (mac:10609 FindMobOnReturn). Movement.doWeMove does the search
 -- and leaves the mob in pull.mob; findMobOnReturn pulls it.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

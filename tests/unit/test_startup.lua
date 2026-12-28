@@ -1,6 +1,7 @@
 -- tests/unit/test_startup.lua
 -- Tests [StartupCommands] and WinTitle (#318): Startup.parse, runCommands,
 -- setWinTitle, and the Config read / one-time backfill of the section.
+---@diagnostic disable: need-check-nil
 local M = {}
 
 function M.run(TH, MockMQ)

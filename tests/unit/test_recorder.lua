@@ -1,6 +1,7 @@
 -- tests/unit/test_recorder.lua
 -- Flight recorder: debug messages are kept while their category is off, every
 -- command is kept with the line that sent it, and a dump writes them in order.
+---@diagnostic disable: duplicate-set-field, need-check-nil, undefined-field
 local M = {}
 
 local function countMatching(lines, pattern)

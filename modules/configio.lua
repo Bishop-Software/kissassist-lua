@@ -69,7 +69,7 @@ function ConfigIO.sources()
     if myName then seen[(myName .. '_' .. myClass):lower()] = true end
     local function add(file, kind, path)
         local name, class, stem = ConfigIO.parseName(file)
-        if not name or stem:lower() == tostring(mine):lower() then return end
+        if not (name and class and stem) or stem:lower() == tostring(mine):lower() then return end
         local who = (name .. '_' .. class):lower()
         if kind == 'ini' and seen[who] then return end
         seen[who] = true

@@ -2,6 +2,7 @@
 -- Tests DoMiscStuff housekeeping and RezAcceptOn (#320): Misc.decide (trades,
 -- invites, familiar, stuck cursor), the doMiscStuff combat gate, rezCommands,
 -- setupRez and the AcceptInvitesOn / RezAcceptOn load.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

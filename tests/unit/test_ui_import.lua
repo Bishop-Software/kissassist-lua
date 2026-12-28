@@ -2,6 +2,7 @@
 -- The Import tab (modules/ui/import.lua, #198), drawn with a stand-in ImGui: a button or
 -- checkbox named in 'click' is pressed, a combo in 'pick' gets that index. Checks the
 -- /kactl import words it queues, and when the Import button can be used.
+---@diagnostic disable: duplicate-set-field, need-check-nil
 local M = {}
 
 function M.run(TH, MockMQ)

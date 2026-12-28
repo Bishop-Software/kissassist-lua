@@ -184,6 +184,7 @@ function Bard.singMed()
         return 'stand'
     end
 
+    ---@cast gem integer  (medMode returns it with 'one')
     -- One song (mac:3976-3990). Not /medley queue: MQ2Medley only fires its queue
     -- while a medley is running and we're standing. The song stays the current cast
     -- while it plays, so a different Casting.ID means it stopped.
