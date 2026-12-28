@@ -94,6 +94,45 @@ function M.run(TH, MockMQ)
     TH.assert_true(walks('manual', 'ACTIVE', 0), 'manual out of combat: walked back')
     TH.assert_true(walks('assist', 'COMBAT', 0), 'other roles: unchanged (their own combat checks apply)')
 
+    -- ── When the main loop may start the walk ───────────────────────────────
+    local function ready(role, change)
+        local state = setup(Movement, MockMQ, role, true)
+        state.combat.mobCount = 0
+        for k, v in pairs(change or {}) do state.combat[k] = v end
+        return Movement.readyForCamp()
+    end
+    for _, role in ipairs({ 'manual', 'assist' }) do
+        TH.assert_true(ready(role), role .. ': no fight: may walk back')
+        TH.assert_true(ready(role, { aggroTargetID = 0 }), role .. ': aggro target 0 counts as none')
+        TH.assert_false(ready(role, { combatStart = true }), role .. ': fighting: stays')
+    end
+    TH.assert_false(ready('assist', { mobCount = 1 }), 'assist: mob in camp: stays')
+    TH.assert_false(ready('assist', { aggroTargetID = '77' }), 'assist: aggro target: stays')
+    TH.assert_true(ready('manual', { mobCount = 1 }), 'manual: an old mob count does not hold it')
+    TH.assert_true(ready('manual', { aggroTargetID = '77' }), 'manual: an old /kactl target does not hold it')
+    setup(Movement, MockMQ, 'manual', false)
+    TH.assert_false(Movement.readyForCamp(), 'ReturnToCamp off: stays')
+
+    -- ── walkingToCamp (the status line's RETURNING) is on only during a walk ─
+    for _, role in ipairs({ 'manual', 'pullertank' }) do
+        local state = setup(Movement, MockMQ, role, true)
+        local seen = false
+        MockMQ.delay = function() seen = seen or state.movement.walkingToCamp end
+        Movement.doWeMove(0, 'test')
+        TH.assert_true(seen, role .. ': walkingToCamp on during the walk')
+        TH.assert_false(state.movement.walkingToCamp, role .. ': off once the walk ends')
+
+        state = setup(Movement, MockMQ, role, true)
+        MockMQ.delay = function() breakCamp(state) end
+        Movement.doWeMove(0, 'test')
+        TH.assert_false(state.movement.walkingToCamp, role .. ': off when Break Camp stops the walk')
+    end
+    MockMQ.delay = function() end
+    local held = setup(Movement, MockMQ, 'manual', true)
+    held.session.hold = true
+    Movement.doWeMove(0, 'test')
+    TH.assert_false(held.movement.walkingToCamp, 'on hold, away from camp: not walking')
+
     -- ── "too far away" doesn't start a walk to camp (the mac's doesn't) ─────
     MockMQ.reset()
     MockMQ.delay, MockMQ.doevents = savedDelay, savedEvents

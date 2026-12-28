@@ -29,6 +29,23 @@ function M.run(TH, MockMQ)
     per, bw = L(700, 80, 8, 0)
     TH.assert_eq(per, 0, 'no buttons: nothing')
     TH.assert_eq(bw, 0, 'no buttons: width 0')
+
+    -- RETURNING is for an actual walk, not for being away with ReturnToCamp on.
+    local function state()
+        return {
+            session  = {}, avoid = { evadeID = 0 }, dps = {}, combat = {}, pull = {}, heal = {},
+            movement = { returnToCamp = true, campX = 100, campY = 100, campZone = 1, campRadius = 30 },
+        }
+    end
+    MockMQ.set('TLO.Zone.ID', 1)
+    MockMQ.set('TLO.Me.X', 300)
+    MockMQ.set('TLO.Me.Y', 300)
+    local s = state()
+    TH.assert_eq((Status.combatLabel(s)), 'IDLE', 'away from camp, standing still: IDLE')
+    s.movement.walkingToCamp = true
+    TH.assert_eq((Status.combatLabel(s)), 'RETURNING', 'walking back: RETURNING')
+    s.combat.combatStart = true
+    TH.assert_eq((Status.combatLabel(s)), 'FIGHTING', 'a fight comes first')
 end
 
 return M

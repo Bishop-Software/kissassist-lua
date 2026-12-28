@@ -130,9 +130,23 @@ function Movement.init(state, _utils)  -- utils: unused, kept for the init.lua c
     mq.cmd('/stick set feign on')
 end
 
--- Port of DoWeMove (kissassist.mac:3342-3663).
+-- True when the main loop may start a walk to camp: ReturnToCamp on and no fight.
+-- mac:386 gates this on Me.CombatState (lingers while any mob is aggroed/engaged);
+-- combatStart alone flips false the instant a kill lands via combatReset, even
+-- while other mobs are still aggroed at camp, so also require no live aggro mob
+-- to avoid yo-yo'ing back to camp between kills mid-fight.
+-- In manual nothing refreshes mobCount or aggroTargetID (/kactl target still sets
+-- it), so they're ignored: doWeMove goes by Me.CombatState there.
+function Movement.readyForCamp()
+    local c = _state.combat
+    if not _state.movement.returnToCamp or c.combatStart then return false end
+    if _state.session.role == 'manual' then return true end
+    return c.mobCount == 0 and (c.aggroTargetID == '' or c.aggroTargetID == 0)
+end
+
+-- Port of DoWeMove (kissassist.mac:3342-3663). Called through Movement.doWeMove.
 -- forceFlag=1: move back to camp even when stayPut/ReturnToCamp is off.
-function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unused (mac debug only)
+local function walkToCamp(forceFlag)
     local mv   = _state.movement
     local role = _state.session.role
 
@@ -185,6 +199,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
         return
     end
 
+    mv.walkingToCamp = true
     local timeout = os.clock() + 30
 
     -- Puller/hunter roles: use configured nav mode for longer returns
@@ -388,6 +403,11 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
         end
         if mq.TLO.MoveTo.Moving() then mq.cmd('/squelch /moveto off') end
     end
+end
+
+function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unused (mac debug only)
+    walkToCamp(forceFlag)
+    _state.movement.walkingToCamp = false
 end
 
 -- Port of DoWeChase (kissassist.mac:3663-3813).
