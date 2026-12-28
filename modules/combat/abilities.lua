@@ -280,8 +280,14 @@ local function groupEscape()
     end
 end
 
+-- castWhat results that mean nothing was cast.
+local NOT_CAST = { CAST_RECOVER = true, CAST_COND_FAILED = true, CAST_NEEDMANA = true,
+                   CAST_NOT_FOUND = true, CAST_NO_RESULT = true }
+
 -- AE spell rotation (mac:12473-12560 Sub AECheck).
--- Called each fight tick when aeOn; casts first eligible AE slot whose mob-count threshold is met.
+-- Called each fight tick when aeOn; casts the first AE slot whose mob-count threshold is
+-- met and that can be cast now. One that can't (on cooldown, condition false) doesn't
+-- hold up the ones after it.
 local function aeCheck()
     local s = _state
     if not s.combat.aeOn then return end
@@ -373,7 +379,7 @@ local function aeCheck()
                 mq.cmdf('/echo AE-> %d Mobs: Casting AE %s', mobCountTemp, spell)
             end
         end
-        do return end  -- one cast attempt per tick
+        if not NOT_CAST[result] then return end  -- one cast per tick
 
         ::ae_next::
     end
