@@ -23,10 +23,15 @@ do
     end
 end
 
-if type(printf) ~= 'function' then
-    function printf(fmt, ...)
-        io.write(string.format(fmt, ...))
-    end
+-- Stand-ins for the globals MacroQuest's Lua runtime provides (standalone only).
+if standalone then
+    -- MQ's printf ends the line itself and turns \a codes into colors: \ag, \a-g, \a#RRGGBB.
+    rawset(_G, 'printf', function(fmt, ...)
+        local line = string.format(fmt, ...)
+        line = line:gsub('\a#%x%x%x%x%x%x', ''):gsub('\a%-?%a', '')
+        io.write(line, '\n')
+    end)
+    if rawget(_G, 'bit32') == nil then rawset(_G, 'bit32', require('bit')) end
 end
 
 local MockMQ = require('tests.mock_mq')
