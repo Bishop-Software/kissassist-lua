@@ -351,7 +351,9 @@ local function aeCheck()
                 local tgtY    = tgtSpawn.Y() or 0
                 local aeRange = mq.TLO.Spell(spell).AERange() or 0
                 if aeRange == 0 then aeRange = aeRadius end
-                local locStr   = string.format('%f,%f radius %d', tgtX, tgtY, aeRange)
+                -- "loc X Y" with a space (mac:12527): with a comma MQ ignores loc and
+                -- radius and counts the whole zone.
+                local locStr   = string.format('%f %f radius %d', tgtX, tgtY, aeRange)
                 local xtCount  = mq.TLO.SpawnCount('npc xtarhater loc ' .. locStr)() or 0
                 local allCount = mq.TLO.SpawnCount('npc loc ' .. locStr)() or 0
                 if xtCount < allCount then
