@@ -18,6 +18,16 @@ Start any character in EverQuest, then:
 
 kissassist does **not** need to be running. The test runner is a standalone script.
 
+#### Standalone with LuaJIT
+
+The same suite can also run from the repository root without EverQuest or MacroQuest:
+
+```sh
+luajit tests/run_tests.lua
+```
+
+The runner loads `tests/mock_mq.lua` when the real `mq` module is unavailable and exits with status 1 if any assertion fails. It uses the same test list and mocks as the in-game run.
+
 ### What the unit tests cover
 
 Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lua` file must be added to that list or it won't run.**

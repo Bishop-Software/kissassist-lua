@@ -10,7 +10,30 @@
 -- kissassist to already be running on the character. Run them individually via
 -- mq_eval rather than through this runner.
 
-local mq     = require('mq')
+local standalone = false
+local mq
+do
+    local ok, loaded = pcall(require, 'mq')
+    if ok then
+        mq = loaded
+    else
+        standalone = true
+        mq = require('tests.mock_mq')
+        package.loaded['mq'] = mq
+    end
+end
+
+-- Stand-ins for the globals MacroQuest's Lua runtime provides (standalone only).
+if standalone then
+    -- MQ's printf ends the line itself and turns \a codes into colors: \ag, \a-g, \a#RRGGBB.
+    rawset(_G, 'printf', function(fmt, ...)
+        local line = string.format(fmt, ...)
+        line = line:gsub('\a#%x%x%x%x%x%x', ''):gsub('\a%-?%a', '')
+        io.write(line, '\n')
+    end)
+    if rawget(_G, 'bit32') == nil then rawset(_G, 'bit32', require('bit')) end
+end
+
 local MockMQ = require('tests.mock_mq')
 local TH     = require('tests.test_helpers')
 
@@ -618,3 +641,10 @@ for _, t in ipairs(unitTests) do
 end
 
 TH.printSummary()
+
+if standalone then
+    local _, failures = TH.passFail()
+    if failures > 0 then
+        os.exit(1)
+    end
+end
