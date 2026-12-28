@@ -613,6 +613,12 @@ local unitTests = {
         clearModules = { 'modules.cast', 'modules.config' },
     },
     {
+        name         = 'test_configio',
+        path         = 'tests.unit.test_configio',
+        useMock      = true,
+        clearModules = { 'modules.config', 'modules.configio' },
+    },
+    {
         name         = 'test_ui_api',
         path         = 'tests.unit.test_ui_api',
         useMock      = true,

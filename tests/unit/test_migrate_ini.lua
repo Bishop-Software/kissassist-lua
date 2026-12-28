@@ -109,6 +109,20 @@ function M.run(TH, MockMQ)
             TH.assert_eq(list[3], l[3] .. ' third|50', l[3] .. ': the entry after it is kept')
         end
 
+        -- A mac INI has no [Debuff]: its 101%+ DPS entries are the debuffs ----------------
+        reset()
+        put('General', 'KissAssistVer', '12.0')
+        put('DPS', 'DPSSize', '3')
+        put('DPS', 'DebuffAllOn', '2')
+        put('DPS', 'DPS1', 'Slow|101')
+        put('DPS', 'DPS2', 'Nuke|100')
+        put('DPS', 'DPS3', 'Tash|101|mob|cond4')
+        Config.load({ session = { iniFileName = INI, iniSet = true } })
+        TH.assert_eq(table.concat(Config.get('Debuff', 'Debuff'), ' '), 'Slow Tash|cond4', 'mac debuffs move to [Debuff]')
+        TH.assert_eq(Config.get('Debuff', 'DebuffOn'), '2', 'DebuffAllOn becomes DebuffOn')
+        TH.assert_eq(Config.get('Debuff', 'DebuffSize'), '2', 'DebuffSize set')
+        TH.assert_eq(table.concat(Config.get('DPS', 'DPS'), ' '), 'null Nuke|100 null', 'the rest stays in [DPS]')
+
         -- Gems, and CastingInterruptOn=1 as the mac's "all" ---------------------------
         reset()
         put('General', 'KissAssistVer', '12.0')

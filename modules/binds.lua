@@ -1407,6 +1407,9 @@ function Binds.register(s, b, cast, combat, config, _comms)
         if what == 'mem' and #words <= 2 then onMemMySpells(nil, words[2]); return true, 'memming spells' end
         return false, 'expects write or mem [set]'
     end)
+    local ConfigIO = require('modules.configio')
+    ConfigIO.init(state, _config)
+    Control.verb('import', 'import list | undo | <name> [preview] [sections] [force]', ConfigIO.command)
     Control.verb('check', 'check [sections]', function(words)
         onKissCheck(unpack(words))
         return true, 'checked'
