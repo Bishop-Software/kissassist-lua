@@ -9,6 +9,9 @@ Config.VERSION = '1.0.0'
 local _cfg = nil
 -- Path to the pickle file on disk; set by migrateIni so save() knows where to write.
 local _picklePath = nil
+-- Set once an import has written the pickle: the running config no longer matches it,
+-- so nothing may save over it before the restart.
+local _frozen = false
 
 local ROLES = {
     assist=true, manual=true, petassist=true, tank=true, pettank=true,
@@ -197,73 +200,41 @@ function Config.backfillStartupCommands(cfg, iniFile, readIni)
     return true
 end
 
--- Step 1.4b: Migrate an existing .ini to mq.pickle() on first run.
--- KissAssist_Buffs.ini and KissAssist_Info.ini stay as .ini — they are shared
--- cross-character files; pickle conversion is unsafe while chars still run .mac.
--- Returns the loaded config table, or nil if no INI and no pickle exists.
-function Config.migrateIni(state)
-    local iniFile   = state.session.iniFileName
-    local pickleDir = mq.configDir .. '/kissassist-lua'
-    local pickleName = iniFile:gsub('%.ini$', '') .. '.lua'
-    local picklePath = pickleDir .. '/' .. pickleName
-
-    -- 1. If pickle already exists, load and return it.
-    local pf = io.open(picklePath, 'r')
-    if pf then
-        pf:close()
-        local ok, cfg = pcall(dofile, picklePath)
-        if ok and type(cfg) == 'table' then
-            _picklePath = picklePath
-            local dirty = false
-            -- One-time rename: SpellS → SpellSets (legacy)
-            if cfg.SpellS and not cfg.SpellSets then
-                cfg.SpellSets = cfg.SpellS
-                cfg.SpellS    = nil
-                dirty = true
-            end
-            -- One-time merge: SpellSets → Spells
-            if cfg.SpellSets then
-                cfg.Spells = cfg.Spells or {}
-                for k, v in pairs(cfg.SpellSets) do
-                    if cfg.Spells[k] == nil then cfg.Spells[k] = v end
-                end
-                cfg.SpellSets = nil
-                dirty = true
-            end
-            -- One-time: migrate Spells.GemN individual keys → Spells.Gems array
-            if cfg.Spells and not cfg.Spells.Gems then
-                local gems = {}
-                for i = 1, 13 do
-                    local v = cfg.Spells['Gem' .. i]
-                    if v then gems[i] = v; cfg.Spells['Gem' .. i] = nil end
-                end
-                cfg.Spells.Gems = gems
-                dirty = true
-            end
-            -- One-time: import [StartupCommands] from the INI / .bak (#318)
-            if Config.backfillStartupCommands(cfg, iniFile) then dirty = true end
-            if dirty then mq.pickle(picklePath, cfg) end
-            printf('\agKissAssist: \awLoaded config from \at%s', pickleName)
-            return cfg
+-- Bring a config table saved by an older version up to date. Returns true if it
+-- changed. Works on any table: this character's pickle or one to import from.
+function Config.upgrade(cfg)
+    local dirty = false
+    -- One-time rename: SpellS → SpellSets (legacy)
+    if cfg.SpellS and not cfg.SpellSets then
+        cfg.SpellSets = cfg.SpellS
+        cfg.SpellS    = nil
+        dirty = true
+    end
+    -- One-time merge: SpellSets → Spells
+    if cfg.SpellSets then
+        cfg.Spells = cfg.Spells or {}
+        for k, v in pairs(cfg.SpellSets) do
+            if cfg.Spells[k] == nil then cfg.Spells[k] = v end
         end
-        printf('\arKissAssist: \awPickle found but failed to load — re-migrating from INI.')
+        cfg.SpellSets = nil
+        dirty = true
     end
-
-    -- 2. Check INI exists via TLO (handles path resolution automatically).
-    local ver = mq.TLO.Ini(iniFile, 'General', 'KissAssistVer')()
-    if not ver then
-        local cfg = Config.defaultCfg()
-        local dir = pickleDir:gsub('/', '\\')
-        os.execute(string.format('if not exist "%s" mkdir "%s"', dir, dir))
-        _picklePath = picklePath
-        mq.pickle(picklePath, cfg)
-        printf('\agKissAssist: \awNo INI found — created starter config at \at%s', pickleName)
-        printf('\awEdit %s to configure spells, heals, and buffs for this character.', pickleName)
-        return cfg
+    -- One-time: migrate Spells.GemN individual keys → Spells.Gems array
+    if cfg.Spells and not cfg.Spells.Gems then
+        local gems = {}
+        for i = 1, 13 do
+            local v = cfg.Spells['Gem' .. i]
+            if v then gems[i] = v; cfg.Spells['Gem' .. i] = nil end
+        end
+        cfg.Spells.Gems = gems
+        dirty = true
     end
+    return dirty
+end
 
-    printf('\agKissAssist: \awMigrating \at%s\aw to pickle...', iniFile)
-
+-- Read a kissassist INI into a config table. Only reads: nothing is written or renamed.
+-- Returns the table and the reader, r(section, key).
+function Config.readIniToCfg(iniFile)
     -- Helpers: read a single key or a numbered array (key1, key2 ...) from the INI.
     local function r(section, key)
         return mq.TLO.Ini(iniFile, section, key)()
@@ -405,7 +376,8 @@ function Config.migrateIni(state)
     local debuffSize = tonumber(r('Debuff','DebuffSize')) or 0
     cfg.Debuff = {
         DebuffOn   = r('Debuff','DebuffOn'),
-        DebuffSize = debuffSize,
+        -- nil without a [Debuff] section (every mac INI): splitDebuffs then fills it from [DPS]
+        DebuffSize = r('Debuff','DebuffSize') and debuffSize or nil,
         Debuff     = ra('Debuff','Debuff', debuffSize),
     }
 
@@ -549,6 +521,53 @@ function Config.migrateIni(state)
 
     -- [StartupCommands] — lines run once at startup (mac:15946)
     cfg.StartupCommands = Config.readStartupCommands(r) or { CommandSize = '0', Command = {} }
+    return cfg, r
+end
+
+-- Step 1.4b: Migrate an existing .ini to mq.pickle() on first run.
+-- KissAssist_Buffs.ini and KissAssist_Info.ini stay as .ini — they are shared
+-- cross-character files; pickle conversion is unsafe while chars still run .mac.
+-- Returns the loaded config table, or nil if no INI and no pickle exists.
+function Config.migrateIni(state)
+    local iniFile   = state.session.iniFileName
+    local pickleDir = mq.configDir .. '/kissassist-lua'
+    local pickleName = iniFile:gsub('%.ini$', '') .. '.lua'
+    local picklePath = pickleDir .. '/' .. pickleName
+
+    -- 1. If pickle already exists, load and return it.
+    local pf = io.open(picklePath, 'r')
+    if pf then
+        pf:close()
+        local ok, cfg = pcall(dofile, picklePath)
+        if ok and type(cfg) == 'table' then
+            _picklePath = picklePath
+            local dirty = false
+            if Config.upgrade(cfg) then dirty = true end
+            -- One-time: import [StartupCommands] from the INI / .bak (#318)
+            if Config.backfillStartupCommands(cfg, iniFile) then dirty = true end
+            if dirty then mq.pickle(picklePath, cfg) end
+            printf('\agKissAssist: \awLoaded config from \at%s', pickleName)
+            return cfg
+        end
+        printf('\arKissAssist: \awPickle found but failed to load — re-migrating from INI.')
+    end
+
+    -- 2. Check INI exists via TLO (handles path resolution automatically).
+    local ver = mq.TLO.Ini(iniFile, 'General', 'KissAssistVer')()
+    if not ver then
+        local cfg = Config.defaultCfg()
+        local dir = pickleDir:gsub('/', '\\')
+        os.execute(string.format('if not exist "%s" mkdir "%s"', dir, dir))
+        _picklePath = picklePath
+        mq.pickle(picklePath, cfg)
+        printf('\agKissAssist: \awNo INI found — created starter config at \at%s', pickleName)
+        printf('\awEdit %s to configure spells, heals, and buffs for this character.', pickleName)
+        return cfg
+    end
+
+    printf('\agKissAssist: \awMigrating \at%s\aw to pickle...', iniFile)
+
+    local cfg, r = Config.readIniToCfg(iniFile)
 
     -- 3. Bard: convert MQ2Twist slot lists → MQ2Medley sections (one-time migration).
     migrateBardMedley(r, cfg)
@@ -761,8 +780,35 @@ end
 -- Flush the current in-memory config table back to its pickle file.
 -- No-op if the pickle path was never resolved (e.g. no INI and no pickle on first run).
 function Config.save()
-    if not _cfg or not _picklePath then return end
+    if not _cfg or not _picklePath or _frozen then return end
     mq.pickle(_picklePath, _cfg)
+end
+
+-- For the config import (modules/configio.lua): the loaded table, its file, and
+-- replacing that file. The running config stays as it is until the restart.
+function Config.current() return _cfg end
+function Config.path() return _picklePath end
+function Config.replaceFile(write)
+    local ok, err = write(_picklePath)
+    if ok then _frozen = true end
+    return ok, err
+end
+
+-- An import source: a pickle or INI made into an up-to-date table with known
+-- settings only. kind: 'pickle' or 'ini'. nil if it can't be read.
+function Config.readSource(path, kind)
+    local cfg
+    if kind == 'pickle' then
+        local ok, tbl = pcall(dofile, path)
+        cfg = ok and type(tbl) == 'table' and tbl or nil
+    elseif mq.TLO.Ini(path, 'General', 'KissAssistVer')() then
+        cfg = Config.readIniToCfg(path)
+    end
+    if not cfg then return nil end
+    Config.upgrade(cfg)
+    Config.splitDebuffs(cfg)
+    purgeOrphanedFields(cfg)
+    return cfg
 end
 
 -- Write the character's current memorised gem loadout into [Spells] and save.
@@ -778,12 +824,13 @@ function Config.writeSpells(state)
 end
 
 -- One-time migration: extract >=101 HP% entries from [DPS] into a new [Debuff] section.
--- Skipped if [Debuff] DebuffSize already exists (migration already ran).
-function Config.migrateDebuffSection()
-    if Config.get('Debuff', 'DebuffSize', nil) ~= nil then return end
+-- Skipped if [Debuff] DebuffSize already exists (already split). Returns true if done.
+function Config.splitDebuffs(cfg)
+    if cfg.Debuff and cfg.Debuff.DebuffSize ~= nil then return false end
 
-    local dpsRaw      = Config.get('DPS', 'DPS',        nil) or {}
-    local debuffAllOn = Config.get('DPS', 'DebuffAllOn', '0') or '0'
+    local dps         = cfg.DPS or {}
+    local dpsRaw      = dps.DPS or {}
+    local debuffAllOn = dps.DebuffAllOn or '0'
 
     local debuffEntries = {}
     for i, raw in ipairs(dpsRaw) do
@@ -808,18 +855,18 @@ function Config.migrateDebuffSection()
         end
     end
 
-    Config.set('Debuff', 'DebuffOn',   debuffAllOn)
-    Config.set('Debuff', 'DebuffSize', tostring(#debuffEntries))
-    Config.set('Debuff', 'Debuff',     debuffEntries)
-    Config.set('DPS',    'DPS',        dpsRaw)
-    Config.save()
+    cfg.Debuff = cfg.Debuff or {}
+    cfg.Debuff.DebuffOn   = debuffAllOn
+    cfg.Debuff.DebuffSize = tostring(#debuffEntries)
+    cfg.Debuff.Debuff     = debuffEntries
+    return true
 end
 
 -- Load config: resolve INI name, migrate if needed, store for Config.get().
 function Config.load(state)
     Config.resolveIniName(state)
     _cfg = Config.migrateIni(state)
-    Config.migrateDebuffSection()
+    if Config.splitDebuffs(_cfg) then Config.save() end
 end
 
 -- ---------------------------------------------------------------------------
@@ -839,14 +886,15 @@ local function arg(entry, n)
 end
 
 -- The entries one section checks, in INI order: { {key, value}, ... }.
-local function scanEntries(section, summoned)
+local function scanEntries(section, summoned, get)
+    get = get or Config.get
     local out = {}
     local function addArr(sec, key)
-        for i, v in ipairs(Config.get(sec, key, {}) or {}) do out[#out + 1] = { key .. i, v } end
+        for i, v in ipairs(get(sec, key, {}) or {}) do out[#out + 1] = { key .. i, v } end
     end
-    local function add(sec, key) out[#out + 1] = { key, Config.get(sec, key, '') } end
+    local function add(sec, key) out[#out + 1] = { key, get(sec, key, '') } end
     if section == 'Buffs' then
-        for i, v in ipairs(Config.get('Buffs', 'Buffs', {}) or {}) do
+        for i, v in ipairs(get('Buffs', 'Buffs', {}) or {}) do
             local a2 = arg(v, 2):lower()
             -- Summon/remove/begfor entries and the items they summon aren't
             -- spells to look up (mac:13024-13031).
@@ -859,6 +907,7 @@ local function scanEntries(section, summoned)
     elseif section == 'Pet' then add('Pet', 'PetSpell'); add('Pet', 'PetShrinkSpell'); add('Pet', 'PetBreakMezSpell')
     elseif section == 'Mez' then add('Mez', 'MezSpell'); add('Mez', 'MezAESpell')
     elseif section == 'Pull' then add('Pull', 'PullWith')
+    elseif section == 'Charm' then add('Charm', 'CharmSpell')
     else addArr(section, section)
     end
     return out
@@ -877,6 +926,51 @@ local function canUse(name)
     return (me.Skill(name)() or 0) > 0
 end
 
+-- The ability name an entry needs, or nil when there is nothing to look up. The second
+-- value is true for an empty slot (or a ;comment).
+local function entryAbility(section, raw)
+    local name = arg(tostring(raw or ''), 1)
+    local low = name:lower()
+    if name == '' or low == 'null' or name:sub(1, 1) == ';' then return nil, true end
+    if low:find('command:', 1, true) then return nil end
+    if section == 'GoM' and low:find('gift of mana', 1, true) then return nil end
+    if section == 'AE' and low:find('burn', 1, true) then return nil end
+    if section == 'Pull' and (low == 'melee' or low == 'pet') then return nil end
+    return name
+end
+
+-- Items the [Buffs] summon entries make: not spells to look up.
+local function summonedItems(buffs)
+    local summoned = {}
+    for _, v in ipairs(buffs or {}) do
+        if arg(v, 2):lower() == 'summon' and arg(v, 3) ~= '' then summoned[arg(v, 3):lower()] = true end
+    end
+    return summoned
+end
+
+-- What a config names that this character doesn't have: { { key, name }, ... }, for
+-- the given sections (default config section names).
+function Config.missingAbilities(cfg, sections)
+    local out = {}
+    local function get(section, key, default)
+        local v = cfg[section] and cfg[section][key]
+        if v == nil then return default end
+        return v
+    end
+    local summoned = summonedItems(get('Buffs', 'Buffs', {}))
+    local SCAN = { Buffs = true, DPS = true, Debuff = true, Burn = true, Heals = true, AE = true, Cures = true,
+                   Pet = true, GoM = true, Mez = true, Charm = true, Aggro = true, Pull = true }
+    for _, section in ipairs(sections) do
+        for _, scan in ipairs(section == 'Pet' and { 'Pet', 'PetBuffs' } or SCAN[section] and { section } or {}) do
+            for _, kv in ipairs(scanEntries(scan, summoned, get)) do
+                local name = entryAbility(scan, kv[2])
+                if name and not canUse(name) then out[#out + 1] = { kv[1], name } end
+            end
+        end
+    end
+    return out
+end
+
 -- sections: nil/'all' for every section, else names separated by '|' or spaces.
 -- Returns the total number of errors found.
 -- Unit tests: replace the loaded config table.
@@ -892,24 +986,16 @@ function Config.scanIni(sections)
             end
         end
     end
-    local summoned = {}
-    for _, v in ipairs(Config.get('Buffs', 'Buffs', {}) or {}) do
-        if arg(v, 2):lower() == 'summon' and arg(v, 3) ~= '' then summoned[arg(v, 3):lower()] = true end
-    end
+    local summoned = summonedItems(Config.get('Buffs', 'Buffs', {}))
     local total = 0
     for _, section in ipairs(list) do
         printf('---------------->> Scanning %s <<----------------', section)
         local entries, errors = 0, 0
         for _, kv in ipairs(scanEntries(section, summoned)) do
-            local key, raw = kv[1], tostring(kv[2] or '')
-            local name = arg(raw, 1)
-            local low = name:lower()
-            if name == '' or low == 'null' or name:sub(1, 1) == ';' then goto continue end
-            entries = entries + 1
-            if low:find('command:', 1, true) then goto continue end
-            if section == 'GoM' and low:find('gift of mana', 1, true) then goto continue end
-            if section == 'AE' and low:find('burn', 1, true) then goto continue end
-            if section == 'Pull' and (low == 'melee' or low == 'pet') then goto continue end
+            local key = kv[1]
+            local name, empty = entryAbility(section, kv[2])
+            if not empty then entries = entries + 1 end
+            if not name then goto continue end
             if not canUse(name) then
                 printf('\ar...ERROR: %s=%s unable to find as a AA, Combat Ability, Item, Skill, or Spell', key, name)
                 errors = errors + 1

@@ -408,3 +408,6 @@ Pull.clearArc()  -- remove the pull arc's map markers
 if State.session.iAmABard then Bard.stopMedley() end
 Loot.shutdown()  -- don't leave the looter paused
 printf('\ayKissAssist \aw%s stopped.', VERSION)
+if State.misc.restart then  -- /kactl import (#198)
+    mq.cmd(require('modules.configio').runLine('kissassist-lua/restart', args))
+end
