@@ -2,6 +2,7 @@
 -- Dying strips buffs, but the per-member rebuff timers kept the old durations, so
 -- |Dual|<buff>|Me clickies weren't clicked again until they ran out. The ImDead
 -- event clears my own timers and tells the group (DIED) to clear theirs for me.
+---@diagnostic disable: need-check-nil
 local M = {}
 
 function M.run(TH, MockMQ)

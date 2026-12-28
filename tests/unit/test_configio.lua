@@ -2,6 +2,7 @@
 -- /kactl import (modules/configio.lua, #198): which configs can be copied from, which
 -- sections are copied, the condition check, what this character doesn't have, writing
 -- with a backup, undo, and the restart line. Files are kept in a table, not on disk.
+---@diagnostic disable: assign-type-mismatch, duplicate-set-field, need-check-nil, param-type-mismatch
 local M = {}
 
 local DIR = 'Z:/none/kissassist-lua/'

@@ -4,6 +4,7 @@
 -- (actor message plus /dgtell chat line) is queued once; and the cure target
 -- list includes the boxes that sent DEBUFFS over actors, not only the ones in
 -- this MacroQuest folder's KissAssist_Buffs.ini.
+---@diagnostic disable: need-check-nil
 local M = {}
 
 function M.run(TH, MockMQ)

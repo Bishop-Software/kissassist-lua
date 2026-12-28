@@ -8,6 +8,7 @@
 --     CombatReset; resuming sends /melee on; waitFlag gives the MA a moment to
 --     pick a new target (CombatTargetCheck 2 with target switching forced on);
 --     ReturnToCamp heads back to camp.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

@@ -3,6 +3,7 @@
 -- Charm.resetFight (array/timer clear + petId preservation), Charm.check (which mob
 -- is charmed) and Charm.cast results.
 -- Requires mock injection (useMock=true) because charm.lua calls mq.TLO.*.
+---@diagnostic disable: cast-local-type, duplicate-set-field
 local M = {}
 
 -- Build a minimal state table that satisfies every field charm.lua touches.

@@ -9,6 +9,7 @@
 -- ${KissAssist.PullHold} (#350); Control.run; and that the
 -- Lua-only commands are no longer bound. (mode is in test_camp_toggle; ui needs
 -- the ImGui window and is covered in game.)
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 local function fakeConfig()

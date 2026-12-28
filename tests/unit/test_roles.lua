@@ -1,6 +1,7 @@
 -- tests/unit/test_roles.lua
 -- Tests modules/roles.lua (#322): checkRoles per role, the MezDebuffOnResist
 -- check, the INI baseline, and switchMA (mac CheckRoles / Bind_SwitchMA).
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

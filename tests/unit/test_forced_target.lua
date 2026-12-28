@@ -8,6 +8,7 @@
 -- moves to it (melee range, or line of sight for a caster), not while holding,
 -- and stops when it stops being the forced target; doWeMove doesn't walk back
 -- to camp while it's alive.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 local SUBMODULES = {
