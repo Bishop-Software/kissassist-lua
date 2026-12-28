@@ -606,9 +606,23 @@ function Control.run(verb, words)
     return v.run(words or {})
 end
 
--- Queue a verb for the main loop (Control.runDeferred). The GUI's way in for
--- its buttons: a verb may wait (combatReset uses mq.delay), and that can't run
--- inside an ImGui frame. A failure is printed like a /kactl one.
+-- Send a verb as the /kactl command you'd type. The way in for the buttons used
+-- in a fight (Pause, Hold, Back Off, Burn): MQ2Lua runs typed commands every frame,
+-- whatever the main loop is doing, and outside the ImGui frame, so a verb may wait.
+function Control.send(verb, words)
+    local parts = { '/kactl', verb }
+    for _, w in ipairs(words or {}) do
+        w = tostring(w)
+        parts[#parts + 1] = w:find('%s') and '"' .. w .. '"' or w
+    end
+    mq.cmd(table.concat(parts, ' '))
+end
+
+-- Queue a verb for the main loop (Control.runDeferred). For buttons that aren't
+-- urgent: the queue waits for the next main-loop pass, and a whole fight is one
+-- pass, so use Control.send for anything needed mid-fight. A verb may wait
+-- (combatReset uses mq.delay), and that can't run inside an ImGui frame. A failure
+-- is printed like a /kactl one.
 local _deferred = {}
 
 function Control.defer(verb, words)

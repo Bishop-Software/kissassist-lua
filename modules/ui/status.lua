@@ -151,7 +151,7 @@ function Status.drawStatus()
         ImGui.TextColored(1.0, 0.4, 0.4, 1.0, string.format('%s (%d)', forcedName, forced))
         -- Drop it (#379), e.g. one a script set and didn't clear.
         ImGui.SameLine()
-        if ImGui.SmallButton('Clear##forcedtgt') then Control.defer('target', { 'clear' }) end
+        if ImGui.SmallButton('Clear##forcedtgt') then Control.send('target', { 'clear' }) end
         if ImGui.IsItemHovered() then
             ImGui.SetTooltip('Stop forcing this target; normal targeting resumes (/kactl target clear)')
         end
@@ -197,9 +197,9 @@ function Status.drawCampButtons()
     -- but no camp until one is set, and then the group button must offer
     -- Camp Here, not Break Camp.
     local camping  = mv.returnToCamp and hasCamp
-    -- [2] is a function. The movement buttons call Control.setMode; the rest
-    -- queue a /kactl verb with Control.defer, which runs it on the main loop
-    -- (a verb may wait, and that can't happen inside the ImGui frame) (#360).
+    -- [2] is a function. The movement buttons call Control.setMode; the ones
+    -- used in a fight send their /kactl command (Control.send), which runs at once.
+    -- Buff Now is queued for the main loop (Control.defer): it never runs in a fight.
     local buttons = {
         -- Group camp toggle: camp here for everyone, or break camp for everyone.
         { camping and 'Break Camp##grpcamp' or 'Camp Here##grpcamp',
@@ -220,7 +220,7 @@ function Status.drawCampButtons()
           end, tip = 'The group\'s kissassist-lua boxes chase this toon (/kactl mode chase me others)' },
         { 'Stay Here', function() Control.setMode('manual', { others = true }) end,
           tip = 'The group\'s kissassist-lua boxes stop chasing and returning to camp (/kactl mode manual others)' },
-        { 'Burn Now', function() Control.defer('burn') end, disabled = not inFight,
+        { 'Burn Now', function() Control.send('burn') end, disabled = not inFight,
           tip = 'Burn the fight target now; turns Burn on for this session (/kactl burn)' },
         -- A buff pass now (skipped in combat, so disabled then).
         { 'Buff Now', function() Control.defer('buff', { 'now' }) end,
@@ -228,19 +228,19 @@ function Status.drawCampButtons()
           tip = 'Run a buff pass now (/kactl buff now); not during a fight or with a mob on XTarget' },
         -- Back off (Bind_BackOff): highlighted while backed off.
         { paused and 'Resume##backoff' or 'Back Off##backoff',
-          function() Control.defer('backoff', { paused and 'off' or 'on' }) end,
+          function() Control.send('backoff', { paused and 'off' or 'on' }) end,
           color = paused and { 0.8, 0.45, 0.1, 1.0 } or nil,
           tip = paused and 'Backed off: click to resume fighting (/kactl backoff off)'
               or 'Stop fighting: attack, MQ2Melee and stick off, combat reset (/kactl backoff on)' },
         -- Hold position but keep fighting (#364, #379): highlighted while holding.
         { holding and 'Release##hold' or 'Hold##hold',
-          function() Control.defer('hold', { holding and 'off' or 'on' }) end,
+          function() Control.send('hold', { holding and 'off' or 'on' }) end,
           color = holding and { 0.8, 0.45, 0.1, 1.0 } or nil,
           tip = holding and 'Holding position: click to move again (/kactl hold off)'
               or 'Stay put but keep fighting: no camp return, chase, stick or pulls (/kactl hold on)' },
         -- Soft pause (#353): highlighted while paused.
         { kaPaused and 'Unpause##kapause' or 'Pause##kapause',
-          function() Control.defer('pause', { kaPaused and 'off' or 'on' }) end,
+          function() Control.send('pause', { kaPaused and 'off' or 'on' }) end,
           color = kaPaused and { 0.7, 0.15, 0.5, 1.0 } or nil,
           tip = kaPaused and 'Paused: click to resume all automation (/kactl pause off)'
               or 'Pause all automation; commands and this window keep working (/kactl pause on)' },
@@ -250,7 +250,7 @@ function Status.drawCampButtons()
         local pullHeld = s.pull.hold == true
         table.insert(buttons, #buttons, {
             pullHeld and 'Resume Pulls##pullhold' or 'Pause Pulls##pullhold',
-            function() Control.defer('pullhold', { pullHeld and 'off' or 'on' }) end,
+            function() Control.send('pullhold', { pullHeld and 'off' or 'on' }) end,
             color = pullHeld and { 0.8, 0.45, 0.1, 1.0 } or nil,
             tip = pullHeld and 'Pulls paused: click to start pulling again (/kactl pullhold off)'
                 or 'Stop starting new pulls; a pull under way finishes (/kactl pullhold on)' })
