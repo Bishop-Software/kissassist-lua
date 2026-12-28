@@ -30,6 +30,7 @@ local STUCK_DIST  = 3    -- moved less than this since the last re-plan: try ano
 local HOME_SECS   = 60   -- a run this soon after the last one is still the same fight
 local SHARP_TURN  = 60   -- degrees; not while a mob is close
 local MAX_SCAN    = 40   -- nearest NPCs looked at per check
+local REJOIN_SCAN = 100  -- the same, over the wider area between us and the fight
 local ANGLES = { 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }
 
 function Avoid.init(state)
@@ -46,7 +47,7 @@ function Avoid.loadZoneList()
     local s = _state.session
     Avoid.setList(Utils.zoneIniGet(s.infoFileName, s.zoneName, 'AvoidMobs') or '')
     _state.avoid.evadeID = 0
-    _home = nil
+    _home, _ranAt = nil, nil
 end
 
 local function key(name)
@@ -330,6 +331,29 @@ end
 function Avoid.noMelee(id)
     if not _state then return false end
     return _state.avoid.running or _state.avoid.evadeID ~= 0 or Avoid.isAvoided(id)
+end
+
+-- True when a run in the last minute may have left us out of range of this mob, so
+-- the fight should walk back to it. Not while running or evading, nor while a
+-- listed mob is close enough to it to make us run again.
+function Avoid.canRejoin(id)
+    if not _state or _state.avoid.running or _state.avoid.evadeID ~= 0 then return false end
+    if not _ranAt or Avoid.clock() - _ranAt >= HOME_SECS then return false end
+    local a, mob = _state.avoid, mq.TLO.Spawn('id ' .. id)
+    if not isLiveSpawn(mob) or Avoid.isAvoided(id) then return false end
+    if not a.on or not next(a.names) then return true end
+    local trigger = math.max(a.distance, 5)
+    local mx, my  = mob.X() or 0, mob.Y() or 0
+    local search  = string.format('npc radius %d', math.ceil(distanceTo(mob) + trigger))
+    for i = 1, REJOIN_SCAN do
+        local sp = mq.TLO.NearestSpawn(i, search)
+        if (sp.ID() or 0) == 0 then break end
+        if a.names[key(sp.CleanName())] and isLiveSpawn(sp)
+           and math.sqrt(((sp.X() or 0) - mx)^2 + ((sp.Y() or 0) - my)^2) < trigger then
+            return false
+        end
+    end
+    return true
 end
 
 -- /kactl evade on|<id> [distance]. Starts on the next tick.

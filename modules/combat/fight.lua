@@ -135,7 +135,9 @@ local function closeInOnForced(myID)
 end
 
 -- Range condition: mob in melee range, or MA and target both in camp (mac:1080).
--- A forced target (/kactl target, #364) always counts as in range.
+-- A forced target (/kactl target, #364) always counts as in range. So does the mob the
+-- main assist is fighting after we ran from an avoided one (#420): the run can end
+-- outside melee range, and without a camp nothing else brings us back.
 -- Returns inRange, the mob's HP% and its spawn type.
 local function rangeCheck(myID, combatRadius)
     local sp = mq.TLO.Spawn('id ' .. myID)
@@ -153,6 +155,9 @@ local function rangeCheck(myID, combatRadius)
     local inRange  = mobDist < combatRadius
                   or (campToMA <= cr and maToTgt <= cr)
                   or myID == (_state.combat.forcedTargetID or 0)
+                  or (not _state.session.iAmMA and not _state.movement.returnToCamp
+                      and (maSpawn and maSpawn.ID() or 0) ~= 0 and maToTgt < combatRadius
+                      and Avoid.canRejoin(myID))
     return inRange, mobPct, spType
 end
 

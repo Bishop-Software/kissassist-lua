@@ -11,7 +11,7 @@ function T.run(TH, MockMQ)
     local function mobTLO(m)
         local function f(field) return function() return m and m[field] end end
         return { ID = f('id'), CleanName = f('name'), Type = f('type'), X = f('x'), Y = f('y'),
-                 Distance = f('dist'), Distance3D = f('dist') }
+                 Distance = f('dist'), Distance3D = f('dist'), PctHPs = f('hp') }
     end
     local function dist(m) return math.sqrt((m.x - me.x)^2 + (m.y - me.y)^2) end
     local function place()
@@ -212,6 +212,54 @@ function T.run(TH, MockMQ)
         Avoid.tick()
         TH.assert_true(MockMQ.cmdCalled('/squelch /attack off'), 'attack turned off on a listed mob')
 
+        -- Rejoining: a run ends out of melee range of the fight
+        local function ran()
+            setup(); add(7, 'Lucksworn Doubt', 5); add(8, 'Xev Bristlebane', 10)
+            Avoid.tick()
+            me.x, now = -48, 105          -- Xev is 58 away, out of the 40 melee range
+            for _, m in ipairs(mobs) do m.x = m.id == 7 and 200 or 10 end
+        end
+        ran()
+        TH.assert_false(Avoid.canRejoin(8), 'rejoin: not while still running')
+        Avoid.tick()
+        TH.assert_true(Avoid.canRejoin(8), 'rejoin: clear of it, back to the fight')
+        TH.assert_false(Avoid.canRejoin(7), 'rejoin: never to the avoided mob')
+        for _, m in ipairs(mobs) do if m.id == 7 then m.x = 45 end end
+        TH.assert_false(Avoid.canRejoin(8), 'rejoin: not while the avoided mob stands by the fight')
+        ran(); Avoid.tick(); now = 200
+        TH.assert_false(Avoid.canRejoin(8), 'rejoin: only soon after a run')
+        setup(); add(8, 'Xev Bristlebane', 58)
+        Avoid.loadZoneList()
+        TH.assert_false(Avoid.canRejoin(8), 'rejoin: no run, no rejoin')
+
+        -- ... and fight() then counts the mob as in range
+        package.loaded['modules.combat.fight'] = nil  -- one that uses this Avoid
+        local Util, Fight = require('modules.combat.util'), require('modules.combat.fight')
+        local maSpawn
+        local function inRange(o)
+            o = o or {}
+            ran(); Avoid.tick()
+            state.session.mainAssist, state.session.iAmMA = 'Tank', o.iAmMA or false
+            state.movement.returnToCamp, state.movement.campRadius = o.camp or false, 40
+            state.movement.campX, state.movement.campY = 900, 900
+            state.combat.forcedTargetID = 0
+            maSpawn = { id = o.noTank and 0 or 50, name = 'Tank', type = 'PC', x = o.tankX or 0, y = 0 }
+            MockMQ.set('TLO.Spawn', function(q)
+                place()
+                if q == '=Tank' then return mobTLO(maSpawn) end
+                for _, m in ipairs(mobs) do if q == 'id ' .. m.id then return mobTLO(m) end end
+                return mobTLO(nil)
+            end)
+            Util.init(state)
+            Fight.init(state, { debug = function() end })
+            return (Fight.rangeCheck(8, 40))
+        end
+        TH.assert_true(inRange(), 'fight: goes back to the mob the main assist is on')
+        TH.assert_false(inRange({ tankX = 300 }), 'fight: not when the main assist is elsewhere')
+        TH.assert_false(inRange({ noTank = true }), 'fight: not without a main assist')
+        TH.assert_false(inRange({ iAmMA = true }), 'fight: the main assist keeps its own range rule')
+        TH.assert_false(inRange({ camp = true }), 'fight: with a camp, camp range decides')
+
         -- /kactl set AvoidOn on save: the config knows the section to write to
         local Config, Control = require('modules.config'), require('modules.control')
         Control.init(state, Config)
@@ -237,6 +285,7 @@ function T.run(TH, MockMQ)
         Avoid.tick()
         TH.assert_eq(state.avoid.evadeID, 0, 'evade ends when the mob is gone')
     end)
+    package.loaded['modules.combat.fight'] = nil
     package.loaded['modules.avoid'] = nil  -- later suites get one that isn't wired
     if not ok then error(err) end
 end
