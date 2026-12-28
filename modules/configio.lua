@@ -10,6 +10,10 @@ local ConfigIO = {}
 
 local _state, _config
 
+-- What the last /kactl import looked up, for the Import tab: sources and canUndo from
+-- list; key (what was asked), plan and error from a preview or import.
+ConfigIO.view = {}
+
 -- Every section that can be copied, in display order. [UI] is this window's own.
 ConfigIO.SECTIONS = {
     'General', 'Melee', 'Pull', 'PullAdvanced', 'AFKTools', 'Merc', 'KConditions', 'Spells', 'Buffs', 'DPS',
@@ -266,13 +270,17 @@ function ConfigIO.apply(plan)
     return true
 end
 
+function ConfigIO.canUndo()
+    local bak = _config.path() and io.open(backupPath(), 'rb')
+    if bak then bak:close() end
+    return bak and true or false
+end
+
 -- Put the config from before the last import back and restart.
 function ConfigIO.undo()
     local why = busy()
     if why then return false, why end
-    local bak = io.open(backupPath(), 'rb')
-    if not bak then return false, 'no import to undo' end
-    bak:close()
+    if not ConfigIO.canUndo() then return false, 'no import to undo' end
     local ok, err = _config.replaceFile(function(path) return ConfigIO.copyFile(backupPath(), path) end)
     if not ok then return false, 'could not restore the backup: ' .. tostring(err) end
     os.remove(backupPath())  -- undone: a second undo would drop later changes
@@ -303,13 +311,21 @@ local function show(plan)
 end
 
 -- /kactl prints a verb's failures but not its successes, so those are printed here.
+-- 'quiet' (the Import tab) leaves them out: the tab shows the result itself.
 function ConfigIO.command(words)
-    local ok, msg = ConfigIO.run(words)
-    if ok then printf('\agImport: \aw%s', msg) end
+    local rest, quiet = {}, false
+    for _, w in ipairs(words) do
+        if tostring(w):lower() == 'quiet' then quiet = true else rest[#rest + 1] = w end
+    end
+    local ok, msg = ConfigIO.run(rest, quiet)
+    if ok and not quiet then printf('\agImport: \aw%s', msg) end
     return ok, msg
 end
 
-function ConfigIO.run(words)
+-- What a source and its sections are remembered under in ConfigIO.view.
+function ConfigIO.key(words) return table.concat(words, ' '):lower() end
+
+function ConfigIO.run(words, quiet)
     local first = tostring(words[1] or ''):lower()
     if first == '' then return false, 'expects list, undo or a character name' end
     if first == 'list' or first == 'undo' then
@@ -319,7 +335,8 @@ function ConfigIO.run(words)
             return ok, ok and 'config from before the import is back, restarting' or err
         end
         local sources = ConfigIO.sources()
-        for _, s in ipairs(sources) do printf('   \at%s\aw %s (%s)', s.name, s.class, s.file) end
+        ConfigIO.view.sources, ConfigIO.view.canUndo = sources, ConfigIO.canUndo()
+        for _, s in ipairs(quiet and {} or sources) do printf('   \at%s\aw %s (%s)', s.name, s.class, s.file) end
         return true, #sources .. ' to import from'
     end
 
@@ -330,13 +347,20 @@ function ConfigIO.run(words)
         elseif w == 'force' then force = true
         else rest[#rest + 1] = words[i] end
     end
+    local view = ConfigIO.view
+    view.key, view.plan, view.error = ConfigIO.key({ first, unpack(rest) }), nil, nil
+    local function fail(why)
+        view.error = why
+        return false, why
+    end
     local sections, err = ConfigIO.parseSections(rest)
-    if err then return false, err end
+    if err then return fail(err) end
     local source, why = ConfigIO.find(first)
-    if not source then return false, why end
+    if not source then return fail(why) end
     local plan, bad = ConfigIO.plan(source, sections)
-    if not plan then return false, bad end
-    show(plan)
+    if not plan then return fail(bad) end
+    view.plan = plan
+    if not quiet then show(plan) end
     if preview then return true, 'preview only, nothing changed' end
     if #plan.conflicts > 0 and not force then
         return false, 'conditions and the entries that use them must be imported together'
