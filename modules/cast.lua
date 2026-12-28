@@ -1447,6 +1447,8 @@ local function mashButtons()
             Cast.castWhat(name, mq.TLO.Target.ID() or 0, 'mash')
             goto next_mash
         end
+        -- Me.CombatAbility* need the exact ranked name (Grisly Blade -> Grisly Blade Rk. II).
+        local discName = utils.resolveCastRank(name)
         if (mq.TLO.FindItem('=' .. name).ID() or 0) ~= 0 and mq.TLO.Me.ItemReady(name)() then
             mq.cmd('/useitem "' .. name .. '"')
             mq.delay(100)
@@ -1460,20 +1462,21 @@ local function mashButtons()
             if not mq.TLO.Me.AltAbilityReady(name)() then
                 mq.cmd('/echo ## Mashing >> ' .. name .. ' <<')
             end
-        elseif mq.TLO.Me.CombatAbility(name)() ~= nil
-                and not mq.TLO.Me.CombatAbilityTimer(name)()
-                and mq.TLO.Me.CombatAbilityReady(name)()
-                and (mq.TLO.Spell(name).EnduranceCost() or 0) < (mq.TLO.Me.CurrentEndurance() or 0) then
+        -- No CombatAbilityTimer check (mac:1998 has one): it reads "0" when the disc is
+        -- ready, which is true in Lua, and CombatAbilityReady already covers it.
+        elseif mq.TLO.Me.CombatAbility(discName)() ~= nil
+                and mq.TLO.Me.CombatAbilityReady(discName)()
+                and (mq.TLO.Spell(discName).EnduranceCost() or 0) < (mq.TLO.Me.CurrentEndurance() or 0) then
             ---@diagnostic disable-next-line: undefined-field
             local isEmu = (mq.TLO.MacroQuest.Build() or 0) == 4
             if not isEmu then
-                local ranked = mq.TLO.Me.CombatAbility(name)() or name
+                local ranked = mq.TLO.Me.CombatAbility(discName)() or discName
                 mq.cmdf('/squelch /disc %d', mq.TLO.Me.CombatAbility(ranked).ID() or 0)
             else
-                mq.cmdf('/squelch /disc "%s"', name)
+                mq.cmdf('/squelch /disc "%s"', discName)
             end
             mq.delay(100)
-            if not mq.TLO.Me.CombatAbilityReady(name)() then
+            if not mq.TLO.Me.CombatAbilityReady(discName)() then
                 mq.cmd('/echo ## Mashing >> ' .. name .. ' <<')
             end
         elseif (mq.TLO.Me.Skill(name)() or 0) > 0 and mq.TLO.Me.AbilityReady(name)() then
