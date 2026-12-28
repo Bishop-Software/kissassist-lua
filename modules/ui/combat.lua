@@ -47,7 +47,7 @@ local function drawSwitchMA(s)
     end
     ImGui.SameLine()
     if ImGui.Button('Switch MA##switchma') then
-        Control.defer('ma', Roles.switchMAWords(names[_maPick], Roles.MA_ROLE_CHOICES[_maRolePick], _maBroadcast))
+        Control.send('ma', Roles.switchMAWords(names[_maPick], Roles.MA_ROLE_CHOICES[_maRolePick], _maBroadcast))
         _maPick = nil  -- re-read the current MA next frame
     end
     ImGui.SameLine()
@@ -521,7 +521,7 @@ function CombatUI.drawBurn()
     local tID = mq.TLO.Target.ID() or 0
     local npc = tID > 0 and (mq.TLO.Target.Type() or ''):upper() == 'NPC'
     if not npc then ImGui.BeginDisabled() end
-    if ImGui.Button('Burn My Target##burntgt') then Control.defer('burn', { tostring(tID) }) end
+    if ImGui.Button('Burn My Target##burntgt') then Control.send('burn', { tostring(tID) }) end
     if not npc then ImGui.EndDisabled() end
     if ImGui.IsItemHovered() then
         ImGui.SetTooltip('Burn the mob you have targeted (/kactl burn <id>); turns Burn on for the session')

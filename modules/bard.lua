@@ -234,6 +234,7 @@ function Bard.doBardStuff()
 
     -- Class guard (mac:6230)
     if not s.session.iAmABard then return end
+    if s.session.paused then return end  -- Pause.set stopped the songs; start none
 
     -- Med songs playing: leave them alone, even with both medley modes off (the
     -- mac's TwistMed doesn't need TwistOn). Heal.doWeMed looks after them.
@@ -392,9 +393,11 @@ function Bard.pauseMedley()
 end
 
 -- Resume a stopped medley after an item/AA cast — only if we actually stopped it.
+-- Not when KissAssist was paused during the cast: doBardStuff starts the right set
+-- after the unpause.
 function Bard.resumeMedley()
     if _medleyWasPaused then
-        mq.cmd('/medley start')
+        if not _state.session.paused then mq.cmd('/medley start') end
         _medleyWasPaused = false
     end
 end

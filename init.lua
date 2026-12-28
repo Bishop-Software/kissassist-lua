@@ -284,6 +284,9 @@ while not State.terminate do
         Combat.checkForCombat(0, 'main', 0)
     end
     if Avoid.running() then goto pass_done end  -- started running during the fight
+    -- A pause can arrive in any step that waits (a whole fight is one step), so it's
+    -- checked again after each: otherwise the rest of the pass still runs.
+    if Pause.isPaused() then goto pass_done end
     -- Phase 2.5: corpse recovery (mac:369)
     if State.heal.corpsRecoveryOn == 1 then Heal.recoverCorpses() end
     -- Phase 2.6: restore misc gem if displaced during last buff/heal pass (mac:370-374)
@@ -298,6 +301,7 @@ while not State.terminate do
     Heal.checkCures()
     Heal.checkHealth('MainLoop')
     Buffs.castMount()  -- post-rez mount attempt (mac:6906/6968)
+    if Pause.isPaused() then goto pass_done end
     -- GroupWatch (mac:411). While the main assist is missing, only events and
     -- combat run, as in the mac's wait loop (mac:10646-10659).
     if GroupWatch.check() then goto pass_held end
@@ -306,6 +310,7 @@ while not State.terminate do
     -- Phase 4: movement
     if Movement.readyForCamp() then Movement.doWeMove(0, 'mainloop') end
     if State.session.chaseAssist then Movement.doWeChase() end
+    if Pause.isPaused() then goto pass_done end
     -- Phase 4.5: CanIDoStuff (mac:392). In the combat state with no fight of our own,
     -- skip the rest of the pass while moving, feigned, stunned, invisible or with a
     -- merchant/bank/spellbook-type window open; the mac waits there instead. The
@@ -315,6 +320,7 @@ while not State.terminate do
     if State.pet.on and not State.combat.combatStart then Pet.doPetStuff() end
     if State.pet.on then Buffs.checkPetBuffs() end
     if State.pet.toysOn and State.buffs.kaPetBegActive then Buffs.checkBegforPetBuffs() end
+    if Pause.isPaused() then goto pass_done end
     -- Phase 5.3: CampfireOn — place a fellowship campfire at camp (mac:389)
     if State.misc.campfireOn ~= 0 and (mq.TLO.Me.CombatState() or '') ~= 'COMBAT' then Campfire.check() end
     -- Phase 5.4: housekeeping — trades, invites, familiar, stuck cursor (mac:391
@@ -322,6 +328,7 @@ while not State.terminate do
     Misc.doMiscStuff()
     -- Phase 5.5: merc (mac:393)
     if State.merc.on > 0 then Merc.check() end
+    if Pause.isPaused() then goto pass_done end
     -- Phase 6: buffs
     -- writeBuffs always sends the actor buff broadcast and adds the INI write
     -- itself when DanNet is on; pet/merc writers skip themselves under DanNet.
@@ -338,10 +345,12 @@ while not State.terminate do
         Buffs.checkBuffs(force)
     end
     if State.buffs.kaBegActive then Buffs.checkBegforBuffs() end
+    if Pause.isPaused() then goto pass_done end
     -- Phase 7: bard
     if State.session.iAmABard then Bard.doBardStuff() end
     -- Phase 8: med (only out of combat — mac:409-410)
     Heal.doWeMed()
+    if Pause.isPaused() then goto pass_done end
     -- Phase 9: pull
     if isPullerRole(State.session.role) and (State.movement.campX ~= 0 or State.movement.campY ~= 0) then
         -- Draw the pull/camp radii on the map once we're in camp (mac:8494).

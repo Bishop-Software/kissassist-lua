@@ -450,6 +450,19 @@ function M.run(TH, MockMQ)
     Control.runDeferred()
     TH.assert_eq(#ran, 2, 'runDeferred: the queue is emptied')
 
+    -- ── Control.send: buttons that must work during a fight ─────────────────
+    -- They go out as typed /kactl commands: MQ2Lua runs those every frame, while the
+    -- queue above waits for the main loop, which a whole fight holds up.
+    MockMQ.reset()
+    Control.send('pause', { 'on' })
+    TH.assert_true(MockMQ.cmdCalled('/kactl pause on'), 'send: a /kactl command, at once')
+    Control.send('burn')
+    TH.assert_true(MockMQ.cmdCalled('/kactl burn'), 'send: no words')
+    Control.send('ma', { "Toon`s warder", 'pettank', 'group' })
+    TH.assert_true(MockMQ.cmdCalled('/kactl ma "Toon`s warder" pettank group'), 'send: a name with a space is quoted')
+    Control.runDeferred()
+    TH.assert_eq(#ran, 2, 'send: nothing is queued for the main loop')
+
     -- ── /togglevariable and /changevarint adapters ──────────────────────────
     local saved = { aliases = package.loaded['modules.control.aliases'], bind = MockMQ.bind }
     package.loaded['modules.control.aliases'] = { sync = function() return 0, 0 end }
