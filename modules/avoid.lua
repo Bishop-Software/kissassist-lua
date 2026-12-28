@@ -21,12 +21,14 @@ local _state
 local _goal          -- { x, y, expires }: the spot being run to
 local _lastX, _lastY -- position at the last re-plan, to notice being stuck
 local _shift = 0     -- how many candidate spots to skip after being stuck
-local _home          -- { x, y }: where the run (or the evade) started; see anchor()
+local _home          -- { x, y }: the fight, as last seen by anchor(), else where the run started
+local _ranAt         -- when we last ran
 local _melee = false -- MQ2Melee was turned off for the run
 
 local REPLAN_SECS = 1    -- re-aim this often while running
 local STUCK_DIST  = 3    -- moved less than this since the last re-plan: try another way
-local LEASH_EXTRA = 25   -- stay within the release distance plus this of the fight
+local HOME_SECS   = 60   -- a run this soon after the last one is still the same fight
+local SHARP_TURN  = 60   -- degrees; not while a mob is close
 local MAX_SCAN    = 40   -- nearest NPCs looked at per check
 local ANGLES = { 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }
 
@@ -44,6 +46,7 @@ function Avoid.loadZoneList()
     local s = _state.session
     Avoid.setList(Utils.zoneIniGet(s.infoFileName, s.zoneName, 'AvoidMobs') or '')
     _state.avoid.evadeID = 0
+    _home = nil
 end
 
 local function key(name)
@@ -85,25 +88,38 @@ function Avoid.spots(meX, meY, mobs, step)
     return out
 end
 
--- Reorder spots to stay near the fight: a mob that follows is led round it, not
--- off across the zone. First the spots within leash of home, then the others,
--- closest to home first. Turning more than 90 degrees goes back past the mob, so
--- those are always last.
-function Avoid.nearHome(spots, home, leash)
-    local near, far, back = {}, {}, {}
+-- Reorder spots to stay near the fight: a mob that follows is led round it, not off
+-- across the zone. ring is how far from home to circle: near enough to rejoin, far
+-- enough not to lead the mob through the group. Closest to the ring first (to the
+-- nearest 10; then the one more straight away). Spots within ring of a mob come after
+-- those, as do sharp turns while a mob is close: it would cut the corner. Turning more
+-- than 90 degrees goes back past the mob, so those are always last. mobs = { { x, y,
+-- dist }, ... }.
+function Avoid.nearHome(spots, home, ring, mobs)
+    local groups = { {}, {}, {} }
     for i, p in ipairs(spots) do
-        p.home, p.order = math.sqrt((p.x - home.x)^2 + (p.y - home.y)^2), i
-        local group = (p.deg or 0) > 90 and back or p.home <= leash and near or far
-        group[#group + 1] = p
+        local d = math.sqrt((p.x - home.x)^2 + (p.y - home.y)^2)
+        p.off, p.order = math.floor(math.abs(d - ring) / 10 + 0.5), i
+        local group = (p.deg or 0) > 90 and 3 or 1
+        for _, m in ipairs(group == 1 and mobs or {}) do
+            if math.sqrt((p.x - m.x)^2 + (p.y - m.y)^2) < ring
+               or ((p.deg or 0) > SHARP_TURN and (m.dist or ring) < ring * 0.75) then
+                group = 2
+            end
+        end
+        table.insert(groups[group], p)
     end
-    table.sort(far, function(a, b)
-        if a.home ~= b.home then return a.home < b.home end
-        return a.order < b.order
-    end)
-    for _, group in ipairs({ far, back }) do
-        for _, p in ipairs(group) do near[#near + 1] = p end
+    local out = {}
+    for g, group in ipairs(groups) do
+        if g < 3 then
+            table.sort(group, function(a, b)
+                if a.off ~= b.off then return a.off < b.off end
+                return a.order < b.order
+            end)
+        end
+        for _, p in ipairs(group) do out[#out + 1] = p end
     end
-    return near
+    return out
 end
 
 -- The first reachable spot, starting after `shift` of them (wraps around).
@@ -160,7 +176,7 @@ local function findThreats()
 end
 
 -- The middle of the fight, to stay near: camp when returning to it, else the main
--- assist (when it's someone else in this zone), else where the running started.
+-- assist (when it's someone else in this zone). nil when neither can be seen.
 local function anchor()
     local mv, s = _state.movement, _state.session
     if mv.returnToCamp and (mv.campX ~= 0 or mv.campY ~= 0) and mq.TLO.Zone.ID() == mv.campZone then
@@ -170,7 +186,6 @@ local function anchor()
         local ma = mq.TLO.Spawn('=' .. s.mainAssist)
         if isLiveSpawn(ma) then return { x = ma.X() or 0, y = ma.Y() or 0 } end
     end
-    return _home
 end
 
 local function here() return { x = mq.TLO.Me.X() or 0, y = mq.TLO.Me.Y() or 0 } end
@@ -185,7 +200,11 @@ end
 local function start(t)
     local a, c = _state.avoid, _state.combat
     a.running = true
-    if a.evadeID == 0 or not _home then _home = here() end  -- an evade keeps its own
+    -- An evade keeps its own. So does a mob that follows: it makes us run again and
+    -- again, and starting over from here each time would drift off across the zone.
+    if not _home or (a.evadeID == 0 and Avoid.clock() - (_ranAt or -HOME_SECS) >= HOME_SECS) then
+        _home = here()
+    end
     _goal, _lastX, _lastY, _shift = nil, nil, nil, 0
     printf('\arAvoiding \at%s\ar (%d away): running.', t.name, math.floor(t.dist))
     if c.useMQ2Melee then
@@ -222,6 +241,8 @@ local function run(threats)
     local useNav = mq.TLO.Navigation.MeshLoaded() == true
     local moving = mq.TLO.Navigation.Active() or mq.TLO.MoveTo.Moving()
     local now    = Avoid.clock()
+    _ranAt = now
+    _home  = anchor() or _home  -- remembered in case the main assist dies
     if _goal and moving and now < _goal.expires then return end
     -- Just sent: give the move a moment to start before calling it stuck.
     if _goal and now < _goal.sent + 0.25 then return end
@@ -234,12 +255,12 @@ local function run(threats)
     end
     _lastX, _lastY = x, y
 
-    local step, leash = 40, 0
+    local step, ring = 40, 0
     for _, t in ipairs(threats) do
-        leash = math.max(leash, Avoid.releaseDistance(t.trigger) + LEASH_EXTRA)
+        ring = math.max(ring, t.trigger)
         step = math.max(step, Avoid.releaseDistance(t.trigger) - t.dist + 15)
     end
-    local spots = Avoid.nearHome(Avoid.spots(x, y, threats, step), anchor() or here(), leash)
+    local spots = Avoid.nearHome(Avoid.spots(x, y, threats, step), _home or here(), ring, threats)
     local spot = Avoid.pick(spots, function(p)
         if useNav then
             -- A path much longer than the straight line goes round a wall,

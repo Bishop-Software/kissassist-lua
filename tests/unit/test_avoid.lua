@@ -65,38 +65,80 @@ function T.run(TH, MockMQ)
 
         -- Staying near the fight
         local home = { x = 0, y = 0 }
-        s = Avoid.nearHome(Avoid.spots(0, 0, { { x = 10, y = 0 } }, 40), home, 100)
-        TH.assert_near(s[1].x, -40, 0.1, 'inside the leash: straight away')
-        s = Avoid.nearHome(Avoid.spots(-90, 0, { { x = -80, y = 0 } }, 40), home, 100)
-        TH.assert_true(math.sqrt(s[1].x^2 + s[1].y^2) <= 100, 'at the leash: turns instead of going further')
-        s = Avoid.nearHome(Avoid.spots(-200, 0, { { x = -190, y = 0 } }, 40), home, 100)
-        TH.assert_eq(s[1].deg, 90, 'past the leash: sideways, not further out')
+        local function near(meX, mobX, ring)
+            local m = { { x = mobX, y = 0 } }
+            return Avoid.nearHome(Avoid.spots(meX, 0, m, 40), home, ring, m)
+        end
+        s = near(0, 10, 40)
+        TH.assert_near(s[1].x, -40, 0.1, 'in the fight: straight away')
+        s = near(-40, -10, 40)
+        TH.assert_true(math.sqrt(s[1].x^2 + s[1].y^2) < 60, 'on the ring: turns along it instead of going further out')
+        s = near(-150, -120, 40)
+        TH.assert_eq(s[1].deg, 90, 'far out, mob between: sideways, not further out')
+        s = near(-150, -190, 40)
+        TH.assert_near(s[1].x, -110, 0.1, 'far out, mob behind: back toward the fight')
+        s = Avoid.nearHome(Avoid.spots(0, 0, { { x = 10, y = 0 } }, 40), home, 40, { { x = -45, y = 0 } })
+        TH.assert_true(math.sqrt((s[1].x + 45)^2 + s[1].y^2) >= 40, 'not next to another mob to avoid')
         TH.assert_eq(s[#s].deg > 90, true, 'back past the mob is last')
 
-        -- A mob that follows forever is led round the fight
+        -- A mob that follows for `secs`, one tick each 0.1 s. Speeds are units per second.
+        -- Returns our farthest distance from the start after 5 s, and the mob's closest.
+        local function chase(secs, mySpeed, mobSpeed, each)
+            local farthest, closest, goal = 0, 999, nil
+            MockMQ.set('TLO.Navigation.Active', function() return goal ~= nil end)
+            local seen = #MockMQ.calls()
+            for i = 1, secs * 10 do
+                now = now + 0.1
+                if each then each(i / 10) end
+                Avoid.tick()
+                for c = seen + 1, #MockMQ.calls() do
+                    local a, b = MockMQ.calls()[c]:match('/nav locxyz (%S+) (%S+)')
+                    if a then goal = { x = tonumber(a), y = tonumber(b) } end
+                    if MockMQ.calls()[c]:find('/nav stop', 1, true) then goal = nil end
+                end
+                seen = #MockMQ.calls()
+                local function toward(o, to, by)
+                    local d = math.sqrt((to.x - o.x)^2 + (to.y - o.y)^2)
+                    local f = d > by and by / d or 1
+                    o.x, o.y = o.x + (to.x - o.x) * f, o.y + (to.y - o.y) * f
+                    return d <= by
+                end
+                if goal and toward(me, goal, mySpeed / 10) then goal = nil end
+                toward(mobs[1], me, mobSpeed / 10)
+                if i > 50 then farthest = math.max(farthest, math.sqrt(me.x^2 + me.y^2)) end
+                closest = math.min(closest, dist(mobs[1]))
+            end
+            return math.floor(farthest), math.floor(closest)
+        end
+
+        -- As in game: a listed mob chases, slower than us, with the main assist at 0, 0
+        for _, speeds in ipairs({ { 45, 15 }, { 45, 25 }, { 30, 20 } }) do
+            local what = string.format('chased at %d by %d: ', speeds[1], speeds[2])
+            setup(); add(7, 'Lucksworn Doubt', 35)
+            local far, close = chase(120, speeds[1], speeds[2])
+            TH.assert_true(far <= 85, what .. 'stays near the fight, got ' .. far)
+            TH.assert_true(close >= 20, what .. 'never caught, closest ' .. close)
+        end
+
+        -- The main assist is there, then dies: keep to where the fight was
+        setup(); add(7, 'Lucksworn Doubt', 35)
+        local tank = { id = 50, name = 'Tank', type = 'PC', x = 0, y = 0 }
+        state.session.mainAssist = 'Tank'
+        MockMQ.set('TLO.Spawn', function(q)
+            if q == '=Tank' then return mobTLO(tank) end
+            place()
+            for _, m in ipairs(mobs) do if q == 'id ' .. m.id then return mobTLO(m) end end
+            return mobTLO(nil)
+        end)
+        local far = chase(120, 45, 15, function(t) if t == 20 then tank = nil end end)
+        TH.assert_true(far <= 85, 'main assist dies: does not drift off, got ' .. far)
+
+        -- By hand
         setup(); state.avoid.on = false; add(8, 'Follower', 10)
         Avoid.evade(8, 50)
-        local farthest, closest = 0, 999
-        for _ = 1, 120 do
-            now = now + 1.1
-            local before = #MockMQ.calls()
-            Avoid.tick()
-            local gx, gy
-            for i = before + 1, #MockMQ.calls() do
-                local a, b = MockMQ.calls()[i]:match('/nav locxyz (%S+) (%S+)')
-                if a then gx, gy = tonumber(a), tonumber(b) end
-            end
-            local function toward(o, tx, ty, by)
-                local d = math.sqrt((tx - o.x)^2 + (ty - o.y)^2)
-                if d > 0 then local f = math.min(1, by / d); o.x, o.y = o.x + (tx - o.x) * f, o.y + (ty - o.y) * f end
-            end
-            if gx then toward(me, gx, gy, 30) end
-            toward(mobs[1], me.x, me.y, 25)
-            farthest = math.max(farthest, math.sqrt(me.x^2 + me.y^2))
-            closest  = math.min(closest, dist(mobs[1]))
-        end
-        TH.assert_true(farthest < 170, 'follower: stays near the start, got ' .. math.floor(farthest))
-        TH.assert_true(closest > 5, 'follower: never caught, closest ' .. math.floor(closest))
+        local evFar, evClose = chase(120, 45, 20)
+        TH.assert_true(evFar <= 105, 'evade 50: stays near the start, got ' .. evFar)
+        TH.assert_true(evClose >= 9, 'evade 50: never caught, closest ' .. evClose)
 
         -- Trigger
         setup(); add(7, 'Lucksworn Doubt', 60)
