@@ -1,4 +1,5 @@
 local mq     = require('mq')
+local Helpers = require('modules.helpers')
 local Config = require('modules.config')
 local Avoid  = require('modules.avoid')
 
@@ -120,7 +121,7 @@ function Debuff.cast(targetID, fwait, beforeCast)
         local dboExpiry = (_state.debuff.timers or {})[i] or 0
         if os.clock() < dboExpiry then
             local list = (_state.debuff.lists or {})[i] or ''
-            if list:find('|' .. tidStr, 1, true) then goto next_debuff end
+            if Helpers.hasID(list, targetID) then goto next_debuff end
         end
 
         -- Check effective cast range (mac:7759-7763)
@@ -169,7 +170,7 @@ function Debuff.cast(targetID, fwait, beforeCast)
         if result == 'CAST_SUCCESS' then
             -- Track: update DBOList and set DBOTimer (mac:7744+)
             local existing = _state.debuff.lists[i] or ''
-            if not existing:find('|' .. tidStr, 1, true) then
+            if not Helpers.hasID(existing, targetID) then
                 _state.debuff.lists[i] = existing .. '|' .. tidStr
             end
             -- Duration source varies by ability type (mac:7961-7967): items use their clicky
@@ -188,7 +189,7 @@ function Debuff.cast(targetID, fwait, beforeCast)
             -- Suppress retries for a long window (mac:7748-7750)
             _state.debuff.timers[i] = os.clock() + 600
             local list = _state.debuff.lists[i] or ''
-            if not list:find('|' .. tidStr, 1, true) then
+            if not Helpers.hasID(list, targetID) then
                 _state.debuff.lists[i] = list .. '|' .. tidStr
             end
         end

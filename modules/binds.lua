@@ -598,7 +598,7 @@ local function onAddMezImmune(_mti)
     end
     local sID = tostring(tID)
     local ids = state.mez.immuneIDs or ''
-    if ids:find('|' .. sID, 1, true) then
+    if Helpers.hasID(ids, sID) then
         printf('>> %s (ID:%d) is already on the mez immune list.', name, tID)
         return true, name .. ' is already on the mez immune list'
     end
@@ -649,7 +649,7 @@ local function addCharmImmune()
     if name:sub(1, 1) == '#' then name = name:sub(2) end
     name = name:match("^(.+)'s corpse$") or name:match("^(.+) corpse$") or name
     local tag = '|' .. tostring(tID)
-    if state.charm.immuneIds:find(tag, 1, true) then
+    if Helpers.hasID(state.charm.immuneIds, tID) then
         return true, string.format('%s (ID %d) is already charm immune', name, tID)
     end
     state.charm.immuneIds = state.charm.immuneIds .. tag

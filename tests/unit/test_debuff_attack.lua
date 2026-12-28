@@ -105,6 +105,11 @@ function M.run(TH, MockMQ)
     ready = false
     TH.assert_eq(run(), '', 'add due, debuff not ready: attack not touched')
 
+    -- A debuffed mob whose ID starts with the add's (5001 / 500) doesn't count as the add.
+    seed()
+    st.debuff.timers, st.debuff.lists = { os.clock() + 60 }, { '|400|5001' }
+    TH.assert_eq(run(), 'off,cast 500,target,on', 'add due, a longer ID on the list: the add is still debuffed')
+
     -- A cast that never moved the target still gets attack back.
     seed()
     st.debuff.timers, st.debuff.lists = { os.clock() + 60 }, { '|400' }

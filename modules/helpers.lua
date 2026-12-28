@@ -25,6 +25,11 @@ function Helpers.applyDAMod(baseDur, daMod)
     end
 end
 
+-- True if a spawn ID is on a '|1|2' (or '|1|2|') list. Whole IDs only: 55 isn't on '|555'.
+function Helpers.hasID(list, id)
+    return ((list or '') .. '|'):find('|' .. tostring(id) .. '|', 1, true) ~= nil
+end
+
 -- This character's name from Me.CleanName or Me.Name. While dead and hovering the
 -- client calls it "<name>'s corpse" (Me.Name adds a number), which matches no group
 -- member, settings file or chase target. nil stays nil.
