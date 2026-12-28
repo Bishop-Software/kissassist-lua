@@ -24,7 +24,7 @@ end
 -- Cast event handlers set State.cast.castReturn so the cast engine (cast.lua, M3)
 -- can react. Patterns mirror kissassist.mac lines 48-101.
 
-local state, utils, movement, charm, _comms
+local state, utils, charm, _comms
 
 -- CAST_BEGIN: optimistic — assume success until a failure event fires
 local function onCastBegin(_, _)
@@ -232,9 +232,6 @@ local function onTooFar()
     utils.debug('move', 'TooFar')
     state.pull.tooFar         = true
     state.movement.dontMoveMe = false
-    if movement and not state.combat.combatStart then
-        movement.doWeMove(1, 'tooFar')
-    end
 end
 
 local function onMezBroke(_, mob, breaker)
@@ -710,10 +707,9 @@ local EVENT_DEFS = {
     { 'MLogOff',         '#*#KissAssist Debug Off Marker!',                      onMLogOff        },
 }
 
-function Events.register(s, u, m, c, co)
+function Events.register(s, u, _m, c, co)
     state    = s
     utils    = u
-    movement = m
     charm    = c
     _comms   = co
     _nameCount = {}

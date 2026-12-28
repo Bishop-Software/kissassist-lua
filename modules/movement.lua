@@ -67,7 +67,8 @@ end
 -- off (/kactl mode manual, /camphere off, a chase, /stayhere on the others),
 -- so a script's own nav isn't fought by one already under way (#370; the mac
 -- never re-checks: mac:3377, 3521-3546). A forced return (forceFlag 1: the
--- puller after a pull, checkForCombat, summon corpse) keeps walking.
+-- puller after a pull, checkForCombat, summon corpse) keeps walking. Break Camp
+-- clears the camp spot, which stops both kinds (see campGone in doWeMove).
 function Movement.campOffStopsWalk(returnToCamp, forceFlag)
     return not returnToCamp and (forceFlag or 0) == 0
 end
@@ -136,16 +137,24 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
     local role = _state.session.role
 
     if not mv.returnToCamp and (forceFlag or 0) == 0 then return end
-    -- Leave the walk back: dead, hovering, paused, holding, or (not forced)
-    -- ReturnToCamp turned off since it started (#370).
-    local function campOff() return Movement.campOffStopsWalk(mv.returnToCamp, forceFlag) end
+    -- Break Camp zeroes the camp spot, and it can run from any doevents or delay below.
+    local function campGone() return mv.campX == 0 and mv.campY == 0 end
+    -- Leave the walk back: dead, hovering, paused, holding, camp cleared, or (not
+    -- forced) ReturnToCamp turned off since it started (#370).
+    local function campOff()
+        return campGone() or Movement.campOffStopsWalk(mv.returnToCamp, forceFlag)
+    end
     local function stopWalk() return mustStop() or campOff() end
     local function walkBlocked() return moveBlocked() or campOff() end
-    if mv.campX == 0 and mv.campY == 0 then return end
+    if campGone() then return end
     if moveBlocked() then return end
     if forcedTargetAlive() then return end
+    -- A manual character fights without CombatStart or MobCount, so the callers' own
+    -- checks never see its fight: go by the game's combat state, like mac:386.
+    if role == 'manual' and (forceFlag or 0) == 0 and mq.TLO.Me.CombatState() == 'COMBAT' then return end
 
     mq.doevents()
+    if campOff() then return end
 
     local dist = dist2D(mv.campY, mv.campX, mq.TLO.Me.Y(), mq.TLO.Me.X())
 
