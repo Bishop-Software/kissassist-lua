@@ -41,7 +41,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_config_args.lua` | `Config.parseArgs()`: roles, MA name, `assistAt` clamping, startup keyword and debug flags; `paused` starts soft-paused and isn't taken as the MA name (#353) |
 | `unit/test_config_cond.lua` | `Config.parseCondArray()` with case-insensitive `\|condN` detection (#172) |
 | `unit/test_config_burn.lua` | `Config.parseBurnEntry()`: `.mac` Burn layout `Spell\|Target[\|abort][\|condN]`, old UI layout tolerated |
-| `unit/test_charm.lua` | `Charm.init` (charm-class flag, INI defaults) and charm helpers |
+| `unit/test_charm.lua` | `Charm.init` (charm-class flag, INI defaults), `Charm.check` (level, body type, immune lists, CharmKeep, mana), `Charm.cast` results |
 | `unit/test_buffs.lua` | `State.buffs` fields for the BUFFSTATE actor system (#113) |
 | `unit/test_healing_rez.lua` | Rez spells extracted from `[Heals]` into the auto-rez list; `Heal.loadList('Heals')` run again (a GUI edit) rebuilds the lists rather than appending |
 | `unit/test_healing_tap.lua` | `tap` heal entries: cast on the fight target when my own HP is at or below the entry's HP%, next tap when one isn't ready, none out of combat, while pulling, on a corpse or out of range, no recast while a duration runs; DPS casts are cancelled for a hurt MA only when I'm not the MA and have a heal that isn't a tap. |
@@ -78,7 +78,50 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_spawnmaster.lua` | UseSpawnMaster (#345): names read from `MQ2SpawnMaster.ini` as the plugin does, alert list 5 filled, a zone without names, the setting kept for the next zone, `/kactl set UseSpawnMaster` |
 | `unit/test_avoid.lua` | Avoid list and `/kactl evade` (#420): which spot is run to, trigger and release distances, name matching, AvoidOn off, pause/hold/death, `/stopcast` (not for a bard), another direction when stuck, MQ2Melee off and on again, no melee on a listed mob, evade ending |
 | `unit/test_camp_off_walk.lua` | ReturnToCamp off stops a walk back already under way (#370): `Movement.campOffStopsWalk`; the non-puller and puller nav walk backs stop the nav with no final moveto; a forced return (forceFlag 1) and a walk back with camp on still reach the final approach |
-| `unit/test_ui_api.lua` | The GUI uses the control API only (#363 phase 3c): scans every `modules/ui/*.lua` for `Config.set` / `Config.save` and for `mq.cmd`/`mq.cmdf` other than a plugin's own command (`/medley`); a new file in `modules/ui/` must be added to its `FILES` list |
+| `unit/test_abilities.lua` | Which mobs start a named burn (`BurnAllNamed` 1 / 2, the burn list, UseSpawnMaster), the druid / wizard group escape, and rogue auto-hide |
+| `unit/test_aliases.lua` | Tests Aliases.parse and Aliases.sync (mac LoadAliases, mac:16565-16645) |
+| `unit/test_bard_med.lua` | A bard meds: med songs, or no songs and sit |
+| `unit/test_bard_mez.lua` | A bard's mez is cast directly, not queued through MQ2Medley |
+| `unit/test_bard_pause_medley.lua` | Bard.pauseMedley sends /stopsong once and then waits for the cast to clear (mac:3048-3052 CastBardCheck) |
+| `unit/test_beg_cures_actors.lua` | Beg requests and the cure target list go over actors (#399); a beg that arrives twice is queued once |
+| `unit/test_buffs_parse.lua` | Buffs._parseEntry (mac:4233-4272 parse + Dual normalization) and the #298 Dual + Mana/End extension (Buffs._dualRegen) |
+| `unit/test_campfire.lua` | Gap 4: Campfire.decidePlace (Sub Campfire, mac:12855) and Campfire.decideBack (Sub CampfireBack, mac:13392) |
+| `unit/test_cantsee.lua` | Event_CantSee: what each role does when it loses sight of the target |
+| `unit/test_cast_disc_fired.lua` | castDisc reports CAST_SUCCESS only when the disc went on cooldown |
+| `unit/test_cast_rank.lua` | Utils.resolveCastRank (castWhat) and Utils.resolveSpellRank (buffs, pull) |
+| `unit/test_comms_chat_relay.lua` | #243: guild/fellowship chat relay over actors (GuildChat / FellowshipChat; mac Event_GUEQBC / Event_FSEQBC, mac:11589-11607), gated by [General] ChatRelay 1 guild / 2 fellowship / 3 both |
+| `unit/test_config_scan_ini.lua` | #243: /kisscheck runs the mac's INI spell-name check (ScanIni mac:12972-13088) |
+| `unit/test_dps_gates.lua` | `Cast.combatCast`: what keeps a `[DPS]` entry from being cast (mob HP, DPSSkip, conditions, its timer) and how long it waits afterwards (duration, DAMod, `once` / `maonce`, DPSInterval); `Cast.doBurn` targets and conditions |
+| `unit/test_gap14_small.lua` | Gap 14 small items: Cast.stopMoving (mac StopMoving, mac:10025) and BeforeAttack command |
+| `unit/test_gothit.lua` | Event_GotHit's response: pet tanks, MoveWhenHit, a puller hit while waiting |
+| `unit/test_group_pet_buffs.lua` | #333 item 4: BuffsOn=2 also buffs group members' pets, checked over DanNet (mac:4579-4610) |
+| `unit/test_groupwatch.lua` | GroupWatch and CheckStats: who holds pulls, and until when |
+| `unit/test_healing_med.lua` | DoWeMed (mac:3836): a puller below MedStart meds, and the medding flag that holds pulls clears when a mob gets on us (mac:4042-4053) or MedOn goes off |
+| `unit/test_healing_ooc_rez.lua` | #335 part 2: the out-of-combat rez pass in Sub RezCheck (mac:6976-7018) |
+| `unit/test_healing_pet.lua` | #278 parts 2 and 3: DoPetHealStuff (mac:6777-6795) heals my own pet from the heal list's 'pet' entries, and HealAgain (mac:6383-6385) re-runs the heal pass straight after a heal lands or a cast is cancelled |
+| `unit/test_healing_pet_med.lua` | #335 part 1: DoPetMedStuff (end of Sub DoWeMed, mac:4141-4163) |
+| `unit/test_healing_xtar.lua` | #278 part 1: XTarHeal - heal the people in chosen XTarget slots |
+| `unit/test_heals_mode_ui.lua` | Healing tab Heals dropdown, modes 0-4 (#358) |
+| `unit/test_loot_lootly.lua` | #391: the Lootly bridge in modules/loot.lua |
+| `unit/test_memmyspells_bard.lua` | #333 item 5: /memmyspells stops a bard's songs before memming (mac:14182 CastBardCheck 0) and restarts the medley afterwards (mac:14221-14224) |
+| `unit/test_mez_announce.lua` | Mez results are announced to the group (#389) |
+| `unit/test_mez_immune.lua` | The per-zone MezImmune list (#322) |
+| `unit/test_migrate_ini.lua` | `Config.migrateIni`: every setting and list of an old INI reaches the pickle, the INI is kept as `.bak`, older pickles are brought up to date |
+| `unit/test_misc.lua` | Housekeeping (trades, invites, familiar, stuck cursor) and RezAcceptOn (#320) |
+| `unit/test_mq2melee.lua` | #237: MQ2Melee gaps vs the mac |
+| `unit/test_pull_hunter_role.lua` | #274: hunter / hunterpettank role setup from CheckRoles (mac:8735-8798) |
+| `unit/test_pull_locs.lua` | #69: PullLocs no-pull areas - per zone 'Y,X\|Range' entries PullLocs1-5 in KissAssist_Info.ini (mac:14979); mobs inside one are not pulled (mac:9494) |
+| `unit/test_pull_on_return.lua` | #231: PullOnReturn - after a failed pull, look for another mob on the way back to camp (mac:10609 FindMobOnReturn) |
+| `unit/test_pull_puller_role.lua` | #276: puller / pullertank / pullerpettank role setup from CheckRoles (mac:8688-8734, 8803-8826), and StickHow resolution by role (mac:8659-8743, 8840, 16362-16373) |
+| `unit/test_pull_ranged_swap.lua` | Bow\|Arrow pulls swap the pull bow and ammo into the ranged/ammo slots and put the startup items back afterwards (mac PullWithRanged RSwitch 0 / 2) |
+| `unit/test_rebuff_after_death.lua` | Buffs lost to a death are cast again instead of waiting out their old timers |
+| `unit/test_roles.lua` | Role setup and `/switchma` role switching (#322) |
+| `unit/test_startup.lua` | `[StartupCommands]` and WinTitle (#318) |
+| `unit/test_status_layout.lua` | The status button row fits every label, wrapping onto balanced rows |
+| `unit/test_stuck_gems.lua` | `Cast.checkStuckGems`: detects a stuck gem and clears it with Origin |
+| `unit/test_tank_combat.lua` | A tank between fights, and an offtank taking over (#333) |
+| `unit/test_weave.lua` | `\|weave` DPS entries (#296) |
+| `unit/test_ui_api.lua` | The GUI uses the control API only (#363 phase 3c): scans every `modules/ui/*.lua` for `Config.set` / `Config.save` and for `mq.cmd`/`mq.cmdf` other than a plugin's own command (`/medley`); a new file in `modules/ui/` must be added to its `FILES` list. Every setting a tab saves can also be saved with `/kactl set ... save` |
 
 Counts change as tests are added; the runner prints the current total.
 
@@ -119,15 +162,15 @@ All tests save and restore any state they modify — it is safe to run in-game w
 
 | File | Assertions | What is tested |
 | --- | --- | --- |
-| `integration/test_debug_cmds.lua` | 12 | `/debug on/off`, `/debug combat on/off`, `/debug all on/off`, `/kisscheck` and `/zoneinfo` no-crash |
-| `integration/test_toggle_cmds.lua` | 56 | `/togglevariable` on bool (`dpsOn`, `meleeOn`) and number (`healsOn`); DPSOn 0/1/2 (`dpsOnOoc`); `/changevarint` for `assistAt` and `campRadius`; unknown-var no-crash guard; `/kactl pause` on/off/toggle (no argument rejected), `/kactl set MeleeOn` off/toggle/no value, `/kactl backoff` on/off, `/kactl debug combat` on/off, `/kactl ignore clear` and `${KissAssist.Paused}` / `.State` / `${KissAssist}` (#353, pauses briefly, so run it out of combat); `/kactl hold` on/toggle/no argument with `${KissAssist.Hold}`; `/kactl target` on the nearest NPC (when there is one) with `${KissAssist.Target}`, refused on myself, `clear` (#364) |
+| `integration/test_debug_cmds.lua` | 20 | `/debug on/off`, `/debug combat on/off`, `/debug all on/off`, `/kactl check` and `/kactl info zone` / `aggro` finish |
+| `integration/test_toggle_cmds.lua` | 56 | `/togglevariable` on bool (`dpsOn`, `meleeOn`) and number (`healsOn`); DPSOn 0/1/2 (`dpsOnOoc`); `/changevarint` for `assistAt` and `campRadius`; unknown and unsupported names refused; `/kactl pause` on/off/toggle (no argument rejected), `/kactl set MeleeOn` off/toggle/no value, `/kactl backoff` on/off, `/kactl debug combat` on/off, `/kactl ignore clear` and `${KissAssist.Paused}` / `.State` / `${KissAssist}` (#353, pauses briefly, so run it out of combat); `/kactl hold` on/toggle/no argument with `${KissAssist.Hold}`; `/kactl target` on the nearest NPC (when there is one) with `${KissAssist.Target}`, refused on myself, `clear` (#364) |
 | `integration/test_camp_cmds.lua` | 21 | `/makecamphere` sets `returnToCamp`, clears `chaseAssist`, captures current coords; `/kactl mode manual` keeps the spot; `/kactl mode camp resume` goes back to it (nothing with no camp); `/kactl mode camp here`; `/kactl mode chase <name>`; bad arguments change nothing; `${KissAssist.Mode}`. `/stayhere`, `/chaseme` and other group/others forms aren't run (they would move the live group's boxes) |
 | `integration/test_switchma.lua` | ~5–6 | `/switchma <name>` updates `mainAssist` and resets `calledTargetID`; self-name sets `iAmMA=true`; no-arg guard leaves state unchanged; broadcast-skip form still updates state |
-| `integration/test_charm_cmds.lua` | 16 | `State.charm` sub-table and field types exist at runtime; `charmArray` has 50 slots; `iAmACharmClass` matches character's class; `charm.on`/`charm.keep` are mutable; `petId`/`petZone` clear correctly |
+| `integration/test_charm_cmds.lua` | 16-18 | `State.charm` sub-table and field types exist at runtime; `charmArray` has 50 slots; `iAmACharmClass` matches character's class; `/kactl charm on\|off` and `keep on\|off` (refused on other classes); `/kactl charm reset` |
 | `integration/test_switchtarget.lua` | 11 | `/kactl target clear` and `<id>` (the nearest NPC, when there is one) update the aggro/combat target fields and set the forced target (#364); myself (a PC) is refused and changes nothing; a bad ID or no argument changes nothing; `${KissAssist.LastResult}` ok / error |
 | `integration/test_recent.lua` | 24–25 | Recent PRs without a fight (#246): mac aliases in `MacroQuest.ini` (delete list and KissTell gone, `/ktdismount` kept); window title = parsed `WinTitleText`; CheckStuckGems leaves a normal client alone, Origin/CastingWindow lookups resolve; `petHoldCommand` follows the live Companion's Discipline rank; `stopMoving` returns at once when still; with a pet and PetHoldOn, the pet is really on hold/ghold; #347 `/kactl list burn\|ignore add` then `remove` of a made-up name updates the zone's INI key and the live list. Re-sets the window title; puts the pet on hold if PetHoldOn |
 
-Total: about 81 integration assertions.
+The run prints its own totals; counts vary a little with class and surroundings.
 
 ---
 

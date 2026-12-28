@@ -1,5 +1,5 @@
 -- tests/integration/test_debug_cmds.lua
--- Integration tests for /debug, /kisscheck, /zoneinfo binds.
+-- Integration tests for /debug, /kactl check and /kactl info.
 -- Covers test plan section S2.1.x.
 --
 -- Run in-game while kissassist is running: /kactl test debug_cmds
@@ -47,12 +47,18 @@ function M.run(mq, State, TH)
     TH.assert_false(State.debug.general, '/debug all off → debug.general=false')
     TH.assert_false(State.debug.combat,  '/debug all off → debug.combat=false')
 
-    -- /kisscheck and /zoneinfo are utility prints — verify no crash
-    local ok1 = pcall(function() mq.cmd('/kisscheck') mq.delay(D) end)
-    TH.assert_true(ok1, '/kisscheck runs without error')
-
-    local ok2 = pcall(function() mq.cmd('/zoneinfo') mq.delay(D) end)
-    TH.assert_true(ok2, '/zoneinfo runs without error')
+    -- /kactl check and /kactl info finish: LastResult goes from an error to ok. (An error
+    -- inside a bind doesn't reach mq.cmd, so wrapping the command in pcall shows nothing.)
+    local function finishes(cmd)
+        local last = mq.TLO.KissAssist.LastResult
+        mq.cmd('/kactl info') ; mq.delay(1000, function() return last() ~= 'ok' end)
+        TH.assert_true(last() ~= 'ok', cmd .. ': LastResult starts as an error')
+        mq.cmd(cmd) ; mq.delay(10000, function() return last() == 'ok' end)
+        TH.assert_eq(last(), 'ok', cmd .. ' finishes')
+    end
+    finishes('/kactl check')
+    finishes('/kactl info zone')
+    finishes('/kactl info aggro')
 
     -- Restore original state
     State.debug.general = origGeneral

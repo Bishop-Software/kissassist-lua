@@ -1,6 +1,7 @@
 -- tests/unit/test_charm.lua
 -- Tests for the Charm module: Charm.init (iAmACharmClass flag, INI defaults),
--- Charm.resetFight (array/timer clear + petId preservation), and timer math thresholds.
+-- Charm.resetFight (array/timer clear + petId preservation), Charm.check (which mob
+-- is charmed) and Charm.cast results.
 -- Requires mock injection (useMock=true) because charm.lua calls mq.TLO.*.
 local M = {}
 
@@ -190,25 +191,67 @@ function M.run(TH, MockMQ)
     package.loaded['modules.charm'] = nil  -- evict so caller re-requires Charm
 
     -- -----------------------------------------------------------------------
-    -- Suite 5: Timer threshold math (documents the 90%/10% constants)
+    -- Suite 5: Charm.check picks the mob: level range, body type, immune lists,
+    -- slot timer, CharmKeep, mana, and the class / on-off / pet gates.
     -- -----------------------------------------------------------------------
-
-    -- 90% timer: spell duration * 0.90 → recharm scheduled at 90% of full duration
-    local dur60  = 60
-    local dur120 = 120
-    local dur30  = 30
-    TH.assert_near(dur60  * 0.90, 54,   0.001, 'timer 90%: 60s spell → 54s')
-    TH.assert_near(dur120 * 0.90, 108,  0.001, 'timer 90%: 120s spell → 108s')
-    TH.assert_near(dur30  * 0.90, 27,   0.001, 'timer 90%: 30s spell → 27s')
-
-    -- 10% early-return: if buff remaining > 10% of duration, skip recast
-    TH.assert_near(dur60  * 0.10, 6,    0.001, 'early-return 10%: 60s spell → 6s threshold')
-    TH.assert_near(dur120 * 0.10, 12,   0.001, 'early-return 10%: 120s spell → 12s threshold')
-    TH.assert_near(dur30  * 0.10, 3,    0.001, 'early-return 10%: 30s spell → 3s threshold')
-
-    -- Relationship: timer point < recharm threshold (10% < 90%)
-    TH.assert_true(dur60 * 0.10 < dur60 * 0.90,
-        'early-return threshold < recharm timer (10% < 90%)')
+    local Charm5 = require('modules.charm')
+    local st5, tried
+    -- o: class, level, body, plus charm fields to override in o.charm
+    local function check(o)
+        setupInitMocks(MockMQ, o.class or 'ENC', 'myzone')
+        st5 = makeState()
+        st5.session.iAmABard = o.class == 'BRD'
+        st5.combat.myTargetID = 0
+        Charm5.init(st5, makeUtils(), {}, {}, {}, { announce = function() end })
+        st5.charm.on, st5.charm.spell = true, 'Charm Spell'
+        for k, v in pairs(o.charm or {}) do st5.charm[k] = v end
+        st5.arrays.charmArray[1] = { 700, o.level or 50, 'a wolf' }
+        local yes = function() return function() return true end end
+        MockMQ.set('TLO.Me.SpellReady', yes)
+        MockMQ.set('TLO.Me.Gem', yes)
+        MockMQ.set('TLO.Me.AltAbility', function() return function() return nil end end)
+        MockMQ.set('TLO.Me.AltAbilityReady', function() return function() return false end end)
+        MockMQ.set('TLO.Me.CurrentMana', o.mana or 1000)
+        MockMQ.set('TLO.Me.Pet.ID', o.pet or 0)
+        MockMQ.set('TLO.Me.XTarget', function() return nil end)
+        MockMQ.set('TLO.Spell', function() return { Mana = function() return 100 end } end)
+        MockMQ.set('TLO.SpawnCount', function() return function() return 0 end end)
+        MockMQ.set('TLO.Spawn', function()
+            return { ID = function() return 700 end, Type = function() return o.type or 'NPC' end,
+                     Body = { Name = function() return o.body or 'Humanoid' end },
+                     LineOfSight = function() return true end, Distance = function() return 10 end }
+        end)
+        tried = 0
+        Charm5.cast = function() tried = tried + 1 end
+        Charm5.check('test')
+        return tried
+    end
+    TH.assert_eq(check({}), 1, 'enchanter: any body type is charmed')
+    TH.assert_eq(check({ class = 'WAR' }), 0, 'not a charm class: nothing')
+    TH.assert_eq(check({ charm = { on = false } }), 0, 'CharmOn 0: nothing')
+    TH.assert_eq(check({ pet = 42 }), 0, 'has a pet: nothing')
+    TH.assert_eq(check({ class = 'DRU', body = 'Animal' }), 1, 'druid: an animal is charmed')
+    TH.assert_eq(check({ class = 'DRU' }), 0, 'druid: anything else is skipped')
+    TH.assert_eq(check({ class = 'NEC', body = 'Undead' }), 1, 'necromancer: an undead is charmed')
+    TH.assert_eq(check({ class = 'NEC' }), 0, 'necromancer: anything else is skipped')
+    TH.assert_eq(check({ class = 'BRD' }), 1, 'bard: charmed')
+    TH.assert_true(MockMQ.cmdCalled('/squelch /attack off'), 'bard: attack goes off before the charm')
+    local range = { minLevel = 40, maxLevel = 60 }
+    TH.assert_eq(check({ level = 39, charm = range }), 0, 'below CharmMinLevel: skipped')
+    TH.assert_eq(check({ level = 40, charm = range }), 1, 'at CharmMinLevel: charmed')
+    TH.assert_eq(check({ level = 60, charm = range }), 1, 'at CharmMaxLevel: charmed')
+    TH.assert_eq(check({ level = 61, charm = range }), 0, 'above CharmMaxLevel: skipped')
+    TH.assert_eq(check({ level = 120, charm = { maxLevel = 0 } }), 1, 'CharmMaxLevel 0: no upper limit')
+    TH.assert_eq(check({ charm = { immuneList = 'a bear, A Wolf' } }), 0, "on the zone's immune list: skipped")
+    TH.assert_eq(check({ charm = { immuneList = 'a wolf pup' } }), 1, 'a longer name on the list does not count')
+    TH.assert_eq(check({ charm = { immuneIds = '|700' } }), 0, 'immune by ID this session: skipped')
+    TH.assert_eq(check({ mana = 99 }), 0, 'not enough mana: skipped')
+    TH.assert_eq(check({ type = 'Corpse' }), 0, 'dead: skipped')
+    TH.assert_eq(st5.arrays.charmArray[1][1], 0, 'dead: its slot is cleared')
+    TH.assert_eq(check({ charm = { slotTimers = { os.clock() + 30 } } }), 0, 'charmed a moment ago: not charmed again yet')
+    TH.assert_eq(check({ charm = { keep = true, petId = 700, petZone = 'myzone' } }), 1, 'CharmKeep: the kept pet is charmed')
+    TH.assert_eq(check({ charm = { keep = true, petId = 701, petZone = 'myzone' } }), 0, 'CharmKeep: another mob is not')
+    TH.assert_eq(check({ charm = { keep = true, petId = 700, petZone = 'elsewhere' } }), 0, 'CharmKeep: nothing in another zone')
 
     -- -----------------------------------------------------------------------
     -- Suite 6: Charm.cast results (#390). A CAST_SUCCESS only counts when the
@@ -252,7 +295,7 @@ function M.run(TH, MockMQ)
     Charm6.cast(MOB, 1)
     TH.assert_true(saidHas('JUST CHARMED'), 'charm landed (mob is our pet): JUST CHARMED')
     TH.assert_eq(st6.charm.count[1], 1, 'charm landed: count 1')
-    TH.assert_true(st6.charm.slotTimers[1] > 0, 'charm landed: slot timer set')
+    TH.assert_near(st6.charm.slotTimers[1] - os.clock(), 54, 1, 'charm landed: charm again at 90% of the 60 s duration')
     TH.assert_eq(casts, 1, 'charm landed: cast once')
 
     -- CAST_SUCCESS but the mob never became our pet: a resist, retried once.

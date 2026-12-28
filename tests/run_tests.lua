@@ -595,10 +595,28 @@ local unitTests = {
         clearModules = { 'modules.combat.settings', 'modules.config', 'modules.utils', 'modules.control' },
     },
     {
+        name         = 'test_migrate_ini',
+        path         = 'tests.unit.test_migrate_ini',
+        useMock      = true,
+        clearModules = { 'modules.config' },
+    },
+    {
+        name         = 'test_abilities',
+        path         = 'tests.unit.test_abilities',
+        useMock      = true,
+        clearModules = { 'modules.combat.abilities', 'modules.combat.util', 'modules.config' },
+    },
+    {
+        name         = 'test_dps_gates',
+        path         = 'tests.unit.test_dps_gates',
+        useMock      = true,
+        clearModules = { 'modules.cast', 'modules.config' },
+    },
+    {
         name         = 'test_ui_api',
         path         = 'tests.unit.test_ui_api',
-        useMock      = false,
-        clearModules = {},
+        useMock      = true,
+        clearModules = { 'modules.control', 'modules.config' },
     },
 }
 
