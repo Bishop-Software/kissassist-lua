@@ -10,9 +10,13 @@ function M.run(TH, MockMQ)
     local Abilities = require('modules.combat.abilities')
 
     local burns, casts, s
+    local results = {}  -- castWhat's result by spell; CAST_SUCCESS when not set
     local cast = {
         doBurn   = function() burns = burns + 1 end,
-        castWhat = function(name) casts[#casts + 1] = name; return 'CAST_SUCCESS' end,
+        castWhat = function(name, _, _, condNo)
+            casts[#casts + 1] = name .. ((condNo or 0) > 0 and '|cond' .. condNo or '')
+            return results[name] or 'CAST_SUCCESS'
+        end,
     }
     local function reset()
         MockMQ.reset()
@@ -146,8 +150,8 @@ function M.run(TH, MockMQ)
         local Config  = require('modules.config')
         local realGet = Config.get
         Config.get = function(_, k, d)
-            if k == 'AE' then return { 'Explosion|2|' .. (o.target or 'Mob') } end
-            if k == 'AESize' then return '1' end
+            if k == 'AE' then return o.list or { 'Explosion|2|' .. (o.target or 'Mob') } end
+            if k == 'AESize' then return tostring(o.list and #o.list or 1) end
             return d
         end
         MockMQ.set('TLO.Spawn', function()
@@ -178,6 +182,26 @@ function M.run(TH, MockMQ)
     TH.assert_eq(ae({ target = 'Single', mobs = { { 10, -20, true }, { 20, -30, true }, { 30, -20, false } } }),
         'Explosion', 'AE with target Single: cast without the check')
     TH.assert_nil(ae({ mobs = { { 10, -20, true }, far } }), 'AE: fewer mobs than the entry asks for: not cast')
+
+    -- An entry that can't be cast now doesn't hold up the ones after it
+    local two = { { 10, -20, true }, { 20, -30, true } }
+    local function tried(list, res, mobs)
+        results = res
+        ae({ list = list, mobs = mobs or two })
+        results = {}
+        return table.concat(casts, ' ')
+    end
+    local list = { 'Spite|2|Mob', 'Hatred|2|Mob', 'Third|2|Mob' }
+    TH.assert_eq(tried(list, {}), 'Spite', 'AE list: one cast per tick')
+    for _, r in ipairs({ 'CAST_RECOVER', 'CAST_COND_FAILED', 'CAST_NEEDMANA', 'CAST_NOT_FOUND', 'CAST_NO_RESULT' }) do
+        TH.assert_eq(tried(list, { Spite = r }), 'Spite Hatred', 'AE list: ' .. r .. ': the next entry is tried')
+    end
+    for _, r in ipairs({ 'CAST_INTERRUPTED', 'CAST_RESISTED', 'CAST_CANCELLED', 'CAST_CASTING' }) do
+        TH.assert_eq(tried(list, { Spite = r }), 'Spite', 'AE list: ' .. r .. ': waits for the next tick')
+    end
+    local zoned = { 'Spite|2|Mob', 'Spite|2|Single|Cond20' }
+    TH.assert_eq(tried(zoned, {}, { two[1], two[2], { 30, -20, false } }), 'Spite|cond20',
+        'AE list: Mob entry blocked by an extra mob: the Single entry with a condition is tried')
 end
 
 return M
