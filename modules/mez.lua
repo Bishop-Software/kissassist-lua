@@ -170,8 +170,16 @@ function Mez.addImmuneName(name, cmd)
     return true
 end
 
+-- True for a mob a mez can't work on: on the zone's MezImmune list, found immune in
+-- this fight, or above MezMaxLevel.
+function Mez.cantMez(id, name, level)
+    return Mez.isImmuneName(name) or Helpers.hasID(_state.mez.immuneIDs or '', id)
+        or (tonumber(level) or 0) > _state.mez.maxLevel
+end
+
 -- Scan XTarget haters within MezRadius; populate mezArray, mobCount, mobAECount, aeClosest.
--- Port of Sub MezRadar (kissassist.mac:7190).
+-- Port of Sub MezRadar (kissassist.mac:7190). Unlike the mac, mobAECount and aeClosest
+-- leave out mobs a mez can't work on, so an AE mez isn't sung for those alone.
 local function mezRadar()
     if _state.misc.dmz and not mq.TLO.Me.InInstance() then return end
 
@@ -191,8 +199,8 @@ local function mezRadar()
         end
     end
 
-    _state.mez.mobCount   = mobCount
-    _state.mez.mobAECount = mobAECount
+    _state.mez.mobCount = mobCount
+    local immune, closest = 0, 0
 
     -- Build mezArray from nearby haters not already tracked (mac:7203-7211)
     local arr = _state.arrays.mezArray
@@ -202,6 +210,11 @@ local function mezRadar()
             if sp then
                 local id = sp.ID() or 0
                 if id > 0 then
+                    if Mez.cantMez(id, sp.CleanName(), sp.Level()) then
+                        immune = immune + 1
+                    elseif closest == 0 then
+                        closest = id  -- NearestSpawn: closest first (mac:7213)
+                    end
                     -- Check if already in array
                     local found = false
                     for _, entry in ipairs(arr) do
@@ -224,9 +237,9 @@ local function mezRadar()
         end
     end
 
-    -- Track closest hater in radius for AE mez (mac:7213)
-    local closest = mq.TLO.NearestSpawn(1, 'xtarhater radius ' .. radius)
-    _state.mez.aeClosest = closest and (closest.ID() or 0) or 0
+    mobAECount = mobAECount - immune
+    _state.mez.mobAECount = mobAECount
+    _state.mez.aeClosest  = closest
 
     _utils.debug('mez', 'mezRadar: mobCount=%d mobAECount=%d aeClosest=%d',
         mobCount, mobAECount, _state.mez.aeClosest)
@@ -453,6 +466,7 @@ end
 
 Mez._mezMobs   = mezMobs    -- for tests
 Mez._mezMobsAE = mezMobsAE  -- for tests
+Mez._mezRadar  = mezRadar   -- for tests
 
 -- Core mez loop. Port of Sub MezCheck / DoMezStuff (kissassist.mac:8074 / 7256).
 -- sentFrom: 'CheckForCombat' | 'Combat' | 'Combat1' | 'CombatCast' | 'CheckBeforeCombat'
@@ -618,16 +632,21 @@ function Mez.aeCheck()
     if (mq.TLO.Target.Type() or ''):lower() == 'corpse' then return end
     if (tonumber(_state.combat.aggroTargetID) or 0) == 0 then return end
 
-    local radius = _state.mez.radius
-    local count  = mq.TLO.SpawnCount('npc xtarhater targetable los radius ' .. radius)() or 0
-    if count <= 0 then return end
+    if _state.mez.aeSpell == '' or _state.mez.aeCount <= 0
+       or (_state.timers.mezAE or 0) >= mq.gettime() then return end
 
-    if _state.mez.aeSpell ~= '' and _state.mez.aeCount > 0 and count >= _state.mez.aeCount
-       and (_state.timers.mezAE or 0) < mq.gettime() then
-        mezMobsAE(_state.mez.aeClosest > 0 and _state.mez.aeClosest
-                  or (_state.combat.myTargetID ~= 0 and _state.combat.myTargetID
-                      or (mq.TLO.Target.ID() or 0)))
+    -- Only mobs a mez can work on count, and the closest of those is the target.
+    local search = 'npc xtarhater targetable los radius ' .. _state.mez.radius
+    local count, closest = 0, 0
+    for i = 1, mq.TLO.SpawnCount(search)() or 0 do
+        local sp = mq.TLO.NearestSpawn(i, search)
+        local id = sp.ID() or 0
+        if id > 0 and not Mez.cantMez(id, sp.CleanName(), sp.Level()) then
+            count = count + 1
+            if closest == 0 then closest = id end
+        end
     end
+    if count >= _state.mez.aeCount then mezMobsAE(closest) end
 end
 
 -- Port of Sub BreakMez (kissassist.mac:2123) — pettank roles only.

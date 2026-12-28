@@ -105,7 +105,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_loot_lootly.lua` | #391: the Lootly bridge in modules/loot.lua |
 | `unit/test_memmyspells_bard.lua` | #333 item 5: /memmyspells stops a bard's songs before memming (mac:14182 CastBardCheck 0) and restarts the medley afterwards (mac:14221-14224) |
 | `unit/test_mez_announce.lua` | Mez results are announced to the group (#389) |
-| `unit/test_mez_immune.lua` | The per-zone MezImmune list (#322) |
+| `unit/test_mez_immune.lua` | The per-zone MezImmune list (#322); AE mez leaves out mobs that can't be mezzed |
 | `unit/test_migrate_ini.lua` | `Config.migrateIni`: every setting and list of an old INI reaches the pickle, the INI is kept as `.bak`, older pickles are brought up to date |
 | `unit/test_misc.lua` | Housekeeping (trades, invites, familiar, stuck cursor) and RezAcceptOn (#320) |
 | `unit/test_mq2melee.lua` | #237: MQ2Melee gaps vs the mac |

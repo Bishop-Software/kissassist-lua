@@ -90,6 +90,52 @@ function M.run(TH, MockMQ)
     Mez.addImmuneName('a salamander', rec(sent))
     TH.assert_eq(#sent, 1, 'add: no Info file → only the alert add')
     TH.assert_false(Mez.addImmuneName('  ', rec({})), 'add: blank name → false')
+
+    -- ── AE mez leaves out mobs a mez can't work on ──────────────────────────
+    local mobs, sung
+    local function fight(names)
+        MockMQ.reset()
+        MockMQ.set('TLO.Me.Class.ShortName', 'BRD')
+        MockMQ.set('TLO.Me.Book', function() return function() return 1 end end)
+        MockMQ.set('TLO.Me.AltAbility', function() return function() return nil end end)
+        MockMQ.set('TLO.Spell', function() return { Duration = setmetatable({ TotalSeconds = function() return 18 end }, { __call = function() return 3 end }) } end)
+        MockMQ.set('TLO.SpawnCount', function() return function() return #mobs end end)
+        MockMQ.set('TLO.NearestSpawn', function(i)
+            local m = mobs[i] or {}
+            return { ID = function() return m.id end, CleanName = function() return m.name end,
+                     Level = function() return m.level end }
+        end)
+        mobs, sung = {}, {}
+        for i, n in ipairs(names) do mobs[i] = { id = 100 + i, name = n, level = n == 'a giant boss' and 130 or 120 } end
+        local s = newState()
+        s.misc, s.timers, s.arrays = {}, { mezAE = -1 }, { mezArray = {} }
+        s.combat = { xTSlot = 0, aggroTargetID = '101', myTargetID = 0 }
+        Mez.init(s, utils, { castWhat = function(_, id) sung[#sung + 1] = id; return 'CAST_SUCCESS' end }, nil)
+        s.mez.on, s.mez.radius, s.mez.maxLevel = 1, 65, 123
+        s.mez.aeSpell, s.mez.aeCount, s.mez.immuneList = 'AE Song', 2, 'Boss,Immune Add'
+        for i = 1, 13 do s.arrays.mezArray[i] = { 'NULL', 'NULL', 'NULL' } end
+        return s
+    end
+
+    local s = fight({ 'Boss', 'Immune Add', 'a wagerling' })
+    Mez._mezRadar()
+    TH.assert_eq(s.mez.mobCount, 3, 'radar: every hater is still in the mob count')
+    TH.assert_eq(s.mez.mobAECount, 1, 'radar: listed mobs do not count for AE')
+    TH.assert_eq(s.mez.aeClosest, 103, 'radar: the AE target is the closest that can be mezzed')
+    Mez.aeCheck()
+    TH.assert_eq(#sung, 0, 'aeCheck: one mob left, 2 needed: no AE mez')
+
+    fight({ 'Boss', 'a wagerling', 'a wagerling' })
+    Mez.aeCheck()
+    TH.assert_eq(sung[1], 102, 'aeCheck: two left: AE mez on the closest of them')
+
+    s = fight({ 'a wagerling', 'a giant boss', 'a wagerling' })
+    s.mez.immuneIDs = '|101'
+    Mez._mezRadar()
+    TH.assert_eq(s.mez.mobAECount, 1, 'radar: found immune this fight, or above MezMaxLevel: not counted')
+    s = fight({ 'Boss', 'Immune Add' })
+    Mez._mezRadar()
+    TH.assert_eq(s.mez.aeClosest, 0, 'radar: only listed mobs: no AE target')
 end
 
 return M
