@@ -2,7 +2,7 @@
 -- Shown in both full and mini UI modes.
 
 local mq      = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 local Control = require('modules.control')
 local PullUtil = require('modules.pull.util')
 

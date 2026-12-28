@@ -7,7 +7,7 @@ local set      = Helpers.set
 local setText  = Helpers.setText
 local intInput = Helpers.intInput
 local Pull     = require('modules.pull')
-local GroupWatch = require('modules.groupwatch')
+local GroupWatch = require('modules.pull.groupwatch')
 local ZoneLists = require('modules.ui.zonelists')
 
 local GW_MODE_LABELS = { 'Off', 'Whole group', 'Healers only' }

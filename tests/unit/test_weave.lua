@@ -45,7 +45,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(#s.combat.dpsArray, 1, 're-split: rotation rebuilt')
 
     -- ── Cast.castWeave ───────────────────────────────────────────────────────
-    local Utils = require('modules.utils')
+    local Utils = require('modules.core.utils')
     local Cast  = require('modules.cast')
     local state = {
         cast    = {},

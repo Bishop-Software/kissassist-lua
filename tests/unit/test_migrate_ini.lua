@@ -22,7 +22,7 @@ local LUA_ONLY = {
 
 function M.run(TH, MockMQ)
     TH.setSuite('test_migrate_ini')
-    local Config = require('modules.config')
+    local Config = require('modules.core.config')
     local oldConfigDir = MockMQ.configDir
 
     local ini, renamed, existing

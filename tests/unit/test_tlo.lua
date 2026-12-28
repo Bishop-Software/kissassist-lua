@@ -7,7 +7,7 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_tlo')
     MockMQ.reset()
 
-    local Tlo = require('modules.tlo')
+    local Tlo = require('modules.control.tlo')
     local state = { session = { paused = false, role = 'tank', mainAssist = 'Tankname' },
                     combat  = { forcedTargetID = 0 } }
     Tlo.init(state)

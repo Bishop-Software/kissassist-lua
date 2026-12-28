@@ -5,8 +5,8 @@
 local M = {}
 
 function M.run(TH, MockMQ)
-    local Config  = require('modules.config')
-    local Startup = require('modules.startup')
+    local Config  = require('modules.core.config')
+    local Startup = require('modules.control.startup')
 
     TH.setSuite('test_startup')
 

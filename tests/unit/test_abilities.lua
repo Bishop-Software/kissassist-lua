@@ -147,7 +147,7 @@ function M.run(TH, MockMQ)
         reset()
         s.combat.aeOn, s.combat.aeRadius, s.combat.aggroTargetID = true, 75, '100'
         Abilities.init(s, { debug = function() end }, cast, nil, nil, { mobRadar = function() end })
-        local Config  = require('modules.config')
+        local Config  = require('modules.core.config')
         local realGet = Config.get
         Config.get = function(_, k, d)
             if k == 'AE' then return o.list or { 'Explosion|2|' .. (o.target or 'Mob') } end

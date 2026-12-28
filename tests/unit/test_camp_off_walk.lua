@@ -36,8 +36,8 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_camp_off_walk')
     MockMQ.reset()
 
-    local savedCfg = package.loaded['modules.config']
-    package.loaded['modules.config'] = { get = function(_, _, d) return d end }
+    local savedCfg = package.loaded['modules.core.config']
+    package.loaded['modules.core.config'] = { get = function(_, _, d) return d end }
     package.loaded['modules.movement'] = nil
     local Movement = require('modules.movement')
     local savedDelay = MockMQ.delay
@@ -93,7 +93,7 @@ function M.run(TH, MockMQ)
     TH.assert_false(MockMQ.cmdMatched('^/squelch /moveto loc'), 'puller: no final moveto approach')
 
     MockMQ.delay = savedDelay
-    package.loaded['modules.config'] = savedCfg
+    package.loaded['modules.core.config'] = savedCfg
     package.loaded['modules.movement'] = nil
 end
 

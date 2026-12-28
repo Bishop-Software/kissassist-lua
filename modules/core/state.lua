@@ -45,7 +45,7 @@ local State = {
         pullPath        = 'null',
         heals           = false,  -- set by Heal.init; mirrors healsOn > 0; guards castMem
         legacyCmdNotice = true,   -- [General] LegacyCmdNotice: notice when a deprecated mac command is used (#363)
-        paused          = false,  -- soft pause, /kactl pause (#353); see modules/pause.lua
+        paused          = false,  -- soft pause, /kactl pause (#353); see modules/control/pause.lua
         healWhilePaused = false,  -- [General] HealWhilePaused: cures/heals keep running while paused
         moveWhilePaused = false,  -- [General] MoveWhilePaused: camp return / chase keep running while paused
         warnAggroWhilePaused = false, -- [General] WarnAggroWhilePaused: warn + beep on aggro while paused
@@ -227,7 +227,7 @@ local State = {
         xpCheck          = true,
     },
 
-    -- Mobs to keep away from (modules/avoid.lua, #420)
+    -- Mobs to keep away from (modules/movement/avoid.lua, #420)
     avoid = {
         on        = false,   -- [General] AvoidOn
         distance  = 40,      -- [General] AvoidDistance: run when a listed mob is this close

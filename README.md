@@ -34,7 +34,7 @@ See [tests/README.md](tests/README.md) for the in-game tests.
 To release:
 
 1. Create `release/x.y.z` from `develop`.
-2. Set `Config.VERSION` in `modules/config.lua` and add a `## x.y.z` section to `CHANGELOG.md`. That section becomes the release notes.
+2. Set `Config.VERSION` in `modules/core/config.lua` and add a `## x.y.z` section to `CHANGELOG.md`. That section becomes the release notes.
 3. Open a pull request to `main` and merge it with a merge commit. GitHub Actions tags `vx.y.z` and publishes the zip. Versions below 1.0.0 are published as pre-releases.
 4. Open a pull request from `main` to `develop` and merge it with a merge commit.
 

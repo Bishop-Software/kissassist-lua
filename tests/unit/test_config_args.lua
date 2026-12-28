@@ -25,7 +25,7 @@ local function newState()
 end
 
 function M.run(TH, _MockMQ)
-    local Config = require('modules.config')
+    local Config = require('modules.core.config')
 
     TH.setSuite('test_config_args')
 

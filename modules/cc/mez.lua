@@ -1,6 +1,6 @@
 local mq     = require('mq')
-local Helpers = require('modules.helpers')
-local Config = require('modules.config')
+local Helpers = require('modules.core.helpers')
+local Config = require('modules.core.config')
 
 local Mez = {}
 local _state, _utils, _cast, _comms, _bard

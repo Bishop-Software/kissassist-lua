@@ -10,7 +10,7 @@ function M.run(TH, MockMQ)
     MockMQ.reset()
     MockMQ.set('TLO.Me.Class.ShortName', 'SHD')
     local Control  = require('modules.control')
-    local ConfigIO = require('modules.configio')
+    local ConfigIO = require('modules.core.configio')
     local Import   = require('modules.ui.import')
     local eq, yes  = TH.assert_eq, TH.assert_true
 

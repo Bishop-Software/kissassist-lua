@@ -8,9 +8,9 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_mez_announce')
 
-    local Config = require('modules.config')
-    package.loaded['modules.mez'] = nil
-    local Mez = require('modules.mez')
+    local Config = require('modules.core.config')
+    package.loaded['modules.cc.mez'] = nil
+    local Mez = require('modules.cc.mez')
     MockMQ.reset()
     Config._setCfg({})
 
@@ -175,8 +175,8 @@ function M.run(TH, MockMQ)
         'enchanter AE failed: AE MEZ ... Failed')
 
     -- ── No Comms (tests, early start): falls back to a local line ───────────
-    package.loaded['modules.mez'] = nil
-    Mez = require('modules.mez')
+    package.loaded['modules.cc.mez'] = nil
+    Mez = require('modules.cc.mez')
     Mez.init(st, { debug = function() end, zoneIniGet = function() return nil end }, {
         castWhat = function() return 'CAST_SUCCESS' end,
         bardOffMezTarget = function() end,
@@ -191,7 +191,7 @@ function M.run(TH, MockMQ)
     TH.assert_true(ok, 'no Comms: no error')
     TH.assert_eq(printed[1], '\awMEZZING-> an add <- ID:500', 'no Comms: printed locally')
 
-    package.loaded['modules.mez'] = nil
+    package.loaded['modules.cc.mez'] = nil
 end
 
 return M

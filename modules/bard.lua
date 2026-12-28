@@ -3,7 +3,7 @@
 -- Step 8.6: Bard.doBardStuff (MQ2Medley translation of DoBardStuff mac:6229-6331).
 
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 
 local Bard = {}
 local _state, _utils

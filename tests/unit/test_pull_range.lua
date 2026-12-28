@@ -19,7 +19,7 @@ function M.run(TH, MockMQ)
     Pull.init(state, {
         debug = function() end,
         zoneIniGet = function() return nil end,
-        resolveSpellRank = require('modules.utils').resolveSpellRank,
+        resolveSpellRank = require('modules.core.utils').resolveSpellRank,
     })
     local p = state.pull
 

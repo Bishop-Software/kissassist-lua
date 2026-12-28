@@ -1,4 +1,4 @@
--- modules/groupwatch.lua
+-- modules/pull/groupwatch.lua
 -- Port of Sub GroupWatch (mac:10633) and Sub CheckStats (mac:10703).
 --
 -- GroupWatchOn=1 watches every group member's mana/endurance, =2 only
@@ -13,7 +13,7 @@
 -- while State.pull.watchHold is set. It is a separate flag from pull.hold,
 -- which in the port is the user's PullHold setting.
 local mq       = require('mq')
-local Config   = require('modules.config')
+local Config   = require('modules.core.config')
 local PullUtil = require('modules.pull.util')
 
 local GroupWatch = {}

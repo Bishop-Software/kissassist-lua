@@ -1,11 +1,11 @@
--- modules/recorder.lua
+-- modules/core/recorder.lua
 -- Flight recorder: keeps recent debug messages and every slash command kissassist
 -- sends in memory, so a one-off problem can be looked at after it happened. Nothing
 -- goes to disk until a dump (/kactl debug dump, or a main loop error).
 --
 -- Lua addition, no .mac equivalent. Utils.debug feeds it with every category,
 -- printed or not; Recorder.install wraps mq.cmd / mq.cmdf.
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 
 local Recorder = {}
 

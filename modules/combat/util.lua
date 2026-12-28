@@ -1,8 +1,8 @@
 -- combat/util.lua — small helpers shared by the combat modules. They need mq/State,
--- so they live here rather than in modules/helpers.lua (which stays mq-free for unit tests).
+-- so they live here rather than in modules/core/helpers.lua (which stays mq-free for unit tests).
 
 local mq      = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 
 local Util = {}
 local _state

@@ -9,7 +9,7 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_cantsee')
     MockMQ.reset()
 
-    local CantSee = require('modules.cantsee')
+    local CantSee = require('modules.movement.cantsee')
 
     local function snap(over)
         local s = {

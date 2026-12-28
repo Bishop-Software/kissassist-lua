@@ -8,7 +8,7 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_pause')
     MockMQ.reset()
 
-    local Pause = require('modules.pause')
+    local Pause = require('modules.control.pause')
 
     local resets, medleyStops
     local combat = { combatReset = function() resets = resets + 1 end }

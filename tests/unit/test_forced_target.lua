@@ -203,8 +203,8 @@ function M.run(TH, MockMQ)
     state.combat.forcedTargetID = 42
 
     -- ── doWeMove: no camp walk while the forced target is alive ─────────────
-    local savedCfg = package.loaded['modules.config']
-    package.loaded['modules.config'] = { get = function(_, _, d) return d end }
+    local savedCfg = package.loaded['modules.core.config']
+    package.loaded['modules.core.config'] = { get = function(_, _, d) return d end }
     package.loaded['modules.movement'] = nil
     local Movement = require('modules.movement')
     local mstate = {
@@ -231,7 +231,7 @@ function M.run(TH, MockMQ)
     MockMQ.doevents = savedEvents
     MockMQ.delay = savedDelay
     MockMQ.cmdf = savedCmdf
-    package.loaded['modules.config'] = savedCfg
+    package.loaded['modules.core.config'] = savedCfg
     package.loaded['modules.movement'] = nil
     MockMQ.cmd = savedCmd
     for _, m in ipairs(SUBMODULES) do package.loaded[m] = nil end

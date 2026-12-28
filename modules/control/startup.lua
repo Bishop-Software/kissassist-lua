@@ -1,4 +1,4 @@
--- modules/startup.lua
+-- modules/control/startup.lua
 -- Port of Sub StartupCommands (mac:15946) and Sub WinTitle (mac:15258).
 --
 -- [StartupCommands] CommandSize / Command1..N are run once at startup, 0.5 s
@@ -15,8 +15,8 @@
 --  - Other /varset lines go to /togglevariable (mac names, session only).
 --  - A title set by a startup line is applied straight away, not on the next zone.
 local mq     = require('mq')
-local Config = require('modules.config')
-local Utils  = require('modules.utils')
+local Config = require('modules.core.config')
+local Utils  = require('modules.core.utils')
 
 local Startup = {}
 

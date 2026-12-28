@@ -134,7 +134,7 @@ function Holds.heldByCond(quiet)
     -- condition only applies when it exists.
     local c = _state.cond
     if not c or not c.on or not c.expressions or (c.expressions[n] or '') == '' then return false end
-    if not require('modules.cond').eval(n) then return false end
+    if not require('modules.core.cond').eval(n) then return false end
     if not quiet and os.clock() >= holdSpam then
         printf('\ayHolding Pulls Due to Pull Hold Condition.')
         holdSpam = os.clock() + 5

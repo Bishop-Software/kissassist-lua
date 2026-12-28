@@ -7,8 +7,8 @@
 -- Split for testing: snapshot() reads the TLOs, decide() is pure and returns the
 -- commands and messages, doMiscStuff() applies the mac's gate and sends them.
 local mq     = require('mq')
-local Config = require('modules.config')
-local Utils  = require('modules.utils')
+local Config = require('modules.core.config')
+local Utils  = require('modules.core.utils')
 
 local Misc = {}
 

@@ -13,7 +13,7 @@ local Util = require('modules.pull.util')
 
 local Search = {}
 local _state, _utils, _combat, _movement
-local _groupWatch  -- modules/groupwatch.lua, set by Search.setGroupWatch
+local _groupWatch  -- modules/pull/groupwatch.lua, set by Search.setGroupWatch
 local Pull  -- the facade (modules/pull.lua), set by Search.init
 
 local dist2D = Util.dist2D

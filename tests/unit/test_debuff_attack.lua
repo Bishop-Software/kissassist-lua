@@ -8,9 +8,9 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_debuff_attack')
 
     local mq     = require('mq')
-    local Config = require('modules.config')
-    package.loaded['modules.debuff'] = nil
-    local Debuff = require('modules.debuff')
+    local Config = require('modules.core.config')
+    package.loaded['modules.cc.debuff'] = nil
+    local Debuff = require('modules.cc.debuff')
 
     local KILL, ADD = 400, 500
     local st = {
@@ -124,7 +124,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(run(), 'cast 500', 'not attacking: attack left off')
 
     mq.cmd = realCmd
-    package.loaded['modules.debuff'] = nil
+    package.loaded['modules.cc.debuff'] = nil
 end
 
 return M

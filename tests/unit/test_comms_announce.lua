@@ -21,8 +21,8 @@ function M.run(TH, MockMQ)
             return { send = function(_, msg) sent[#sent + 1] = msg end }
         end,
     }
-    package.loaded['modules.comms'] = nil
-    local Comms = require('modules.comms')
+    package.loaded['modules.control.comms'] = nil
+    local Comms = require('modules.control.comms')
 
     local state = { session = { danNetOn = false } }
     local printed = {}
@@ -126,7 +126,7 @@ function M.run(TH, MockMQ)
 
     printf = realPrintf  -- luacheck: ignore 121
     package.loaded['actors']        = nil
-    package.loaded['modules.comms'] = nil
+    package.loaded['modules.control.comms'] = nil
 end
 
 return M

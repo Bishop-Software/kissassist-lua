@@ -1,4 +1,4 @@
--- modules/gothit.lua
+-- modules/movement/gothit.lua
 -- Port of the response in Sub Event_GotHit (mac:11054-11113).
 --
 -- The mac does all of it inside the event handler. Here the handler (events.lua

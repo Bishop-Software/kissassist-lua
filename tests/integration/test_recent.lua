@@ -28,11 +28,11 @@ end
 
 function M.run(mq, State, TH)
     TH.setSuite('test_recent')
-    local Aliases = require('modules.aliases')
-    local Binds   = require('modules.binds')
-    local Startup = require('modules.startup')
+    local Aliases = require('modules.control.aliases')
+    local Binds   = require('modules.control.binds')
+    local Startup = require('modules.control.startup')
     local Cast    = require('modules.cast')
-    local Utils   = require('modules.utils')
+    local Utils   = require('modules.core.utils')
 
     -- ── #317 / #324: aliases ────────────────────────────────────────────────
     local text = readMQIni(mq)

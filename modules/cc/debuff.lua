@@ -1,7 +1,7 @@
 local mq     = require('mq')
-local Helpers = require('modules.helpers')
-local Config = require('modules.config')
-local Avoid  = require('modules.avoid')
+local Helpers = require('modules.core.helpers')
+local Config = require('modules.core.config')
+local Avoid  = require('modules.movement.avoid')
 
 local Debuff = {}
 local _state, _utils, _cast, _healing, _cond, _combat

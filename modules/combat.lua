@@ -5,7 +5,7 @@ local Abilities = require('modules.combat.abilities')
 local Radar     = require('modules.combat.radar')
 local Targeting = require('modules.combat.targeting')
 local Fight     = require('modules.combat.fight')
-local Avoid     = require('modules.avoid')
+local Avoid     = require('modules.movement.avoid')
 
 local Combat = {}
 local _state, _utils, _heal, _movement, _bard, _mez, _debuff, _comms, _charm, _buffs

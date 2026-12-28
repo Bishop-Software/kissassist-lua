@@ -2,7 +2,7 @@
 -- config import). Waits until the old run has ended, then starts it with the same
 -- arguments; MQ refuses a second copy while the first is still running.
 local mq = require('mq')
-local ConfigIO = require('modules.configio')
+local ConfigIO = require('modules.core.configio')
 
 local SCRIPT = 'kissassist-lua'
 

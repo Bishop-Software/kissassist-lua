@@ -91,8 +91,8 @@ function M.run(TH, MockMQ)
 
     -- ---- hold condition ----
     local condResult = true
-    local realCond = package.loaded['modules.cond']
-    package.loaded['modules.cond'] = { eval = function() return condResult end }
+    local realCond = package.loaded['modules.core.cond']
+    package.loaded['modules.core.cond'] = { eval = function() return condResult end }
     Pull.setPullPause('0|0|cond3')
     state.cond = { on = true, expressions = { [3] = '${Me.PctHPs}<50' } }
     TH.assert_true(Pull.heldByCond(), 'condition true: pulls held')
@@ -103,7 +103,7 @@ function M.run(TH, MockMQ)
     TH.assert_false(Pull.heldByCond(), 'conditions off: not held')
     state.cond = { on = true, expressions = {} }
     TH.assert_false(Pull.heldByCond(), 'condition missing: not held')
-    package.loaded['modules.cond'] = realCond
+    package.loaded['modules.core.cond'] = realCond
 
     package.loaded['modules.pull'] = nil
 end

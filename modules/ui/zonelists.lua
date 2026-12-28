@@ -4,12 +4,12 @@
 --
 -- The lists are this zone's MobsToPull, MobsToIgnore, MezImmune, MobsToBurn and
 -- CharmImmune in KissAssist_Info.ini, shared by every character in the zone.
--- Every change goes through /kactl list ... (modules/binds.lua), like the
+-- Every change goes through /kactl list ... (modules/control/binds.lua), like the
 -- commands.
 
 local mq      = require('mq')
 local Control = require('modules.control')
-local Utils   = require('modules.utils')
+local Utils   = require('modules.core.utils')
 
 local ZoneLists = {}
 

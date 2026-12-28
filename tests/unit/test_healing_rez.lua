@@ -6,7 +6,7 @@
 -- them. Previously the port read a nonexistent [Heals] AutoRez key, leaving
 -- autoRezArray empty and the paladin never rezzing.
 --
--- Drives the real Heal.init with a fake modules.config (feeds the Heals array)
+-- Drives the real Heal.init with a fake modules.core.config (feeds the Heals array)
 -- and MockMQ for the Spell/Class TLOs, then asserts the heals-vs-rez partition.
 local M = {}
 
@@ -16,7 +16,7 @@ function M.run(TH, MockMQ)
     -- Borrow the real parseCondArray (config was evicted, so this is fresh/real),
     -- then swap in a fake Config that returns our Heals array and defaults for the
     -- rest. get() always receives a default from init, so unmapped keys are safe.
-    local RealConfig = require('modules.config')
+    local RealConfig = require('modules.core.config')
     local realParseCondArray = RealConfig.parseCondArray
 
     local healsInput = {
@@ -40,7 +40,7 @@ function M.run(TH, MockMQ)
     }
 
     -- Install the fake and evict healing so it re-requires with the fake bound.
-    package.loaded['modules.config']  = FakeConfig
+    package.loaded['modules.core.config']  = FakeConfig
     package.loaded['modules.healing'] = nil
     local Heal = require('modules.healing')
 
@@ -104,7 +104,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(state.heal.singleHealPoint, pointBefore, 'loadList again: same singleHealPoint')
 
     -- Cleanup: evict the fake so later suites re-require the real config/healing.
-    package.loaded['modules.config']  = nil
+    package.loaded['modules.core.config']  = nil
     package.loaded['modules.healing'] = nil
 end
 

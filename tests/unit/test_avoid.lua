@@ -4,7 +4,7 @@
 local T = {}
 
 function T.run(TH, MockMQ)
-    local Avoid = require('modules.avoid')
+    local Avoid = require('modules.movement.avoid')
     local state, mobs, me
     local now = 100
 
@@ -282,7 +282,7 @@ function T.run(TH, MockMQ)
         TH.assert_true(inRange({ meX = -20, doubtX = 65, forced = 8 }), 'fight: a forced target is not held back')
 
         -- /kactl set AvoidOn on save: the config knows the section to write to
-        local Config, Control = require('modules.config'), require('modules.control')
+        local Config, Control = require('modules.core.config'), require('modules.control')
         Control.init(state, Config)
         for _, k in ipairs({ 'AvoidOn', 'AvoidDistance' }) do
             local section, saveKey = Control.sectionOf(k)
@@ -307,7 +307,7 @@ function T.run(TH, MockMQ)
         TH.assert_eq(state.avoid.evadeID, 0, 'evade ends when the mob is gone')
     end)
     package.loaded['modules.combat.fight'] = nil
-    package.loaded['modules.avoid'] = nil  -- later suites get one that isn't wired
+    package.loaded['modules.movement.avoid'] = nil  -- later suites get one that isn't wired
     if not ok then error(err) end
 end
 

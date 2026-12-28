@@ -7,7 +7,7 @@ local M = {}
 
 function M.run(TH, MockMQ)
     TH.setSuite('test_cast_rank')
-    local Utils = require('modules.utils')
+    local Utils = require('modules.core.utils')
 
     local function callable(v) return function() return v end end
 

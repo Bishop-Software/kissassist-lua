@@ -1,4 +1,4 @@
--- modules/avoid.lua — keep away from mobs that kill on contact (#420). Not in the mac.
+-- modules/movement/avoid.lua — keep away from mobs that kill on contact (#420). Not in the mac.
 --
 -- Two ways to run from a mob:
 --   AvoidOn       a mob on this zone's avoid list (AvoidMobs in KissAssist_Info.ini)
@@ -12,8 +12,8 @@
 -- the walk loops, since all of those can hold the main loop for a long time. While it
 -- returns true the caller must stop what it is doing.
 local mq     = require('mq')
-local Config = require('modules.config')
-local Utils  = require('modules.utils')
+local Config = require('modules.core.config')
+local Utils  = require('modules.core.utils')
 
 local Avoid = { clock = os.clock }  -- clock: replaced by the tests
 
