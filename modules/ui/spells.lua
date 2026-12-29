@@ -104,6 +104,7 @@ function SpellsUI.drawBuffs()
     checkbox('Buffs On', s.buffs.buffsOn, function(v)
         set('Buffs', 'BuffsOn', v and (s.buffs.buffGroupPets and 2 or 1) or 0)
     end)
+    Helpers.drawSavedNote(s, s.buffs.buffsOn, 'Buffs', 'BuffsOn')
     if s.buffs.buffsOn then
         -- BuffsOn=2: also buff group members' pets (mac:4579), checked with the
         -- owner over actors (Lua characters) or DanNet (.mac characters).

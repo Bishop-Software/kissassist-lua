@@ -146,6 +146,16 @@ function M.run(TH, MockMQ)
     state.session.iAmMA = true
     Control.set('TargetSwitchingOn', true)
     TH.assert_true(state.combat.targetSwitchingOn, 'TargetSwitchingOn on for the MA')
+    cfg.reset()
+    Control.set('TargetSwitchingOn', true, { section = 'Melee', save = true })
+    TH.assert_eq(#cfg.sets, 1, 'TargetSwitchingOn: the MA saves it')
+    cfg.reset()
+    state.session.iAmMA, state.combat.targetSwitchingOn = false, false
+    Control.set('TargetSwitchingOn', true, { section = 'Melee', save = true })
+    TH.assert_eq(#cfg.sets, 0, 'TargetSwitchingOn: turned on by a non-MA, nothing saved')
+    Control.set('TargetSwitchingOn', false, { section = 'Melee', save = true })
+    TH.assert_eq(#cfg.sets, 1, 'TargetSwitchingOn: a non-MA can save it off')
+    state.session.iAmMA = true
 
     Control.set('MaxRadius', 300)
     TH.assert_eq(state.movement.campRadiusExceed, 500, 'MaxRadius updates campRadiusExceed (+200)')

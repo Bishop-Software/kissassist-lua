@@ -638,6 +638,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.core.configio' },
     },
     {
+        name         = 'test_saved_note',
+        path         = 'tests.unit.test_saved_note',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.core.state', 'modules.control', 'modules.ui.helpers', 'modules.ui.combat' },
+    },
+    {
         name         = 'test_ui_import',
         path         = 'tests.unit.test_ui_import',
         useMock      = true,

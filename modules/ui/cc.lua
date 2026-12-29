@@ -21,6 +21,7 @@ function CC.drawCC()
             ImGui.PushItemWidth(200)
             local newMode, modeChanged = ImGui.Combo('Mode##mezmode', s.mez.on + 1, MEZ_MODE_LABELS)
             if modeChanged then set('Mez', 'MezOn', newMode - 1) end
+            Helpers.drawSavedNote(s, (s.mez.on or 0) ~= 0, 'Mez', 'MezOn')
             ImGui.PopItemWidth()
 
             ImGui.Spacing()
