@@ -66,8 +66,17 @@ function CombatUI.drawMelee()
 
     -- Toggles
     checkbox('Melee', s.combat.meleeOn, function(v) set('Melee', 'MeleeOn', v) end)
+    Helpers.drawSavedNote(s, s.combat.meleeOn, 'Melee', 'MeleeOn')
 
+    -- Control.set keeps it off for a non-MA (mac:8460), so don't offer the click
+    local isMA = s.session.iAmMA
+    if not isMA then ImGui.BeginDisabled() end
     checkbox('Auto-Acquire Targets', s.combat.targetSwitchingOn, function(v) set('Melee', 'TargetSwitchingOn', v) end)
+    if not isMA then
+        ImGui.EndDisabled()
+        ImGui.SameLine()
+        ImGui.TextDisabled('(main assist only)')
+    end
 
     checkbox('Manual Target Swapping', s.combat.manualTargetMode, function(v)
         set('Melee', 'ManualTargetMode', v)
@@ -309,6 +318,7 @@ function CombatUI.drawDebuffs()
     local debuffOnIdx = (s.debuff.on or 0) + 1
     local newDebuffOnIdx, debuffOnChanged = ImGui.Combo('Debuff##debuffon', debuffOnIdx, DEBUFF_ON_LABELS)
     if debuffOnChanged then set('Debuff', 'DebuffOn', newDebuffOnIdx - 1) end
+    Helpers.drawSavedNote(s, (s.debuff.on or 0) ~= 0, 'Debuff', 'DebuffOn')
 
     ImGui.Spacing()
     ImGui.Separator()
@@ -399,6 +409,7 @@ function CombatUI.drawDPS()
             .. '  global spell cooldown so it keeps strict priority order (DPSOn=2).')
     end
     if modeChanged then set('DPS', 'DPSOn', newMode - 1) end
+    Helpers.drawSavedNote(s, s.combat.dpsOn, 'DPS', 'DPSOn')
 
     ImGui.Spacing()
     intInput('DPS Skip %',   s.combat.dpsSkip,     0,  100, 'DPS', 'DPSSkip')

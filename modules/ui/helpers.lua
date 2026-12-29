@@ -39,6 +39,22 @@ function Helpers.setText(section, key, text)
     return Control.set(key, text, { section = section, save = true, text = true })
 end
 
+-- The controls show what is active now. When a setting is off for the session but on
+-- in the config (the manual role turns most of them off), say so next to it; nil when
+-- the two agree.
+function Helpers.savedNote(role, on, saved)
+    if on or not tostring(saved or ''):match('^%s*[1-9]') then return nil end
+    return role == 'manual' and '(saved as on; the manual role turns it off)' or '(saved as on; off for now)'
+end
+
+-- Draws savedNote beside the control just drawn.
+function Helpers.drawSavedNote(state, on, section, key)
+    local note = Helpers.savedNote(state.session.role, on, Config.get(section, key, '0'))
+    if not note then return end
+    ImGui.SameLine()
+    ImGui.TextDisabled(note)
+end
+
 -- Same for the few runtime-only settings the GUI never saved (PullHold).
 function Helpers.setRuntime(key, value)
     return Control.set(key, value)

@@ -329,6 +329,8 @@ function Control.set(name, value, opts)
     local old = tbl[field]
     local newValue, on = convertValue(old, field, value, opts.text)
     tbl[field] = newValue
+    -- Turned on by a non-MA: it stays off (sideEffects), so the saved value is left alone
+    if field == 'targetSwitchingOn' and on and not _state.session.iAmMA then save = false end
     if save then _config.set(opts.section, name, iniText(value, newValue, on)) end
     sideEffects(tbl, field, on, opts.who, save, value)
     if save then _config.save() end

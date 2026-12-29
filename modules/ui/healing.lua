@@ -63,6 +63,7 @@ function HealingUI.drawHealThresholds()
             .. 'Modes 1-3 only differ for classes that can heal others.')
     end
     if healsChanged then set('Heals', 'HealsOn', healsMode - 1) end
+    Helpers.drawSavedNote(s, (tonumber(s.heal.healsOn) or 0) ~= 0, 'Heals', 'HealsOn')
 
     checkbox('Rez Guild/Fellowship', s.heal.rezGuildFellowship ~= false, function(v) set('Heals', 'RezGuildFellowship', v) end)
     if ImGui.IsItemHovered() then
