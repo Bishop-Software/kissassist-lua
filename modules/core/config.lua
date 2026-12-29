@@ -608,7 +608,14 @@ end
 -- Keep the Config.get fallbacks in the modules in step with these.
 function Config.defaultCfg()
     local function emptyArr(n) local t = {} for i = 1, n do t[i] = 'null' end return t end
-    local isRogue = (mq.TLO.Me.Class.ShortName() or '') == 'ROG'
+    -- Settings whose mac default depends on the class
+    local class = mq.TLO.Me.Class.ShortName() or ''
+    local function isAny(list)
+        return class ~= '' and (' ' .. list .. ' '):find(' ' .. class .. ' ', 1, true) ~= nil
+    end
+    local melee     = isAny('BST BER MNK PAL RNG ROG SHD WAR') and '1' or '0'  -- mac:14677
+    local aggroSize = isAny('SHD WAR PAL') and 10 or 5                         -- mac:14742
+    local healsSize = isAny('CLR SHM DRU PAL') and 15 or 5                     -- mac:14763
     return {
         General = {
             KissAssistVer    = Config.VERSION,
@@ -637,10 +644,10 @@ function Config.defaultCfg()
             LoadSpellSet = '0', SpellSetName = 'KissAssist',
         },
         Melee = {
-            AssistAt = '95', MeleeOn = '1', FaceMobOn = '1', MeleeDistance = '75',
+            AssistAt = '95', MeleeOn = melee, FaceMobOn = '1', MeleeDistance = '75',
             StickHow = 'snaproll', AutoFireOn = '0', UseMQ2Melee = '0',
             TargetSwitchingOn = '0', ManualTargetMode = '0',
-            AutoHide = isRogue and '1' or '0',  -- rogues only (mac:14689)
+            AutoHide = isAny('ROG') and '1' or '0',  -- rogues only (mac:14688)
             MeleeTwistOn = '0',
         },
         DPS = {
@@ -655,9 +662,9 @@ function Config.defaultCfg()
             PowerSource = '', Buffs = emptyArr(20),
         },
         Heals = {
-            HealsOn = '0', HealsSize = '5', HealInterval = '0', AutoRezOn = '0',
+            HealsOn = '0', HealsSize = tostring(healsSize), HealInterval = '0', AutoRezOn = '0',
             XTarHeal = '0', XTarHealList = '', HealGroupPetsOn = '0',
-            RezMeLast = '0', RezGuildFellowship = '1', Heals = emptyArr(5),
+            RezMeLast = '0', RezGuildFellowship = '1', Heals = emptyArr(healsSize),
         },
         Cures = {
             CuresOn = '0', CuresSize = '5', Cures = emptyArr(5),
@@ -684,7 +691,7 @@ function Config.defaultCfg()
             BurnOn = '1', BurnAllNamed = '0', UseTribute = '0', BurnSize = '15', Burn = emptyArr(15),
         },
         Aggro = {
-            AggroOn = '0', AggroSize = '5', Aggro = emptyArr(5),
+            AggroOn = '0', AggroSize = tostring(aggroSize), Aggro = emptyArr(aggroSize),
         },
         GoM = {
             GoMSize = '3', GoMSpell = emptyArr(3),
