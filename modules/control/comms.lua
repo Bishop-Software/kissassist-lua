@@ -165,6 +165,10 @@ local function onMessage(message)
         local spawnID = tonumber(data.spawnID) or 0
         if spawnID ~= 0 then require('modules.buffs').memberDied(spawnID) end
 
+    elseif msgType == 'MEZZED' then
+        -- A mob the sender mezzed: AEs near it are held (#444)
+        require('modules.cc.mezlist').receive(data)
+
     elseif msgType == 'PETBUFFQ' then
         -- A buffer with BuffsOn=2 asks about my pet (Buffs._groupPetTargetActor).
         -- Only TLO reads, so it's fine to answer straight from the actor callback.

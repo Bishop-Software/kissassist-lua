@@ -201,6 +201,8 @@ local function castTap(spell)
     local range = tonumber(sp.Range()) or 0
     if range == 0 then range = 100 end
     if (mob.Distance() or 9999) > range then return false end
+    -- An AE tap would wake a mezzed mob: try the next entry (#444)
+    if require('modules.cc.mezlist').wouldWake(spell, mobID) then return false end
 
     _utils.debug('heals', 'castTap: %s on id %d', spell, mobID)
     local result = _cast.castWhat(spell, mobID, 'SingleHeal')

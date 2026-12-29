@@ -358,6 +358,7 @@ function Config.readIniToCfg(iniFile)
         AEOn     = r('AE','AEOn'),
         AESize   = aeSize,
         AERadius = r('AE','AERadius'),
+        AESkipMezzed = r('AE','AESkipMezzed'),
         AE       = ra('AE','AE', aeSize),
     }
 
@@ -689,7 +690,7 @@ function Config.defaultCfg()
             GoMSize = '3', GoMSpell = emptyArr(3),
         },
         AE = {
-            AEOn = '0', AESize = '10', AERadius = '50', AE = emptyArr(10),
+            AEOn = '0', AESize = '10', AERadius = '50', AESkipMezzed = '1', AE = emptyArr(10),
         },
         Pull = {
             PullWith = 'Melee', PullRange = '15', PullMeleeStick = '0', MaxRadius = '350', MaxZRange = '50',

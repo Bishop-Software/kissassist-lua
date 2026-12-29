@@ -1,5 +1,6 @@
 local mq     = require('mq')
 local Helpers = require('modules.core.helpers')
+local MezList = require('modules.cc.mezlist')
 local Config = require('modules.core.config')
 
 local Mez = {}
@@ -350,6 +351,7 @@ local function stillMezzed(mobID, slotIndex, spell, dur)
     local left = mezSecondsLeft(mobID, spell)
     if left <= dur * 0.10 then return false end
     _state.timers['mezTimer' .. slotIndex] = mq.gettime() + math.floor(left * 1000 * 85 / 100)
+    MezList.share(mobID, left)
     _utils.debug('mez', 'mezMobs: ID:%d still mezzed, %ds left', mobID, left)
     return true
 end
@@ -380,6 +382,7 @@ local function checkAndMez(mobID, slotIndex)
         setMezCount(slotIndex, mobID, 1)  -- mac:7509
         return
     end
+    MezList.share(mobID, 0)  -- awake, or about to be
 
     if mq.TLO.Me.Invis() then mq.cmd('/makemevisible') end
     if _state.terminate then return end
@@ -404,6 +407,7 @@ local function checkAndMez(mobID, slotIndex)
 
         if result == 'CAST_SUCCESS' then
             _state.timers['mezTimer' .. slotIndex] = mq.gettime() + math.floor(dur * 1000 * 90 / 100)
+            MezList.share(mobID, dur)  -- the others hold their AEs (#444)
             landed()
             return
         elseif result == 'CAST_IMMUNE' then

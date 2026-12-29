@@ -73,6 +73,13 @@ function M.run(TH, MockMQ)
     TH.assert_eq(check(40), 'Big Tap>7:SingleHeal Small Tap>7:SingleHeal', 'a tap that is not ready: the next one is tried')
     results['Big Tap'] = nil
 
+    -- An AE tap that would wake a mezzed mob (#444): the next entry is tried
+    local MezList = require('modules.cc.mezlist')
+    local realWake = MezList.wouldWake
+    MezList.wouldWake = function(spell, id) return spell == 'Big Tap' and id == 7 end
+    TH.assert_eq(check(40), 'Small Tap>7:SingleHeal', 'a tap that would wake a mezzed mob: the next one')
+    MezList.wouldWake = realWake
+
     state.combat.combatStart = false
     TH.assert_eq(check(40), '', 'not fighting: no tap')
     state.combat.combatStart = true

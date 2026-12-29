@@ -645,6 +645,11 @@ function CombatUI.drawAE()
     local s = _state
 
     checkbox('AE On', s.combat.aeOn, function(v) set('AE', 'AEOn', v) end)
+    ImGui.SameLine()
+    checkbox('Hold AE near mezzed mobs', s.combat.aeSkipMezzed, function(v) set('AE', 'AESkipMezzed', v) end)
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Skip an AE (and an AE tap in the Heals list) that would hit a mob\nanother KissAssist character has mezzed')
+    end
 
     ImGui.Spacing()
     intInput('AE Radius', s.combat.aeRadius, 10, 500, 'AE', 'AERadius')

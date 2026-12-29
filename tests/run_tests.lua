@@ -463,6 +463,13 @@ local unitTests = {
         clearModules = { 'modules.roles', 'modules.core.config' },
     },
     {
+        name         = 'test_mezlist',
+        path         = 'tests.unit.test_mezlist',
+        useMock      = true,
+        clearModules = { 'modules.cc.mezlist', 'modules.cc.mez', 'modules.combat.abilities',
+                         'modules.combat.util', 'modules.core.config' },
+    },
+    {
         name         = 'test_mez_immune',
         path         = 'tests.unit.test_mez_immune',
         useMock      = true,

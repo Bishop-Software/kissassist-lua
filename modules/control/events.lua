@@ -238,6 +238,7 @@ local function onMezBroke(_, mob, breaker)
     utils.debug('mez', 'MezBroke: %s by %s', tostring(mob), tostring(breaker))
     state.combat.eventFlag = true
     state.mez.broke        = true
+    require('modules.cc.mezlist').broke(mob)
     if state.mez.on == 0 then return end
     -- Clear the per-slot timer so the awoken mob can be immediately re-mezzed (mac:8166,8180)
     -- Names compared without case, as the mac's .Equal: the message starts with
