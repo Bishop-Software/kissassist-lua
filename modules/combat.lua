@@ -140,6 +140,7 @@ function Combat.combatReset(sFlag, calledFrom)
     _state.combat.validTarget     = false
     _state.combat.combatStart     = false
     _state.pull.pulled            = false
+    _state.combat.namedCheck      = false  -- the next named gets its own burn (mac:2236)
     -- Bard: reset dpsTwisting so next doBardStuff tick transitions back to OOC medley.
     if _bard and _state.session.iAmABard then _state.bard.dpsTwisting = false end
 
