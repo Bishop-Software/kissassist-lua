@@ -574,6 +574,12 @@ local unitTests = {
         clearModules = { 'modules.movement', 'modules.core.config', 'modules.cast' },
     },
     {
+        name         = 'test_walk_to_gone_mob',
+        path         = 'tests.unit.test_walk_to_gone_mob',
+        useMock      = true,
+        clearModules = { 'modules.movement', 'modules.movement.avoid', 'modules.core.config' },
+    },
+    {
         name         = 'test_camp_off_walk',
         path         = 'tests.unit.test_camp_off_walk',
         useMock      = true,
