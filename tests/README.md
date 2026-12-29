@@ -80,6 +80,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_avoid.lua` | Avoid list and `/kactl evade` (#420): which spot is run to, trigger and release distances, name matching, AvoidOn off, pause/hold/death, `/stopcast` (not for a bard), another direction when stuck, MQ2Melee off and on again, no melee on a listed mob, going back to the fight after a run and waiting while the listed mob is near it, evade ending |
 | `unit/test_walk_to_gone_mob.lua` | The walk to a mob (`Movement.checkStick`) ends when the mob dies or vanishes, and goes on while it is alive |
 | `unit/test_camp_off_walk.lua` | ReturnToCamp off stops a walk back already under way (#370): `Movement.campOffStopsWalk`; the non-puller and puller nav walk backs stop the nav with no final moveto; a forced return (forceFlag 1) and a walk back with camp on still reach the final approach |
+| `unit/test_clear_dead.lua` | After a rez the character stops counting as dead, also in `manual` and with DPS and melee off |
 | `unit/test_named_burn.lua` | Each named gets its own burn: combat reset clears the flag set by the last one |
 | `unit/test_abilities.lua` | Which mobs start a named burn (`BurnAllNamed` 1 / 2, the burn list, UseSpawnMaster), the druid / wizard group escape, rogue auto-hide, and the AE list: its check for mobs that aren't on XTarget, and going on to the next entry when one can't be cast |
 | `unit/test_aliases.lua` | Tests Aliases.parse and Aliases.sync (mac LoadAliases, mac:16565-16645) |

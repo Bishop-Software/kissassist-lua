@@ -403,6 +403,16 @@ function Combat.tankBetweenFights()
     if _buffs and _state.buffs.buffsOn then _buffs.checkEnduranceBuffs() end
 end
 
+-- Clear iAmDead once back alive: resurrection sickness is up, or no corpse is left
+-- (mac:489). In every role and mode: the mac only gets here with DPS or melee on, and
+-- a manual character or a healer with both off would stay dead until it zoned.
+local function clearDead()
+    if not _state.session.iAmDead or mq.TLO.Me.Hovering() then return end
+    local sick    = (mq.TLO.Me.Buff('Resurrection Sickness').ID() or 0) ~= 0
+    local corpses = mq.TLO.SpawnCount('pccorpse ' .. (mq.TLO.Me.CleanName() or ''))() or 0
+    if sick or corpses == 0 then _state.session.iAmDead = false end
+end
+
 -- Mirrors Sub CheckForCombat (kissassist.mac:484).
 -- Called from the main loop each tick when dpsOn or meleeOn.
 -- skipCombat: 0=full combat path, 1=healer/no-DPS mode (cures/heals only, no melee)
@@ -412,6 +422,7 @@ function Combat.checkForCombat(skipCombat, fromWhere, waitTime)
     fromWhere  = fromWhere  or 'main'
     waitTime   = waitTime   or 0
 
+    clearDead()
     if _state.session.role == 'manual' then return end
     if _state.session.paused then return end  -- soft pause (#353)
 
@@ -425,17 +436,6 @@ function Combat.checkForCombat(skipCombat, fromWhere, waitTime)
     end
 
     if skipCombat == 0 then
-        -- Clear iAmDead once resurrection sickness fades and corpse despawns (mac:489)
-        if _state.session.iAmDead then
-            local sickBuff  = mq.TLO.Me.Buff('Resurrection Sickness')
-            local hasSick   = sickBuff and (sickBuff.ID() or 0) ~= 0
-            local myName    = mq.TLO.Me.CleanName() or ''
-            local corpseCount = mq.TLO.SpawnCount('pccorpse ' .. myName)() or 0
-            if hasSick or corpseCount == 0 then
-                _state.session.iAmDead = false
-            end
-        end
-
         Combat.mobRadar('los', _state.combat.meleeDistance)
 
         if _movement then _movement.doWeChase() end
