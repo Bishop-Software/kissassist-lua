@@ -52,7 +52,7 @@ function M.run(TH, MockMQ)
         { 'CharmMaxLevel', 'charm', 'maxLevel' },   { 'CharmOn', 'charm', 'on' },
         { 'CharmKeep', 'charm', 'keep' },           { 'AssistAt', 'combat', 'assistAt' },
         { 'MeleeDistance', 'combat', 'meleeDistance' }, { 'DPSSkip', 'combat', 'dpsSkip' },
-        { 'DPSInterval', 'combat', 'dpsInterval' }, { 'AERadius', 'combat', 'aeRadius' },
+        { 'DPSInterval', 'combat', 'dpsInterval' }, { 'AERadius', 'combat', 'aeRadius' }, { 'AESkipMezzed', 'combat', 'aeSkipMezzed' },
         { 'MeleeOn', 'combat', 'meleeOn' },         { 'TargetSwitchingOn', 'combat', 'targetSwitchingOn' },
         { 'AutoFireOn', 'combat', 'autoFireOn' },   { 'AutoHide', 'misc', 'autoHide' },
         { 'AggroOn', 'combat', 'aggroOn' },         { 'BurnOn', 'combat', 'burnOn' },

@@ -261,6 +261,7 @@ function Settings.load(state, utils)
     _state.combat.aggroOn  = Config.get('Aggro', 'AggroOn', '0') == '1'
     _state.combat.aeOn     = Config.get('AE', 'AEOn',     '0') == '1'
     _state.combat.aeRadius = tonumber(Config.get('AE', 'AERadius', '50')) or 50
+    _state.combat.aeSkipMezzed = Config.get('AE', 'AESkipMezzed', '1') ~= '0'
     for _, section in ipairs(Settings.LISTS) do Settings.loadList(_state, section) end
 
     -- Pet combat config

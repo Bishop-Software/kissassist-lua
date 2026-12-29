@@ -126,6 +126,7 @@ local State = {
         aggroOn            = false,
         aeOn               = false,
         aeRadius           = 50,
+        aeSkipMezzed       = true,   -- hold AEs that would wake a mezzed mob (#444)
         aeArray            = {},
         slotTimers         = {},   -- per-DPS-slot os.clock() expiry (0=expired); mac ABTimer/DPSTimer
         dpsImmune          = {},   -- [mobID][spellName] = true: DPS spells the mob was immune to

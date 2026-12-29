@@ -5,6 +5,7 @@
 local mq     = require('mq')
 local Config = require('modules.core.config')
 local Util   = require('modules.combat.util')
+local MezList = require('modules.cc.mezlist')
 
 local Abilities = {}
 local _state, _utils, _cast, _cond, _mez
@@ -301,6 +302,10 @@ local function aeCheck()
 
     local mobCountTemp = mq.TLO.SpawnCount(
         'npc xtarhater targetable los radius ' .. aeRadius .. ' zradius 50 noalert 3')() or 0
+    -- Mezzed mobs aren't part of the fight (#444)
+    if s.combat.aeSkipMezzed then
+        mobCountTemp = mobCountTemp - MezList.near(mq.TLO.Me.X() or 0, mq.TLO.Me.Y() or 0, aeRadius)
+    end
     if mobCountTemp <= 0 then return end
 
     local aeRaw  = Config.get('AE', 'AE', nil) or {}
@@ -348,6 +353,7 @@ local function aeCheck()
             targetID = s.combat.myTargetID ~= 0 and s.combat.myTargetID or nil
         end
         if not targetID or targetID == 0 then goto ae_next end
+        if MezList.wouldWake(spell, targetID) then goto ae_next end
 
         -- Safety check for AE casts: skip if it would pull more mobs than are on XTarget
         if tgt ~= 'SINGLE' then
