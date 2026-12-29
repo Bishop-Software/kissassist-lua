@@ -76,6 +76,7 @@ function M.run(TH, MockMQ)
     -- An AE tap that would wake a mezzed mob (#444): the next entry is tried
     local MezList = require('modules.cc.mezlist')
     local realWake = MezList.wouldWake
+    ---@diagnostic disable-next-line: duplicate-set-field
     MezList.wouldWake = function(spell, id) return spell == 'Big Tap' and id == 7 end
     TH.assert_eq(check(40), 'Small Tap>7:SingleHeal', 'a tap that would wake a mezzed mob: the next one')
     MezList.wouldWake = realWake
