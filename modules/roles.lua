@@ -43,7 +43,7 @@ end
 function Roles.spellAvailable(spell)
     if mq.TLO.Me.AltAbility(spell)() then return true end
     if (mq.TLO.FindItem('=' .. spell).ID() or 0) > 0 then return true end
-    return mq.TLO.Me.Book(spell)() ~= nil
+    return _utils.bookSlot(spell) ~= nil
 end
 
 -- Pet guard when it's within CampRadius of camp, else follow (mac:8786-8787).

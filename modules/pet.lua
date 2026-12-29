@@ -163,7 +163,7 @@ function Pet.doPetStuff()
                 printf('\awI have a suspended pet, summoning it now!')
                 petStateCheck()
             end
-            local inBook = (mq.TLO.Me.Book(petSpell)() or 0) > 0
+            local inBook = _utils.bookSlot(petSpell) ~= nil
             if s.pet.totCount < 2 and not s.pet.suspendState and not s.pet.activeState
                and inBook and petMana <= myMana then
                 local deadline = mq.gettime() + 60000
@@ -191,7 +191,7 @@ function Pet.doPetStuff()
             end
         else
             -- Normal summon (mac:5307-5328)
-            local inBook = (mq.TLO.Me.Book(petSpell)() or 0) > 0
+            local inBook = _utils.bookSlot(petSpell) ~= nil
             if inBook and petMana <= myMana then
                 local deadline = mq.gettime() + 60000
                 while mq.gettime() < deadline do
@@ -656,7 +656,7 @@ function Pet.petToys(petName)
             end
         end
 
-        local spellInBook = (mq.TLO.Me.Book(petToySpell)() or 0) > 0
+        local spellInBook = _utils.bookSlot(petToySpell) ~= nil
         local invItem     = petToySpell == 'inventory'
                             and (mq.TLO.FindItemCount('=' .. secondPart)() or 0) > 0
 

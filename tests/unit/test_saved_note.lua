@@ -54,6 +54,7 @@ function M.run(TH, MockMQ)
         CombatUI.drawMelee()
     end
     local ok, err = pcall(function()
+        require('modules.roles').init(state, {}, {}, {}, {}, {})
         CombatUI.init(state)
         frame('manual', false, false, 'Auto-Acquire Targets')
         yes(notes[MANUAL], 'panel: melee off in manual, saved on, says so')

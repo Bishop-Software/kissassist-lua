@@ -244,6 +244,14 @@ function Utils.resolveSpellRank(name)
     return name
 end
 
+-- Spellbook slot of a spell written with or without its rank, nil when it isn't in the
+-- book. Me.Book needs the exact ranked name, so a config entry of 'Spirit of Siver'
+-- isn't found by it when the character has 'Spirit of Siver Rk. III'.
+function Utils.bookSlot(name)
+    local slot = mq.TLO.Me.Book(Utils.resolveSpellRank(name))()
+    return slot ~= 0 and slot or nil
+end
+
 -- Resolve a castWhat name to the rank the character owns. Unlike resolveSpellRank,
 -- this also matches a memorized gem and a combat ability: discs are not in the
 -- spellbook, and Me.CombatAbility needs the exact ranked name, so a config entry

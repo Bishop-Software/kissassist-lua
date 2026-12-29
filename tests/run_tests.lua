@@ -638,6 +638,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.core.configio' },
     },
     {
+        name         = 'test_spell_ranks',
+        path         = 'tests.unit.test_spell_ranks',
+        useMock      = true,
+        clearModules = { 'modules.core.utils', 'modules.core.config', 'modules.buffs', 'modules.pet', 'modules.roles' },
+    },
+    {
         name         = 'test_event_args',
         path         = 'tests.unit.test_event_args',
         useMock      = true,

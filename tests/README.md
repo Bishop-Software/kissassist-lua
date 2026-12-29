@@ -123,6 +123,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_tank_combat.lua` | A tank between fights, and an offtank taking over (#333) |
 | `unit/test_weave.lua` | `\|weave` DPS entries (#296) |
 | `unit/test_configio.lua` | `/kactl import` (#198): sources, section choice, merge, the condition check, missing abilities, backup, no saving over the import, undo, the restart line |
+| `unit/test_spell_ranks.lua` | Spells written without their rank are found in the spellbook: `Utils.bookSlot`, pet buffs, the mez debuff spell |
 | `unit/test_event_args.lua` | Chat events: "You have entered" lines that are not zoning are skipped, the take-hold check reads the line, and no handler reads a capture its pattern does not have |
 | `unit/test_saved_note.lua` | Combat tab Melee panel, drawn with a stand-in ImGui: the note beside a setting that is off now but saved as on, and Auto-Acquire Targets locked for a non-MA |
 | `unit/test_ui_import.lua` | Import tab (#198), drawn with a stand-in ImGui: picking a character, section ticks, preview, when Import is allowed, undo's confirmation, the commands it queues |
