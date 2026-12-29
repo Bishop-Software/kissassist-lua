@@ -637,6 +637,13 @@ function Movement.checkStick(flag, useAttack)
                 while os.clock() < navExp do
                     if sess.paused then break end
                     if Avoid.tick() then return end
+                    -- Died or vanished on the way: nothing to walk to or attack.
+                    -- Looked up again each time; not in the mac, whose limit is 3s.
+                    local now = mq.TLO.Spawn('id ' .. myID)
+                    if (now.ID() or 0) == 0 or (now.Type() or ''):lower() == 'corpse' then
+                        if mq.TLO.Navigation.Active() then mq.cmd('/squelch /nav stop') end
+                        return
+                    end
                     if not mq.TLO.Navigation.Active() then
                         mq.cmdf('/squelch /nav id %d dist=%d log=off', myID, _dist)
                     end
