@@ -258,7 +258,7 @@ local function mezMobsAE(aeTargetID)
 
     if not isBard and not isEnc then return end
 
-    local inBook = mq.TLO.Me.Book(spell)()
+    local inBook = _utils.bookSlot(spell)
     local hasAA  = mq.TLO.Me.AltAbility(spell)()
     _utils.debug('mez', 'mezMobsAE: inBook=%s hasAA=%s', tostring(inBook), tostring(hasAA))
     if not hasAA and not inBook then

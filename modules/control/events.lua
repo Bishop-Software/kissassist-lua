@@ -470,7 +470,7 @@ local function onKABegCheck(_, who, what, _)
             if entry:find('|alias|' .. what, 1, true) then
                 local buffToCast = entry:match('^([^|]*)') or entry
                 if buffToCast == '' then goto bcxcontinue end
-                if not mq.TLO.Me.Book(buffToCast)() and (mq.TLO.Me.AltAbility(buffToCast).ID() or 0) == 0 then
+                if not utils.bookSlot(buffToCast) and (mq.TLO.Me.AltAbility(buffToCast).ID() or 0) == 0 then
                     goto bcxcontinue
                 end
 

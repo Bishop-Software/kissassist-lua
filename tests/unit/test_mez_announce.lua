@@ -23,7 +23,8 @@ function M.run(TH, MockMQ)
     }
     local msgs, results, casts = {}, {}, 0
     local comms = { announce = function(msg, color) msgs[#msgs + 1] = (color or '?') .. ' ' .. msg end }
-    Mez.init(st, { debug = function() end, zoneIniGet = function() return nil end }, {
+    Mez.init(st, { debug = function() end, zoneIniGet = function() return nil end,
+        bookSlot = require('modules.core.utils').bookSlot }, {
         castWhat = function()
             casts = casts + 1
             return table.remove(results, 1) or 'CAST_SUCCESS'
@@ -177,7 +178,8 @@ function M.run(TH, MockMQ)
     -- ── No Comms (tests, early start): falls back to a local line ───────────
     package.loaded['modules.cc.mez'] = nil
     Mez = require('modules.cc.mez')
-    Mez.init(st, { debug = function() end, zoneIniGet = function() return nil end }, {
+    Mez.init(st, { debug = function() end, zoneIniGet = function() return nil end,
+        bookSlot = require('modules.core.utils').bookSlot }, {
         castWhat = function() return 'CAST_SUCCESS' end,
         bardOffMezTarget = function() end,
     }, nil, nil)

@@ -82,7 +82,7 @@ function M.run(TH, MockMQ)
         },
     }
     MockMQ.reset()
-    Events.register(estate, { debug = function() end }, {}, {}, nil)
+    Events.register(estate, { debug = function() end, bookSlot = require('modules.core.utils').bookSlot }, {}, {}, nil)
     MockMQ.set('TLO.Me.CleanName', 'Druid')
     MockMQ.set('TLO.Me.ID', 100)
     MockMQ.set('TLO.Spawn', function()

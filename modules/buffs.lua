@@ -1439,7 +1439,7 @@ function Buffs.checkBegforBuffs()
         -- Determine spell type (mac:13222-13228)
         local spellType = 'self'
         if buffToCast ~= '' then
-            if mq.TLO.Me.Book(buffToCast)() then
+            if _utils.bookSlot(buffToCast) then
                 spellType = mq.TLO.Spell(buffToCast).TargetType() or 'self'
             elseif (mq.TLO.Me.AltAbility(buffToCast).ID() or 0) ~= 0 then
                 local aaSpell = mq.TLO.Me.AltAbility(buffToCast).Spell
@@ -1513,7 +1513,7 @@ function Buffs.checkPetBuffs()
 
         local foundPetBuff = false
 
-        if mq.TLO.Me.Book(part1)() or (mq.TLO.Me.AltAbility(part1).ID() or 0) ~= 0 then
+        if _utils.bookSlot(part1) or (mq.TLO.Me.AltAbility(part1).ID() or 0) ~= 0 then
             for j = 1, 50 do
                 if (mq.TLO.Me.PetBuff(j).Name() or ''):find(pTempBuff, 1, true) then
                     foundPetBuff = true

@@ -13,6 +13,7 @@ function M.run(TH, MockMQ)
     local ini = {}
     local utils = {
         debug      = function() end,
+        bookSlot   = require('modules.core.utils').bookSlot,
         zoneIniGet = function(_file, _zone, key) return ini[key] end,
     }
     local function newState()
