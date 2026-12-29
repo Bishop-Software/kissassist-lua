@@ -189,6 +189,12 @@ local unitTests = {
         clearModules = { 'modules.buffs', 'modules.core.config', 'modules.control.comms', 'modules.control.events' },
     },
     {
+        name         = 'test_rebuff_worn_off',
+        path         = 'tests.unit.test_rebuff_worn_off',
+        useMock      = true,
+        clearModules = { 'modules.buffs', 'modules.core.config', 'modules.control.comms', 'modules.control.events' },
+    },
+    {
         name         = 'test_memmyspells_bard',
         path         = 'tests.unit.test_memmyspells_bard',
         useMock      = true,

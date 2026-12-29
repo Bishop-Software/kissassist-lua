@@ -714,6 +714,45 @@ function Buffs.memberDied(spawnID)
     _utils.debug('buffs', 'memberDied: cleared buff timers for group slot %d', slot)
 end
 
+local function noRank(name) return (name:gsub('%s+Rk%.%s*%a+%s*$', '')):lower() end
+
+-- One of my buffs wore off a group member early (WornOff event, mac:12241-12290): clear
+-- that member's timer on the entries that give it, so the next pass rebuffs them. The
+-- game names the rank and the entry may not, so ranks are ignored. Returns true when an
+-- entry matched. Called from an event: no mq.delay in here.
+function Buffs.woreOff(spell, target)
+    local b = _state.buffs
+    if not b.rebuffOn then return false end
+    local slot
+    for j = 1, (mq.TLO.Group.Members() or 0) do
+        if mq.TLO.Group.Member(j).Name() == target then slot = j break end
+    end
+    if not slot then return false end
+
+    local wanted, matched = noRank(spell), false
+    for i, entry in ipairs(b.buffsArray) do
+        for part in ((entry and entry.name or '') .. '|'):gmatch('([^|]*)|') do
+            if noRank(part) == wanted then
+                matched = true
+                local timers = b.slotTimers[i]
+                if timers then timers[slot], timers[0] = 0, 0 end
+                break
+            end
+        end
+    end
+    if not matched then return false end
+
+    -- Their last buff list still has it, which would time them again.
+    for name in pairs(b.memberBuffs[mq.TLO.Group.Member(slot).ID() or 0] or {}) do
+        if noRank(name) == wanted then b.memberBuffs[mq.TLO.Group.Member(slot).ID()][name] = nil end
+    end
+    -- A group spell is skipped while I have it myself, unless forced.
+    if (mq.TLO.Spell(spell).TargetType() or ''):lower():find('^group') then b.forceBuffs = true end
+    _state.timers.readBuffs = 0
+    _utils.debug('buffs', 'woreOff: %s on group slot %d, timer cleared', spell, slot)
+    return true
+end
+
 -- Buff Now: drop the rebuff timers of everyone whose buffs can be checked, so the
 -- pass goes by the buffs they really have. A timer runs for the buff's full duration
 -- even if the buff was lost early. That's me, and members with a fresh buff list

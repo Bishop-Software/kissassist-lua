@@ -118,6 +118,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_pull_on_return.lua` | #231: PullOnReturn - after a failed pull, look for another mob on the way back to camp (mac:10609 FindMobOnReturn) |
 | `unit/test_pull_puller_role.lua` | #276: puller / pullertank / pullerpettank role setup from CheckRoles (mac:8688-8734, 8803-8826), and StickHow resolution by role (mac:8659-8743, 8840, 16362-16373) |
 | `unit/test_pull_ranged_swap.lua` | Bow\|Arrow pulls swap the pull bow and ammo into the ranged/ammo slots and put the startup items back afterwards (mac PullWithRanged RSwitch 0 / 2) |
+| `unit/test_rebuff_worn_off.lua` | A buff that wears off a group member early clears that member's rebuff timer, only for that buff, and only with RebuffOn |
 | `unit/test_rebuff_after_death.lua` | Buffs lost to a death are cast again instead of waiting out their old timers |
 | `unit/test_roles.lua` | Role setup and `/switchma` role switching (#322) |
 | `unit/test_startup.lua` | `[StartupCommands]` and WinTitle (#318) |

@@ -401,12 +401,13 @@ local function onWornOff(_, spell, target)
     state.combat.eventFlag = true
     if not spell or not target then return end
     if target == Helpers.ownName(mq.TLO.Me.Name()) then return end
-    if state.combat.aggroTargetID ~= '' then return end
-    if state.session.iAmABard then return end
-    if spell:find('promised') then return end
-    state.buffs.forceBuffs = true
-    state.timers.readBuffs  = 0
-    if _comms then _comms.broadcastBuffState() end
+    if spell:lower():find('promised', 1, true) then return end
+    -- Bards too, unlike the mac: only buffs in [Buffs] count, and songs are in the medley.
+    -- In a fight too, unlike the mac: the timer is cleared now and the buff pass, which
+    -- waits for the fight to end, does the rebuff.
+    if require('modules.buffs').woreOff(spell, target) then
+        printf('\ay%s needs %s: it wore off.', target, spell)
+    end
 end
 
 local function onGainSomething(_, text)
