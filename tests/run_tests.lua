@@ -626,6 +626,14 @@ local unitTests = {
         clearModules = { 'modules.core.config' },
     },
     {
+        name         = 'test_clear_dead',
+        path         = 'tests.unit.test_clear_dead',
+        useMock      = true,
+        clearModules = { 'modules.combat', 'modules.combat.settings', 'modules.combat.util', 'modules.combat.abilities',
+                         'modules.combat.radar', 'modules.combat.targeting', 'modules.combat.fight',
+                         'modules.core.state', 'modules.core.config' },
+    },
+    {
         name         = 'test_named_burn',
         path         = 'tests.unit.test_named_burn',
         useMock      = true,
