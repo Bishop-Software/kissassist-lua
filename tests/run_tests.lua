@@ -638,6 +638,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.core.configio' },
     },
     {
+        name         = 'test_event_args',
+        path         = 'tests.unit.test_event_args',
+        useMock      = true,
+        clearModules = { 'modules.control.events' },
+    },
+    {
         name         = 'test_saved_note',
         path         = 'tests.unit.test_saved_note',
         useMock      = true,
