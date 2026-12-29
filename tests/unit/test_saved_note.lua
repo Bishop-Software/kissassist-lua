@@ -1,6 +1,7 @@
 -- tests/unit/test_saved_note.lua
 -- Combat tab, Melee panel, drawn with a stand-in ImGui: the note beside a setting that is
 -- off now but saved as on, and Auto-Acquire Targets locked for a non-MA.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

@@ -15,6 +15,7 @@ function M.run(TH, MockMQ)
     local Events  = require('modules.control.events')
     local Startup = require('modules.control.startup')
     local realTitle = Startup.setWinTitle
+    ---@diagnostic disable-next-line: duplicate-set-field
     Startup.setWinTitle = function() end
 
     local state

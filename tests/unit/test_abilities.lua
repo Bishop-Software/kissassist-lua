@@ -149,6 +149,7 @@ function M.run(TH, MockMQ)
         Abilities.init(s, { debug = function() end }, cast, nil, nil, { mobRadar = function() end })
         local Config  = require('modules.core.config')
         local realGet = Config.get
+        ---@diagnostic disable-next-line: duplicate-set-field
         Config.get = function(_, k, d)
             if k == 'AE' then return o.list or { 'Explosion|2|' .. (o.target or 'Mob') } end
             if k == 'AESize' then return tostring(o.list and #o.list or 1) end
