@@ -58,7 +58,7 @@ local function onResistedYou(_, _)
     utils.debug('cast', 'CAST_RESISTEDYOU')
 end
 
-local function onTakehold(_, line)
+local function onTakehold(line)
     utils.debug('cast', 'CAST_TAKEHOLD: ' .. tostring(line))
     local check = state.cast.castCheck
     if check and check ~= '' then
@@ -277,7 +277,7 @@ local function onImDead()
     -- Bard twist stop in M8 (bard.lua); CombatReset in M4 (combat.lua)
 end
 
-local function onZoned(_, message)
+local function onZoned(message)
     utils.debug('combat', 'Zoned: ' .. tostring(message))
     if message and (message:find('Drunken Monkey', 1, true) or message:find('effects', 1, true)) then
         return
