@@ -12,8 +12,8 @@ local function clearCalls(MockMQ)
 end
 
 local function stubConfig()
-    local RealConfig = require('modules.config')
-    package.loaded['modules.config'] = {
+    local RealConfig = require('modules.core.config')
+    package.loaded['modules.core.config'] = {
         parseCondArray = RealConfig.parseCondArray,
         get = function(_, _, default) return default end,
         findMQCharIni = function() return nil, nil end,
@@ -137,7 +137,7 @@ local function healPart(TH, MockMQ)
 
     package.loaded['modules.healing'] = nil
     package.loaded['modules.bard']    = nil
-    package.loaded['modules.config']  = nil
+    package.loaded['modules.core.config']  = nil
 end
 
 local function bardPart(TH, MockMQ)
@@ -173,7 +173,7 @@ local function bardPart(TH, MockMQ)
     TH.assert_true(state.bard.twisting, 'med done: twisting')
 
     package.loaded['modules.bard']   = nil
-    package.loaded['modules.config'] = nil
+    package.loaded['modules.core.config'] = nil
 end
 
 -- Bard.singMed / endMed and doBardStuff with a med set.
@@ -285,7 +285,7 @@ local function singPart(TH, MockMQ)
     TH.assert_nil(Bard.singMed(), 'one song not memorized: nothing to sing')
 
     package.loaded['modules.bard']   = nil
-    package.loaded['modules.config'] = nil
+    package.loaded['modules.core.config'] = nil
 end
 
 function M.run(TH, MockMQ)

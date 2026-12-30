@@ -8,7 +8,7 @@
 
 local mq   = require('mq')
 local Util = require('modules.pull.util')
-local Avoid = require('modules.avoid')
+local Avoid = require('modules.movement.avoid')
 
 local Execute = {}
 local _state, _utils, _cast, _combat, _movement
@@ -78,7 +78,7 @@ local function waitForMobLoop()
         end
         mq.doevents()
         if halted() then return end  -- paused or holding
-        require('modules.gothit').respond()  -- Event_GotHit (mac:11069)
+        require('modules.movement.gothit').respond()  -- Event_GotHit (mac:11069)
         if s.combat.myTargetID == 0 then
             _combat.combatTargetCheck(0)
             if s.combat.myTargetID == 0 then

@@ -7,7 +7,7 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_stuck_gems')
     MockMQ.reset()
 
-    local Utils = require('modules.utils')
+    local Utils = require('modules.core.utils')
     local Cast  = require('modules.cast')
     local state = { cast = {}, session = {}, combat = {}, buffs = {} }
     Cast.init(state, Utils)

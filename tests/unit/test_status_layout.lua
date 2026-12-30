@@ -29,6 +29,61 @@ function M.run(TH, MockMQ)
     per, bw = L(700, 80, 8, 0)
     TH.assert_eq(per, 0, 'no buttons: nothing')
     TH.assert_eq(bw, 0, 'no buttons: width 0')
+
+    -- RETURNING is for an actual walk, not for being away with ReturnToCamp on.
+    local function state()
+        return {
+            session  = {}, avoid = { evadeID = 0 }, dps = {}, combat = {}, pull = {}, heal = {},
+            movement = { returnToCamp = true, campX = 100, campY = 100, campZone = 1, campRadius = 30 },
+        }
+    end
+    MockMQ.set('TLO.Zone.ID', 1)
+    MockMQ.set('TLO.Me.X', 300)
+    MockMQ.set('TLO.Me.Y', 300)
+    local s = state()
+    TH.assert_eq((Status.combatLabel(s)), 'IDLE', 'away from camp, standing still: IDLE')
+    s.movement.walkingToCamp = true
+    TH.assert_eq((Status.combatLabel(s)), 'RETURNING', 'walking back: RETURNING')
+    s.combat.combatStart = true
+    TH.assert_eq((Status.combatLabel(s)), 'FIGHTING', 'a fight comes first')
+
+    -- The buttons used in a fight send their command at once (they used to wait
+    -- for the main loop, so for the end of the fight). Read from the source: the
+    -- window itself needs ImGui.
+    local function src(path)
+        local dir = debug.getinfo(1, 'S').source:gsub('^@', ''):gsub('tests[/\\]unit[/\\][^/\\]*$', '')
+        local f = assert(io.open(dir .. path, 'rb'))
+        local text = f:read('*a')
+        f:close()
+        return text
+    end
+    local status, combat = src('modules/ui/status.lua'), src('modules/ui/combat.lua')
+    for _, verb in ipairs({ 'pause', 'hold', 'backoff', 'burn', 'pullhold', 'target' }) do
+        TH.assert_true(status:find("Control.send('" .. verb .. "'", 1, true) ~= nil, verb .. ' button: sent at once')
+        TH.assert_nil(status:find("Control.defer('" .. verb .. "'", 1, true), verb .. ' button: not queued')
+    end
+    -- A pause can land anywhere in a main-loop pass: each step that can take a while
+    -- is followed by a check, so the rest of the pass is skipped.
+    local loop = src('init.lua')
+    for _, pair in ipairs({
+        { "checkForCombat(0, 'main', 0)", 'Heal.recoverCorpses()' },
+        { "checkHealth('MainLoop')",      'GroupWatch.check()' },
+        { 'Movement.doWeChase() end\n    if Pause', 'Pet.doPetStuff()' },
+        { 'checkBegforPetBuffs()',        'Misc.doMiscStuff()' },
+        { 'Merc.check()',                 'Buffs.writeBuffs()' },
+        { 'checkBegforBuffs()',           'Bard.doBardStuff()' },
+        { 'Heal.doWeMed()',               'Pull.paintMap()' },
+    }) do
+        local text = loop:gsub('\r', '')
+        local from = text:find(pair[1], 1, true)
+        local to   = from and text:find(pair[2], from, true)
+        local check = from and text:find('if Pause.isPaused() then goto pass_done end', from, true)
+        TH.assert_true(check ~= nil and to ~= nil and check < to, 'pause is checked before ' .. pair[2])
+    end
+    for _, verb in ipairs({ 'ma', 'burn' }) do
+        TH.assert_true(combat:find("Control.send('" .. verb .. "'", 1, true) ~= nil, 'Combat tab ' .. verb .. ': sent at once')
+        TH.assert_nil(combat:find("Control.defer('" .. verb .. "'", 1, true), 'Combat tab ' .. verb .. ': not queued')
+    end
 end
 
 return M

@@ -149,6 +149,29 @@ function M.run(TH, MockMQ)
     TH.assert_eq(st.mez.on, 0, 'manual: mez off')
     TH.assert_eq(st.debuff.on, 0, 'manual: debuffs off')
 
+    -- Nothing refreshes the fight state in manual, so what the last role left is cleared.
+    local function midFight(c)
+        c.combatStart, c.attacking, c.burnActive, c.validTarget = true, true, true, true
+        c.mobCount, c.myTargetID, c.lastTargetID = 1, 77, 77
+        c.myTargetName, c.aggroTargetID, c.aggroTargetID2 = 'a mob', '77', '77'
+    end
+    st, rec = setup('manual')
+    midFight(st.combat)
+    Roles.checkRoles(1, rec)
+    TH.assert_eq(st.combat.mobCount, 0, 'manual: mob count cleared')
+    TH.assert_eq(st.combat.aggroTargetID, '', 'manual: aggro target cleared')
+    TH.assert_eq(st.combat.aggroTargetID2, '0', 'manual: second aggro target cleared')
+    TH.assert_eq(st.combat.myTargetID, 0, 'manual: target cleared')
+    TH.assert_eq(st.combat.myTargetName, '', 'manual: target name cleared')
+    TH.assert_eq(st.combat.lastTargetID, 0, 'manual: last target cleared')
+    TH.assert_true(not st.combat.combatStart and not st.combat.attacking
+        and not st.combat.burnActive and not st.combat.validTarget, 'manual: fight flags cleared')
+    st, rec = setup('assist')
+    midFight(st.combat)
+    Roles.checkRoles(1, rec)
+    TH.assert_eq(st.combat.mobCount, 1, 'assist: a fight under way is left alone')
+    TH.assert_true(st.combat.combatStart, 'assist: still fighting')
+
     -- ── MezDebuffOnResist check (mac:8844) ──────────────────────────────────
     local realAvail = Roles.spellAvailable
     st, rec = setup('assist')
@@ -180,6 +203,22 @@ function M.run(TH, MockMQ)
     TH.assert_eq(st.heal.healsOn, 1, 'restoreBaseline: healsOn back')
     TH.assert_true(st.misc.mountOn, 'restoreBaseline: mountOn back')
     TH.assert_false(st.movement.returnToCamp, 'restoreBaseline: live ReturnToCamp left alone')
+
+    -- PullOnReturn and StayPut: set by the hunter roles, so put back when leaving one (#470)
+    st, rec = setup('assist')
+    st.pull.pullOnReturn, st.movement.stayPut = false, false
+    Roles.saveBaseline()
+    Roles.switchMA('Toon', 'hunter', false, rec)
+    st.pull.pullOnReturn, st.movement.stayPut = true, true  -- as setupHunterRole does
+    Roles.switchMA('Other', nil, false, rec)
+    TH.assert_false(st.pull.pullOnReturn, 'leaving hunter: PullOnReturn back to the INI value')
+    TH.assert_false(st.movement.stayPut, 'leaving hunter: StayPut back to the INI value')
+    st.movement.stayPut = true
+    Roles.switchMA('Toon', 'tank', false, rec)
+    TH.assert_true(st.movement.stayPut, 'leaving another role: a live StayPut is left alone')
+    st.session.role = 'tank'
+    Roles.saveBaseline(true)
+    TH.assert_eq(st.session.myOriginalRole, 'assist', 'saveBaseline(keepRole): the original role stays')
 
     -- ── switchMA (mac Bind_SwitchMA) ────────────────────────────────────────
     st, rec = setup('assist')
@@ -254,7 +293,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(Roles.MA_ROLE_CHOICES[1], 'tank', 'MA_ROLE_CHOICES: tank first (the bind default)')
     local allKnown = true
     for _, r in ipairs(Roles.MA_ROLE_CHOICES) do
-        if not require('modules.config').ROLES[r] then allKnown = false end
+        if not require('modules.core.config').ROLES[r] then allKnown = false end
     end
     TH.assert_true(allKnown, 'MA_ROLE_CHOICES: every entry is a role /switchma accepts')
 

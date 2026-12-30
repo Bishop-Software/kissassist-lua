@@ -77,7 +77,7 @@ local function setupInitMocks(MockMQ, class, zone)
 end
 
 function M.run(TH, MockMQ)
-    local Charm = require('modules.charm')
+    local Charm = require('modules.cc.charm')
 
     TH.setSuite('test_charm')
 
@@ -185,17 +185,17 @@ function M.run(TH, MockMQ)
     -- -----------------------------------------------------------------------
 
     -- Evict charm from cache so it has a fresh _state=nil
-    package.loaded['modules.charm'] = nil
-    local Charm2 = require('modules.charm')
+    package.loaded['modules.cc.charm'] = nil
+    local Charm2 = require('modules.cc.charm')
     local ok = pcall(function() Charm2.resetFight() end)
     TH.assert_true(ok, 'resetFight before init: no error (early return)')
-    package.loaded['modules.charm'] = nil  -- evict so caller re-requires Charm
+    package.loaded['modules.cc.charm'] = nil  -- evict so caller re-requires Charm
 
     -- -----------------------------------------------------------------------
     -- Suite 5: Charm.check picks the mob: level range, body type, immune lists,
     -- slot timer, CharmKeep, mana, and the class / on-off / pet gates.
     -- -----------------------------------------------------------------------
-    local Charm5 = require('modules.charm')
+    local Charm5 = require('modules.cc.charm')
     local st5, tried
     -- o: class, level, body, plus charm fields to override in o.charm
     local function check(o)
@@ -260,8 +260,8 @@ function M.run(TH, MockMQ)
     -- Suite 6: Charm.cast results (#390). A CAST_SUCCESS only counts when the
     -- mob became our pet; resisted / immune results are handled.
     -- -----------------------------------------------------------------------
-    package.loaded['modules.charm'] = nil
-    local Charm6 = require('modules.charm')
+    package.loaded['modules.cc.charm'] = nil
+    local Charm6 = require('modules.cc.charm')
     local MOB = 700
     local st6 = makeState()
     local said, results, casts = {}, {}, 0
@@ -326,7 +326,7 @@ function M.run(TH, MockMQ)
     TH.assert_true(st6.charm.immuneIds:find('|700', 1, true) ~= nil, 'immune: mob added to the charm immune IDs')
     TH.assert_false(saidHas('JUST CHARMED'), 'resisted then immune: no JUST CHARMED')
 
-    package.loaded['modules.charm'] = nil
+    package.loaded['modules.cc.charm'] = nil
 end
 
 return M

@@ -7,7 +7,7 @@ local set      = Helpers.set
 local setText  = Helpers.setText
 local intInput = Helpers.intInput
 local Pull     = require('modules.pull')
-local GroupWatch = require('modules.groupwatch')
+local GroupWatch = require('modules.pull.groupwatch')
 local ZoneLists = require('modules.ui.zonelists')
 
 local GW_MODE_LABELS = { 'Off', 'Whole group', 'Healers only' }
@@ -239,6 +239,9 @@ function PullUI.drawPull()
     ZoneLists.drawIgnore(s)
     drawNoPullAreas(s)
 end
+
+-- After a config reload: the text boxes show the new values.
+function PullUI.clearText() _levelBuf, _pauseBuf, _locBuf = nil, nil, {} end
 
 function PullUI.init(state)
     _state = state

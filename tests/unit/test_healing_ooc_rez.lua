@@ -8,8 +8,8 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_healing_ooc_rez')
 
-    local RealConfig = require('modules.config')
-    package.loaded['modules.config'] = {
+    local RealConfig = require('modules.core.config')
+    package.loaded['modules.core.config'] = {
         parseCondArray = RealConfig.parseCondArray,
         get = function(_, _, default) return default end,
     }
@@ -164,7 +164,7 @@ function M.run(TH, MockMQ)
     TH.assert_true(has(casts, 'Call of the Wild@103:RezCheckX'), 'Call of the Wild: player out of zone rezzed')
 
     package.loaded['modules.healing'] = nil
-    package.loaded['modules.config']  = nil
+    package.loaded['modules.core.config']  = nil
 end
 
 return M

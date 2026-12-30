@@ -8,7 +8,7 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_gothit')
     MockMQ.reset()
 
-    local GotHit = require('modules.gothit')
+    local GotHit = require('modules.movement.gothit')
 
     local function snap(over)
         local s = {

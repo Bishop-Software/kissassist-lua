@@ -1,10 +1,10 @@
 -- combat/settings.lua — loads combat settings from the INI into State at startup.
 -- Body of the former Combat.init (mirrors Bind_Settings DPS/Melee/Burn/General
--- sections, kissassist.mac:14750). Called once from Combat.init.
+-- sections, kissassist.mac:14750). Called from Combat.init.
 
 local mq     = require('mq')
-local Config = require('modules.config')
-local Utils  = require('modules.utils')
+local Config = require('modules.core.config')
+local Utils  = require('modules.core.utils')
 
 local Settings = {}
 
@@ -243,6 +243,7 @@ function Settings.load(state, utils)
     -- SpawnMaster mode: use Alert[5] instead of Spawn.Named for named-mob detection.
     -- loadSpawnMaster fills the list and turns useSpawnMaster on.
     _state.session.spawnMasterWanted = Config.get('General', 'UseSpawnMaster', '0') == '1'
+    _state.session.useSpawnMaster    = false
     Settings.loadSpawnMaster(_state)
 
     -- GroupEscape: WIZ/DRU only — auto-evac group when MA dies mid-combat (mac:14611).
@@ -261,6 +262,7 @@ function Settings.load(state, utils)
     _state.combat.aggroOn  = Config.get('Aggro', 'AggroOn', '0') == '1'
     _state.combat.aeOn     = Config.get('AE', 'AEOn',     '0') == '1'
     _state.combat.aeRadius = tonumber(Config.get('AE', 'AERadius', '50')) or 50
+    _state.combat.aeSkipMezzed = Config.get('AE', 'AESkipMezzed', '1') ~= '0'
     for _, section in ipairs(Settings.LISTS) do Settings.loadList(_state, section) end
 
     -- Pet combat config
@@ -271,7 +273,7 @@ function Settings.load(state, utils)
 
     Settings.loadNamedList(_state)
 
-    utils.debug('combat', 'Combat.init: dpsOn=%s meleeOn=%s assistAt=%d meleeDistance=%d dps#=%d burn#=%d debuffCount=%d aggroOn=%s campRadius=%d',
+    utils.debug('combat', 'Combat settings loaded: dpsOn=%s meleeOn=%s assistAt=%d meleeDistance=%d dps#=%d burn#=%d debuffCount=%d aggroOn=%s campRadius=%d',
         tostring(_state.combat.dpsOn),
         tostring(_state.combat.meleeOn),
         _state.combat.assistAt,
@@ -281,9 +283,12 @@ function Settings.load(state, utils)
         _state.debuff.count,
         tostring(_state.combat.aggroOn),
         _state.movement.campRadius)
+end
 
-    -- XTSlot/XTSlot2: first two Auto Hater XTarget slots (mac:16211-16239). mobRadar's
-    -- XTSlot post-check depends on this to see haters beyond MeleeDistance.
+-- XTSlot/XTSlot2: first two Auto Hater XTarget slots (mac:16211-16239). mobRadar's
+-- XTSlot post-check depends on this to see haters beyond MeleeDistance. Startup only.
+function Settings.findXTSlots(state)
+    local _state = state
     _state.combat.xTSlot, _state.combat.xTSlot2 = 0, 0
     for n = 1, _state.combat.xSlotTotal do
         if (mq.TLO.Me.XTarget(n).TargetType() or '') == 'Auto Hater' then

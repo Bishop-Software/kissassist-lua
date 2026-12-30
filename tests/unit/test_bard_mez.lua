@@ -160,9 +160,9 @@ function M.run(TH, MockMQ)
     package.loaded['modules.cast'] = nil
 
     -- ── mezMobs: already mezzed with our mez (mac:7505-7513) ────────────────
-    local Config = require('modules.config')
-    package.loaded['modules.mez'] = nil
-    local Mez = require('modules.mez')
+    local Config = require('modules.core.config')
+    package.loaded['modules.cc.mez'] = nil
+    local Mez = require('modules.cc.mez')
     MockMQ.reset()
     Config._setCfg({})
     local mst = {
@@ -283,8 +283,8 @@ function M.run(TH, MockMQ)
     myDur = 18
 
     -- ── MezBroke clears the slot timer whatever the name's case ─────────────
-    package.loaded['modules.events'] = nil
-    local Events = require('modules.events')
+    package.loaded['modules.control.events'] = nil
+    local Events = require('modules.control.events')
     local realEvent, onBroke = mq.event, nil
     mq.event = function(_, pattern, cb)
         if pattern == '#1# has been awakened by #2#.' then onBroke = cb end
@@ -305,8 +305,8 @@ function M.run(TH, MockMQ)
     TH.assert_eq(est.timers.mezTimer2, 5, 'mez broke: another mob keeps its timer')
     TH.assert_eq(est.timers.mezTimer3, 5, 'mez broke: the kill target is left alone')
 
-    package.loaded['modules.events'] = nil
-    package.loaded['modules.mez'] = nil
+    package.loaded['modules.control.events'] = nil
+    package.loaded['modules.cc.mez'] = nil
 end
 
 return M

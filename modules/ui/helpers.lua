@@ -1,7 +1,7 @@
 -- ui/helpers.lua — shared ImGui widgets and lookup tables used across the
 -- ui/* tab modules. Stateless: takes everything it needs as parameters.
 
-local Config  = require('modules.config')
+local Config  = require('modules.core.config')
 local Control = require('modules.control')
 
 local Helpers = {}
@@ -37,6 +37,22 @@ end
 -- A text setting (spell name, slot list): saved exactly as typed, empty included.
 function Helpers.setText(section, key, text)
     return Control.set(key, text, { section = section, save = true, text = true })
+end
+
+-- The controls show what is active now. When a setting is off for the session but on
+-- in the config (the manual role turns most of them off), say so next to it; nil when
+-- the two agree.
+function Helpers.savedNote(role, on, saved)
+    if on or not tostring(saved or ''):match('^%s*[1-9]') then return nil end
+    return role == 'manual' and '(saved as on; the manual role turns it off)' or '(saved as on; off for now)'
+end
+
+-- Draws savedNote beside the control just drawn.
+function Helpers.drawSavedNote(state, on, section, key)
+    local note = Helpers.savedNote(state.session.role, on, Config.get(section, key, '0'))
+    if not note then return end
+    ImGui.SameLine()
+    ImGui.TextDisabled(note)
 end
 
 -- Same for the few runtime-only settings the GUI never saved (PullHold).

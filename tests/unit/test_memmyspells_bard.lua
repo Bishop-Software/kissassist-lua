@@ -8,20 +8,20 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_memmyspells_bard')
 
     local saved = {
-        aliases = package.loaded['modules.aliases'],
+        aliases = package.loaded['modules.control.aliases'],
         bard    = package.loaded['modules.bard'],
         bind    = MockMQ.bind,
     }
     local calls = {}
-    package.loaded['modules.aliases'] = { sync = function() return 0, 0 end }
+    package.loaded['modules.control.aliases'] = { sync = function() return 0, 0 end }
     package.loaded['modules.bard'] = {
         pauseMedley  = function() calls[#calls + 1] = 'pause' end,
         resumeMedley = function() calls[#calls + 1] = 'resume' end,
     }
-    package.loaded['modules.binds'] = nil
+    package.loaded['modules.control.binds'] = nil
     local bound = {}
     MockMQ.bind = function(cmd, fn) bound[cmd] = fn end
-    local Binds = require('modules.binds')
+    local Binds = require('modules.control.binds')
 
     local state = {
         session  = { iAmABard = true },
@@ -29,7 +29,9 @@ function M.run(TH, MockMQ)
         movement = {},
     }
     local config = {
-        get  = function(section, key) if section == 'Spells' and key == 'Gems' then return { 'Selo' } end end,
+        get  = function(section, key)
+            if key == 'MacCommands' then return '1' end
+            if section == 'Spells' and key == 'Gems' then return { 'Selo' } end end,
         set  = function() end,
         save = function() end,
     }
@@ -49,9 +51,9 @@ function M.run(TH, MockMQ)
     TH.assert_eq(#calls, 0, 'non-bard: medley untouched')
 
     MockMQ.bind = saved.bind
-    package.loaded['modules.aliases'] = saved.aliases
+    package.loaded['modules.control.aliases'] = saved.aliases
     package.loaded['modules.bard']    = saved.bard
-    package.loaded['modules.binds']   = nil
+    package.loaded['modules.control.binds']   = nil
 end
 
 return M

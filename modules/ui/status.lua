@@ -2,7 +2,7 @@
 -- Shown in both full and mini UI modes.
 
 local mq      = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 local Control = require('modules.control')
 local PullUtil = require('modules.pull.util')
 
@@ -16,23 +16,8 @@ local AF_COLORS = {
 local Status = {}
 local _state
 
--- True only while actually away from camp (not merely because ReturnToCamp is
--- enabled). Mirrors Movement.doWeMove gating: same zone, camp set, and beyond
--- camp radius. Movement settles within campRadius, so inside it we're "home".
-local function isReturningToCamp(s)
-    local mv = s.movement
-    if mv.campX == 0 and mv.campY == 0 then return false end
-    if mq.TLO.Zone.ID() ~= mv.campZone then return false end
-    local dy = (mq.TLO.Me.Y() or 0) - mv.campY
-    local dx = (mq.TLO.Me.X() or 0) - mv.campX
-    return math.sqrt(dy * dy + dx * dx) > (mv.campRadius or 50)
-end
-
-function Status.drawStatus()
-    local s = _state
-    local C2, C3 = 160, 320  -- fixed column offsets (px from window left edge)
-
-    -- Combat state label + color
+-- What the character is doing now: the label and its color (r, g, b).
+function Status.combatLabel(s)
     local combatLabel, cr, cg, cb
     if s.session.iAmDead then
         combatLabel, cr, cg, cb = 'DEAD',      1.0, 0.2, 0.2
@@ -46,7 +31,7 @@ function Status.drawStatus()
         combatLabel, cr, cg, cb = 'FIGHTING',  1.0, 0.4, 0.4
     elseif s.pull.pulling then
         combatLabel, cr, cg, cb = 'PULLING',   1.0, 0.9, 0.1
-    elseif s.movement.returnToCamp and isReturningToCamp(s) then
+    elseif s.movement.walkingToCamp then
         combatLabel, cr, cg, cb = 'RETURNING', 1.0, 0.7, 0.2
     elseif s.heal.medding then
         combatLabel, cr, cg, cb = 'MEDDING',   0.4, 0.8, 1.0
@@ -59,6 +44,14 @@ function Status.drawStatus()
     else
         combatLabel, cr, cg, cb = 'IDLE',      0.4, 1.0, 0.4
     end
+    return combatLabel, cr, cg, cb
+end
+
+function Status.drawStatus()
+    local s = _state
+    local C2, C3 = 160, 320  -- fixed column offsets (px from window left edge)
+
+    local combatLabel, cr, cg, cb = Status.combatLabel(s)
 
     -- Row 1: role | MA
     ImGui.Text('Role: ' .. (s.session.role or ''))
@@ -114,7 +107,7 @@ function Status.drawStatus()
     local isPuller = ({ puller=true, pullertank=true, pullerpettank=true,
                         hunter=true, hunterpettank=true })[s.session.role or '']
     if isPuller and (mv.campX or 0) == 0 and (mv.campY or 0) == 0 then
-        ImGui.TextColored(1.0, 0.2, 0.2, 1.0, 'No Camp Set — click Camp Here')
+        ImGui.TextColored(1.0, 0.2, 0.2, 1.0, 'No Camp Set - click Camp Here')
     else
         local rtc = mv.returnToCamp and '  [RTC]' or ''
         ImGui.Text(string.format('Camp: (%.0f, %.0f, %.0f)', mv.campY or 0, mv.campX or 0, mv.campZ or 0))
@@ -158,7 +151,7 @@ function Status.drawStatus()
         ImGui.TextColored(1.0, 0.4, 0.4, 1.0, string.format('%s (%d)', forcedName, forced))
         -- Drop it (#379), e.g. one a script set and didn't clear.
         ImGui.SameLine()
-        if ImGui.SmallButton('Clear##forcedtgt') then Control.defer('target', { 'clear' }) end
+        if ImGui.SmallButton('Clear##forcedtgt') then Control.send('target', { 'clear' }) end
         if ImGui.IsItemHovered() then
             ImGui.SetTooltip('Stop forcing this target; normal targeting resumes (/kactl target clear)')
         end
@@ -204,9 +197,9 @@ function Status.drawCampButtons()
     -- but no camp until one is set, and then the group button must offer
     -- Camp Here, not Break Camp.
     local camping  = mv.returnToCamp and hasCamp
-    -- [2] is a function. The movement buttons call Control.setMode; the rest
-    -- queue a /kactl verb with Control.defer, which runs it on the main loop
-    -- (a verb may wait, and that can't happen inside the ImGui frame) (#360).
+    -- [2] is a function. The movement buttons call Control.setMode; the ones
+    -- used in a fight send their /kactl command (Control.send), which runs at once.
+    -- Buff Now is queued for the main loop (Control.defer): it never runs in a fight.
     local buttons = {
         -- Group camp toggle: camp here for everyone, or break camp for everyone.
         { camping and 'Break Camp##grpcamp' or 'Camp Here##grpcamp',
@@ -227,7 +220,7 @@ function Status.drawCampButtons()
           end, tip = 'The group\'s kissassist-lua boxes chase this toon (/kactl mode chase me others)' },
         { 'Stay Here', function() Control.setMode('manual', { others = true }) end,
           tip = 'The group\'s kissassist-lua boxes stop chasing and returning to camp (/kactl mode manual others)' },
-        { 'Burn Now', function() Control.defer('burn') end, disabled = not inFight,
+        { 'Burn Now', function() Control.send('burn') end, disabled = not inFight,
           tip = 'Burn the fight target now; turns Burn on for this session (/kactl burn)' },
         -- A buff pass now (skipped in combat, so disabled then).
         { 'Buff Now', function() Control.defer('buff', { 'now' }) end,
@@ -235,19 +228,19 @@ function Status.drawCampButtons()
           tip = 'Run a buff pass now (/kactl buff now); not during a fight or with a mob on XTarget' },
         -- Back off (Bind_BackOff): highlighted while backed off.
         { paused and 'Resume##backoff' or 'Back Off##backoff',
-          function() Control.defer('backoff', { paused and 'off' or 'on' }) end,
+          function() Control.send('backoff', { paused and 'off' or 'on' }) end,
           color = paused and { 0.8, 0.45, 0.1, 1.0 } or nil,
           tip = paused and 'Backed off: click to resume fighting (/kactl backoff off)'
               or 'Stop fighting: attack, MQ2Melee and stick off, combat reset (/kactl backoff on)' },
         -- Hold position but keep fighting (#364, #379): highlighted while holding.
         { holding and 'Release##hold' or 'Hold##hold',
-          function() Control.defer('hold', { holding and 'off' or 'on' }) end,
+          function() Control.send('hold', { holding and 'off' or 'on' }) end,
           color = holding and { 0.8, 0.45, 0.1, 1.0 } or nil,
           tip = holding and 'Holding position: click to move again (/kactl hold off)'
               or 'Stay put but keep fighting: no camp return, chase, stick or pulls (/kactl hold on)' },
         -- Soft pause (#353): highlighted while paused.
         { kaPaused and 'Unpause##kapause' or 'Pause##kapause',
-          function() Control.defer('pause', { kaPaused and 'off' or 'on' }) end,
+          function() Control.send('pause', { kaPaused and 'off' or 'on' }) end,
           color = kaPaused and { 0.7, 0.15, 0.5, 1.0 } or nil,
           tip = kaPaused and 'Paused: click to resume all automation (/kactl pause off)'
               or 'Pause all automation; commands and this window keep working (/kactl pause on)' },
@@ -257,7 +250,7 @@ function Status.drawCampButtons()
         local pullHeld = s.pull.hold == true
         table.insert(buttons, #buttons, {
             pullHeld and 'Resume Pulls##pullhold' or 'Pause Pulls##pullhold',
-            function() Control.defer('pullhold', { pullHeld and 'off' or 'on' }) end,
+            function() Control.send('pullhold', { pullHeld and 'off' or 'on' }) end,
             color = pullHeld and { 0.8, 0.45, 0.1, 1.0 } or nil,
             tip = pullHeld and 'Pulls paused: click to start pulling again (/kactl pullhold off)'
                 or 'Stop starting new pulls; a pull under way finishes (/kactl pullhold on)' })

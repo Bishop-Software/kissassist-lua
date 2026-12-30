@@ -19,12 +19,12 @@ function M.run(TH, MockMQ)
         end,
     }
     local begs, toys = {}, {}
-    package.loaded['modules.events'] = {
+    package.loaded['modules.control.events'] = {
         kaBeg   = function(who, what) begs[#begs + 1] = tostring(who) .. ':' .. tostring(what) end,
         petToys = function(pet) toys[#toys + 1] = tostring(pet) end,
     }
-    package.loaded['modules.comms'] = nil
-    local Comms = require('modules.comms')
+    package.loaded['modules.control.comms'] = nil
+    local Comms = require('modules.control.comms')
     local cstate = { session = { danNetOn = false } }
     MockMQ.reset()
     Comms.init(cstate, { debug = function() end })
@@ -68,11 +68,11 @@ function M.run(TH, MockMQ)
     TH.assert_eq(#begs, 1, 'own BEG echo: ignored')
 
     package.loaded['actors']         = nil
-    package.loaded['modules.comms']  = nil
-    package.loaded['modules.events'] = nil
+    package.loaded['modules.control.comms']  = nil
+    package.loaded['modules.control.events'] = nil
 
     -- ── Events: a repeat beg is queued once ────────────────────────────────
-    local Events = require('modules.events')
+    local Events = require('modules.control.events')
     local estate = {
         combat = { eventFlag = false },
         buffs  = {
@@ -82,7 +82,7 @@ function M.run(TH, MockMQ)
         },
     }
     MockMQ.reset()
-    Events.register(estate, { debug = function() end }, {}, {}, nil)
+    Events.register(estate, { debug = function() end, bookSlot = require('modules.core.utils').bookSlot }, {}, {}, nil)
     MockMQ.set('TLO.Me.CleanName', 'Druid')
     MockMQ.set('TLO.Me.ID', 100)
     MockMQ.set('TLO.Spawn', function()
@@ -105,7 +105,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(estate.buffs.kaBegForPetList, 'Gobaner', 'petToys again: not queued twice')
     Events.petToys('Rabber')
     TH.assert_eq(estate.buffs.kaBegForPetList, 'Gobaner|Rabber', 'petToys: another pet is added')
-    package.loaded['modules.events'] = nil
+    package.loaded['modules.control.events'] = nil
 
     -- ── Healing: cure targets include actor DEBUFFS senders ────────────────
     package.loaded['modules.healing'] = nil

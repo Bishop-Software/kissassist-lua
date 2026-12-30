@@ -1,6 +1,6 @@
 local mq     = require('mq')
-local Helpers = require('modules.helpers')
-local Config = require('modules.config')
+local Helpers = require('modules.core.helpers')
+local Config = require('modules.core.config')
 
 local Buffs = {}
 local _state, _utils, _cast, _heal, _comms, _cond
@@ -200,7 +200,7 @@ local function summonStuff(spellName, itemName, minCount)
     local attempts = 0
     while (mq.TLO.FindItemCount('=' .. itemName)() or 0) < minCount do
         if (mq.TLO.Me.FreeInventory() or 0) == 0 then
-            printf('\aw[KA] No free inventory — skipping summon of %s', itemName)
+            printf('\aw[KA] No free inventory - skipping summon of %s', itemName)
             break
         end
         -- If spellName is itself an item clicky, check its recast timer
@@ -217,7 +217,7 @@ local function summonStuff(spellName, itemName, minCount)
                 mq.cmd('/autoinventory')
                 attempts = attempts + 1
             elseif attempts > 0 then
-                printf('\aw[KA] Summon %s failed — check reagents/timer', itemName)
+                printf('\aw[KA] Summon %s failed - check reagents/timer', itemName)
                 return 'CAST_COMPONENTS'
             end
         elseif result == 'CAST_COMPONENTS' then
@@ -653,7 +653,7 @@ function Buffs.castMana()
             local ag = _state.combat.aggroTargetID or ''
             if ag ~= '' and ag ~= '0' then break end
         elseif result == 'CAST_COMPONENTS' then
-            mq.cmd(string.format('/echo Missing components for %s — disabling.', spellName))
+            mq.cmd(string.format('/echo Missing components for %s - disabling.', spellName))
             _state.buffs.buffsArray[i].name = 'NULL'
         end
 
@@ -712,6 +712,45 @@ function Buffs.memberDied(spawnID)
     for _, timers in pairs(_state.buffs.slotTimers) do timers[slot] = 0 end
     _state.timers.readBuffs = 0
     _utils.debug('buffs', 'memberDied: cleared buff timers for group slot %d', slot)
+end
+
+local function noRank(name) return (name:gsub('%s+Rk%.%s*%a+%s*$', '')):lower() end
+
+-- One of my buffs wore off a group member early (WornOff event, mac:12241-12290): clear
+-- that member's timer on the entries that give it, so the next pass rebuffs them. The
+-- game names the rank and the entry may not, so ranks are ignored. Returns true when an
+-- entry matched. Called from an event: no mq.delay in here.
+function Buffs.woreOff(spell, target)
+    local b = _state.buffs
+    if not b.rebuffOn then return false end
+    local slot
+    for j = 1, (mq.TLO.Group.Members() or 0) do
+        if mq.TLO.Group.Member(j).Name() == target then slot = j break end
+    end
+    if not slot then return false end
+
+    local wanted, matched = noRank(spell), false
+    for i, entry in ipairs(b.buffsArray) do
+        for part in ((entry and entry.name or '') .. '|'):gmatch('([^|]*)|') do
+            if noRank(part) == wanted then
+                matched = true
+                local timers = b.slotTimers[i]
+                if timers then timers[slot], timers[0] = 0, 0 end
+                break
+            end
+        end
+    end
+    if not matched then return false end
+
+    -- Their last buff list still has it, which would time them again.
+    for name in pairs(b.memberBuffs[mq.TLO.Group.Member(slot).ID() or 0] or {}) do
+        if noRank(name) == wanted then b.memberBuffs[mq.TLO.Group.Member(slot).ID()][name] = nil end
+    end
+    -- A group spell is skipped while I have it myself, unless forced.
+    if (mq.TLO.Spell(spell).TargetType() or ''):lower():find('^group') then b.forceBuffs = true end
+    _state.timers.readBuffs = 0
+    _utils.debug('buffs', 'woreOff: %s on group slot %d, timer cleared', spell, slot)
+    return true
 end
 
 -- Buff Now: drop the rebuff timers of everyone whose buffs can be checked, so the
@@ -832,7 +871,7 @@ function Buffs.checkBuffs(forceGroup)
         if spellToCast:find('%$%{') then
             spellToCast = mq.parse(spellToCast)
             if spellToCast == 'NULL' or spellToCast == '' then
-                printf('\ayKissAssist \awBuffs slot %d: TLO resolved to NULL — skipping (%s)', i, (slot.name or ''))
+                printf('\ayKissAssist \awBuffs slot %d: TLO resolved to NULL - skipping (%s)', i, (slot.name or ''))
                 goto continue
             end
         end
@@ -1439,7 +1478,7 @@ function Buffs.checkBegforBuffs()
         -- Determine spell type (mac:13222-13228)
         local spellType = 'self'
         if buffToCast ~= '' then
-            if mq.TLO.Me.Book(buffToCast)() then
+            if _utils.bookSlot(buffToCast) then
                 spellType = mq.TLO.Spell(buffToCast).TargetType() or 'self'
             elseif (mq.TLO.Me.AltAbility(buffToCast).ID() or 0) ~= 0 then
                 local aaSpell = mq.TLO.Me.AltAbility(buffToCast).Spell
@@ -1513,7 +1552,7 @@ function Buffs.checkPetBuffs()
 
         local foundPetBuff = false
 
-        if mq.TLO.Me.Book(part1)() or (mq.TLO.Me.AltAbility(part1).ID() or 0) ~= 0 then
+        if _utils.bookSlot(part1) or (mq.TLO.Me.AltAbility(part1).ID() or 0) ~= 0 then
             for j = 1, 50 do
                 if (mq.TLO.Me.PetBuff(j).Name() or ''):find(pTempBuff, 1, true) then
                     foundPetBuff = true
@@ -1677,7 +1716,12 @@ function Buffs.init(state, utils, cast, heal, comms, cond)
     _heal  = heal
     _comms = comms  -- nil when Comms not yet init'd; writeBuffs guards with `if _comms`
     _cond  = cond
+    Buffs.loadSettings()
+end
 
+-- The [Buffs] settings, the [Pet] ones for buffs, shrink and toys, MountOn and
+-- DanNetOn from the config into State.
+function Buffs.loadSettings()
     -- DanNetOn comes from the config, as in the mac, and only counts when MQ2DanNet
     -- is loaded. It turns on the KissAssist_Buffs.ini write and /dgge relays for
     -- .mac characters; the actor buff broadcast runs either way.
@@ -1702,10 +1746,7 @@ function Buffs.init(state, utils, cast, heal, comms, cond)
     Buffs.loadList('Buffs')
 
     -- Mount toggle from [General] (mac:4200); mount spell comes from |Mount entry in buffsArray
-    local mountOnRaw = Config.get('General', 'MountOn', nil)
-    if mountOnRaw ~= nil then
-        _state.misc.mountOn = mountOnRaw == '1'
-    end
+    _state.misc.mountOn = Config.get('General', 'MountOn', '1') == '1'
 
     -- [Pet] buff list
     _state.buffs.petBuffsOn = Config.get('Pet', 'PetBuffsOn', '0') == '1'
@@ -1718,8 +1759,8 @@ function Buffs.init(state, utils, cast, heal, comms, cond)
     _state.pet.toysOn      = Config.get('Pet', 'PetToysOn',      '0') == '1'
     Buffs.loadList('PetToys')
 
-    utils.debug('buffs',
-        'Buffs.init: buffsOn=%s buffs#=%d petBuffsOn=%s petBuffs#=%d rebuffOn=%s checkBuffsTimer=%d mountOn=%s danNetOn=%s',
+    _utils.debug('buffs',
+        'Buffs.loadSettings: buffsOn=%s buffs#=%d petBuffsOn=%s petBuffs#=%d rebuffOn=%s checkBuffsTimer=%d mountOn=%s danNetOn=%s',
         tostring(_state.buffs.buffsOn),
         #_state.buffs.buffsArray,
         tostring(_state.buffs.petBuffsOn),

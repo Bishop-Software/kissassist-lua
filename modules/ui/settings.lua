@@ -1,5 +1,6 @@
 -- ui/settings.lua — Config tab: Settings, Conditions, AFK Tools sub-tabs.
 
+local mq       = require('mq')
 local Helpers  = require('modules.ui.helpers')
 local Control  = require('modules.control')
 local Roles    = require('modules.roles')
@@ -94,9 +95,27 @@ function Settings.drawControls()
     pauseToggle('Warn on Aggro While Paused', 'warnAggroWhilePaused', 'WarnAggroWhilePaused',
         'Warn and beep (every 10s) when something has aggro while paused')
 
-    -- DanNet relay for .mac boxes (#395); off by default
+    -- Everything for working with kissassist.mac: its commands, off unless asked
+    -- for (#455) and deprecated (#363), and the DanNet relay (#395)
     ImGui.Spacing()
     ImGui.Separator()
+    ImGui.Text('KissAssist.mac Compatibility')
+    checkbox('KissAssist.mac Commands', s.session.macCommands, function(v)
+        set('General', 'MacCommands', v)
+    end)
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Also accept the commands and aliases of kissassist.mac (/burn, /backoff,\n'
+            .. '/camphere, ...). Turn on for old hotkeys, groups with .mac characters, or\n'
+            .. 'other macros that send them. Takes effect after a restart. (MacCommands)')
+    end
+    checkbox('Deprecated Command Notices', s.session.legacyCmdNotice, function(v)
+        set('General', 'LegacyCmdNotice', v)
+    end)
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Once per session, name the /kactl form when a kissassist.mac command\n'
+            .. '(/burn, /backoff, /camphere, ...) is used. Turn off for boxes driven by\n'
+            .. 'MQ2Boxr or other macros that send them. (LegacyCmdNotice)')
+    end
     checkbox('DanNet Relay for .mac Boxes', s.session.danNetOn, function(v)
         local _, err = set('General', 'DanNetOn', v)
         if err == 'nodannet' then
@@ -107,18 +126,6 @@ function Settings.drawControls()
         ImGui.SetTooltip('Also send to kissassist.mac boxes over DanNet: announcements (/dgtell all),\n'
             .. 'camp/chase commands (/dgge), the KissAssist_Buffs.ini buff list and pet buff\n'
             .. 'queries. kissassist-lua boxes talk over actors either way. Needs MQ2DanNet. (DanNetOn)')
-    end
-
-    -- The mac's commands still work but are deprecated (#363)
-    ImGui.Spacing()
-    ImGui.Separator()
-    checkbox('Deprecated Command Notices', s.session.legacyCmdNotice, function(v)
-        set('General', 'LegacyCmdNotice', v)
-    end)
-    if ImGui.IsItemHovered() then
-        ImGui.SetTooltip('Once per session, name the /kactl form when a kissassist.mac command\n'
-            .. '(/burn, /backoff, /camphere, ...) is used. Turn off for boxes driven by\n'
-            .. 'MQ2Boxr or other macros that send them. (LegacyCmdNotice)')
     end
 end
 
@@ -180,6 +187,26 @@ function Settings.drawConditions()
     end
 end
 
+-- Add the targeted player to MQ2Posse's list, so the stranger watch ignores them:
+-- /kactl list friend add (#381). Sent, not deferred: the watch holds the main loop
+-- while a stranger is near.
+local function drawPosse()
+    local loaded = mq.TLO.Plugin('MQ2Posse').IsLoaded() == true
+    local tID = mq.TLO.Target.ID() or 0
+    local pc  = tID > 0 and tID ~= mq.TLO.Me.ID() and (mq.TLO.Target.Type() or ''):upper() == 'PC'
+    local off = not (loaded and pc)
+    if off then ImGui.BeginDisabled() end
+    if ImGui.Button('Add Target to Posse##posseadd') then Control.send('list', { 'friend', 'add' }) end
+    if off then ImGui.EndDisabled() end
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Add the player you have targeted to the Posse list (/kactl list friend add)')
+    end
+    if not loaded then
+        ImGui.SameLine()
+        ImGui.TextDisabled('MQ2Posse is not loaded')
+    end
+end
+
 function Settings.drawAfkTools()
     local s = _state
 
@@ -201,6 +228,7 @@ function Settings.drawAfkTools()
     if s.afk.on == 1 or s.afk.on == 2 then
         ImGui.Spacing()
         intInput('PC Radius##afkpcradius', s.afk.pcRadius, 1, 5000, 'AFKTools', 'AFKPCRadius')
+        drawPosse()
     end
 
     -- Fellowship campfire (mac Campfire / CampfireBack)

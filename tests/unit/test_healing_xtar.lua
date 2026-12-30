@@ -7,8 +7,8 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_healing_xtar')
 
-    local RealConfig = require('modules.config')
-    package.loaded['modules.config'] = {
+    local RealConfig = require('modules.core.config')
+    package.loaded['modules.core.config'] = {
         parseCondArray = RealConfig.parseCondArray,
         get = function(_, _, default) return default end,
     }
@@ -116,7 +116,7 @@ function M.run(TH, MockMQ)
     TH.assert_nil(scan(2, { 3 }), 'above SingleHealPoint: not healed')
 
     package.loaded['modules.healing'] = nil
-    package.loaded['modules.config']  = nil
+    package.loaded['modules.core.config']  = nil
 end
 
 return M

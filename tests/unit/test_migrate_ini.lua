@@ -12,6 +12,7 @@ local PICKLE = 'Z:/none/kissassist-lua/KissAssist_Tester_CLR.lua'
 local LUA_ONLY = {
     ['General.KissAssistVer']      = true,  -- set to the port's version
     ['General.LegacyCmdNotice']    = true,
+    ['General.MacCommands']        = true,
     ['General.AvoidOn']            = true,
     ['General.AvoidDistance']      = true,
     ['Burn.BurnOn']                = true,
@@ -22,7 +23,7 @@ local LUA_ONLY = {
 
 function M.run(TH, MockMQ)
     TH.setSuite('test_migrate_ini')
-    local Config = require('modules.config')
+    local Config = require('modules.core.config')
     local oldConfigDir = MockMQ.configDir
 
     local ini, renamed, existing
@@ -170,6 +171,22 @@ function M.run(TH, MockMQ)
         TH.assert_eq(cfg.Spells.Gems[2], 'Second Spell', 'older pickle: Gem2 moved to Gems')
         TH.assert_nil(cfg.Spells.Gem2, 'older pickle: no Gem2 key left')
         TH.assert_eq(MockMQ.unpickle(PICKLE), cfg, 'older pickle: saved again')
+
+        -- The starter config's class defaults: melee, aggro slots, heal slots, hide -------
+        -- (mac:14677, 14742, 14763, 14688)
+        for class, expect in pairs({
+            WAR = '1 10 5 0', SHD = '1 10 5 0', PAL = '1 10 15 0',
+            BST = '1 5 5 0',  BER = '1 5 5 0',  MNK = '1 5 5 0',  RNG = '1 5 5 0', ROG = '1 5 5 1',
+            CLR = '0 5 15 0', SHM = '0 5 15 0', DRU = '0 5 15 0',
+            BRD = '0 5 5 0',  ENC = '0 5 5 0',  MAG = '0 5 5 0',  NEC = '0 5 5 0', WIZ = '0 5 5 0',
+        }) do
+            reset(class)
+            cfg = migrate()
+            TH.assert_eq(table.concat({ cfg.Melee.MeleeOn, cfg.Aggro.AggroSize, cfg.Heals.HealsSize,
+                                        cfg.Melee.AutoHide }, ' '), expect, 'starter config: ' .. class)
+            TH.assert_eq(#cfg.Aggro.Aggro .. ' ' .. #cfg.Heals.Heals,
+                         cfg.Aggro.AggroSize .. ' ' .. cfg.Heals.HealsSize, 'starter config: slots match, ' .. class)
+        end
     end)
 
     rawset(io, 'open', realOpen)

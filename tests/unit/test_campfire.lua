@@ -7,7 +7,7 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_campfire')
     MockMQ.reset()
-    local Campfire = require('modules.campfire')
+    local Campfire = require('modules.movement.campfire')
 
     -- ── decidePlace ─────────────────────────────────────────────────────────
     local function place(over)

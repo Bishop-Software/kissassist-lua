@@ -3,8 +3,9 @@
 -- feign/aggro wait and rogue hide.
 
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 local Util   = require('modules.combat.util')
+local MezList = require('modules.cc.mezlist')
 
 local Abilities = {}
 local _state, _utils, _cast, _cond, _mez
@@ -49,6 +50,8 @@ local function beforeAttack(_tarID, condCheck)
                 if condNo > 0 and not _cond.eval(condNo) then goto next_before end
             end
         end
+        name = Config.expandName(name)
+        if name == '' then goto next_before end
 
         -- Item
         local item = mq.TLO.FindItem('=' .. name)
@@ -301,6 +304,10 @@ local function aeCheck()
 
     local mobCountTemp = mq.TLO.SpawnCount(
         'npc xtarhater targetable los radius ' .. aeRadius .. ' zradius 50 noalert 3')() or 0
+    -- Mezzed mobs aren't part of the fight (#444)
+    if s.combat.aeSkipMezzed then
+        mobCountTemp = mobCountTemp - MezList.near(mq.TLO.Me.X() or 0, mq.TLO.Me.Y() or 0, aeRadius)
+    end
     if mobCountTemp <= 0 then return end
 
     local aeRaw  = Config.get('AE', 'AE', nil) or {}
@@ -320,7 +327,7 @@ local function aeCheck()
 
         local parts = {}
         for p in (raw .. '|'):gmatch('([^|]*)|') do parts[#parts + 1] = p end
-        local spell    = parts[1] or ''
+        local spell    = Config.expandName(parts[1] or '')
         local mobCount = tonumber(parts[2]) or 1
         local tgt      = (parts[3] or 'Mob'):upper()
 
@@ -348,6 +355,7 @@ local function aeCheck()
             targetID = s.combat.myTargetID ~= 0 and s.combat.myTargetID or nil
         end
         if not targetID or targetID == 0 then goto ae_next end
+        if MezList.wouldWake(spell, targetID) then goto ae_next end
 
         -- Safety check for AE casts: skip if it would pull more mobs than are on XTarget
         if tgt ~= 'SINGLE' then

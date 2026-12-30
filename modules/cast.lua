@@ -3,13 +3,13 @@
 -- CastMem/CastReMem/CastMemSpell added in Step 3.4.
 -- CastWhat dispatcher completed in Step 3.5.
 local mq      = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 
 local Cast = {}
 
-local Config = require('modules.config')
-local Events = require('modules.events')
-local Avoid = require('modules.avoid')
+local Config = require('modules.core.config')
+local Events = require('modules.control.events')
+local Avoid = require('modules.movement.avoid')
 local state, utils, _bard, _cond
 
 -- Outcomes reported by a chat message after the cast itself completed. Casts that
@@ -47,6 +47,11 @@ local BARD_DIRECT_CAST = {
 function Cast.init(s, u)
     state = s
     utils = u
+    Cast.loadSettings()
+end
+
+-- [Spells] from the config into State; with LoadSpellSet on, also mems the gems.
+function Cast.loadSettings()
     state.cast.checkStuckGem       = Config.get('Spells', 'CheckStuckGem', '1') == '1'
     state.cast.castingInterruptOn  = tonumber(Config.get('Spells', 'CastingInterruptOn', '62')) or 62
     -- Misc gem: where spells that aren't memorized get memmed (mac:14637-14654).
@@ -61,6 +66,22 @@ function Cast.init(s, u)
     state.cast.loadSpellSet = lss
     state.cast.spellSetName = Config.get('Spells', 'SpellSetName', 'KissAssist') or 'KissAssist'
     if lss > 0 then Cast.loadSpellSet() end
+end
+
+-- Remember the spells in the misc gems, which castReMem puts back after a buff or
+-- heal used the gem. Not part of loadSettings: during a swap it would record that spell.
+-- oldGem, oldGemLW (a config reload): only a gem that changed is remembered again.
+function Cast.rememberMiscGems(oldGem, oldGemLW)
+    local c = state.cast
+    local miscGem, miscGemLW = c.miscGem or 0, c.miscGemLW or 0
+    if miscGem ~= oldGem then
+        c.reMemMiscSpell = miscGem > 0 and mq.TLO.Me.Gem(miscGem).Name() or ''
+        c.reMemCast, c.reMemWaitShort = false, 'null'
+    end
+    if miscGemLW ~= oldGemLW then
+        c.reMemMiscSpellLW = miscGemLW > 0 and mq.TLO.Me.Gem(miscGemLW).Name() or ''
+        c.reMemCastLW, c.reMemWaitLong = false, 'null'
+    end
 end
 
 -- Wire Bard module after Bard.init; called from init.lua (Step 8.7).
@@ -91,7 +112,7 @@ local function castTarget(targetID)
         if (mq.TLO.Target.ID() or 0) == targetID then break end
         mq.delay(50)
     end
-    utils.debug('cast', 'CastTarget %d → got %d', targetID, mq.TLO.Target.ID() or 0)
+    utils.debug('cast', 'CastTarget %d -> got %d', targetID, mq.TLO.Target.ID() or 0)
 end
 
 -- Mirrors CastCommand (kissassist.mac:2807-2815).
@@ -108,7 +129,7 @@ end
 -- Invis guard (except SingleHeal); /doability; poll up to 1s for ability to go not-ready.
 local function castSkill(spellName, sentFrom)
     if mq.TLO.Me.Invis() and sentFrom ~= 'SingleHeal' then
-        utils.debug('cast', 'CastSkill cancelled — invisible')
+        utils.debug('cast', 'CastSkill cancelled - invisible')
         return 'CAST_CANCELLED'
     end
     -- Bard: /doability collides with the mid-cast song. Skills can't be queued
@@ -241,14 +262,14 @@ local function castSpell(spellName, sentFrom)
     -- Invis guard
     if mq.TLO.Me.Invis() and sentFrom ~= 'SingleHeal' and sentFrom ~= 'GroupHeal'
             and sentFrom ~= 'Buffs' and sentFrom ~= 'buffs-nomem' then
-        utils.debug('cast', 'CastSpell cancelled — invisible')
+        utils.debug('cast', 'CastSpell cancelled - invisible')
         return 'CAST_CANCELLED'
     end
 
     -- Splash (free-target) check
     if (mq.TLO.Spell(spellName).TargetType() or '') == 'Free Target'
             and not mq.TLO.Target.CanSplashLand() then
-        printf('\aw Skip %s — splash will not land here.', spellName)
+        printf('\aw Skip %s - splash will not land here.', spellName)
         return 'CAST_NO_RESULT'
     end
 
@@ -527,7 +548,7 @@ local function castDisc(whatDisc, sentFrom)
                      or not isSelf
                      or durWindow
     if not shouldCast then
-        utils.debug('cast', 'CastDisc skip — active self-disc: %s', whatDisc)
+        utils.debug('cast', 'CastDisc skip - active self-disc: %s', whatDisc)
         return 'CAST_SUCCESS'
     end
 
@@ -1346,7 +1367,7 @@ function Cast.castWhat(castWhat, whatID, sentFrom, condNumber, ignoreSelfBuff)
         _bard.resumeMedley()
     end
 
-    utils.debug('cast', 'CastWhat leave: %s → %s', castWhat, castResult)
+    utils.debug('cast', 'CastWhat leave: %s -> %s', castWhat, castResult)
     return castResult
 end
 
@@ -1438,6 +1459,8 @@ local function mashButtons()
                 if condNo > 0 and not _cond.eval(condNo) then goto next_mash end
             end
         end
+        name = Config.expandName(name)
+        if name == '' then goto next_mash end
         -- Bard: never issue raw /useitem|/alt act|/disc|/doability here — a song is
         -- almost always mid-cast, so the client rejects them with "You can't use that
         -- command while casting" every tick. Route through castWhat, which queues
@@ -1447,6 +1470,8 @@ local function mashButtons()
             Cast.castWhat(name, mq.TLO.Target.ID() or 0, 'mash')
             goto next_mash
         end
+        -- Me.CombatAbility* need the exact ranked name (Grisly Blade -> Grisly Blade Rk. II).
+        local discName = utils.resolveCastRank(name)
         if (mq.TLO.FindItem('=' .. name).ID() or 0) ~= 0 and mq.TLO.Me.ItemReady(name)() then
             mq.cmd('/useitem "' .. name .. '"')
             mq.delay(100)
@@ -1460,20 +1485,21 @@ local function mashButtons()
             if not mq.TLO.Me.AltAbilityReady(name)() then
                 mq.cmd('/echo ## Mashing >> ' .. name .. ' <<')
             end
-        elseif mq.TLO.Me.CombatAbility(name)() ~= nil
-                and not mq.TLO.Me.CombatAbilityTimer(name)()
-                and mq.TLO.Me.CombatAbilityReady(name)()
-                and (mq.TLO.Spell(name).EnduranceCost() or 0) < (mq.TLO.Me.CurrentEndurance() or 0) then
+        -- No CombatAbilityTimer check (mac:1998 has one): it reads "0" when the disc is
+        -- ready, which is true in Lua, and CombatAbilityReady already covers it.
+        elseif mq.TLO.Me.CombatAbility(discName)() ~= nil
+                and mq.TLO.Me.CombatAbilityReady(discName)()
+                and (mq.TLO.Spell(discName).EnduranceCost() or 0) < (mq.TLO.Me.CurrentEndurance() or 0) then
             ---@diagnostic disable-next-line: undefined-field
             local isEmu = (mq.TLO.MacroQuest.Build() or 0) == 4
             if not isEmu then
-                local ranked = mq.TLO.Me.CombatAbility(name)() or name
+                local ranked = mq.TLO.Me.CombatAbility(discName)() or discName
                 mq.cmdf('/squelch /disc %d', mq.TLO.Me.CombatAbility(ranked).ID() or 0)
             else
-                mq.cmdf('/squelch /disc "%s"', name)
+                mq.cmdf('/squelch /disc "%s"', discName)
             end
             mq.delay(100)
-            if not mq.TLO.Me.CombatAbilityReady(name)() then
+            if not mq.TLO.Me.CombatAbilityReady(discName)() then
                 mq.cmd('/echo ## Mashing >> ' .. name .. ' <<')
             end
         elseif (mq.TLO.Me.Skill(name)() or 0) > 0 and mq.TLO.Me.AbilityReady(name)() then
@@ -1771,7 +1797,7 @@ function Cast.combatCast()
 
         -- Cast and handle result
         local result = Cast.castWhat(spellName, castTargetID, 'dps')
-        utils.debug('cast', 'combatCast [%d] %s → %s', i, spellName, result or 'nil')
+        utils.debug('cast', 'combatCast [%d] %s -> %s', i, spellName, result or 'nil')
 
         -- Restore melee if we dropped attack for a self/MA spell
         if state.combat.meleeOn and not mq.TLO.Me.Combat()
@@ -1879,7 +1905,7 @@ function Cast.combatCast()
 end
 
 -- ─── Burn sequence (mac:11770) ────────────────────────────────────────────────
--- NOTE: debuffCast / Cast.doDebuffStuff moved to modules/debuff.lua (M14.3)
+-- NOTE: debuffCast / Cast.doDebuffStuff moved to modules/cc/debuff.lua (M14.3)
 
 function Cast.doBurn()
     -- Guards (mac:11771-11773)
@@ -1894,7 +1920,7 @@ function Cast.doBurn()
     -- Announce on first activation (mac:11782 BroadCast r): to DanNet peers when
     -- connected, else a local echo (Comms.announce).
     if not state.combat.burnActive then
-        require('modules.comms').announce('BURN ACTIVATED => Autobots Transform <=', 'r')
+        require('modules.control.comms').announce('BURN ACTIVATED => Autobots Transform <=', 'r')
     end
 
     -- Tribute (mac:11783-11787)
@@ -1904,12 +1930,16 @@ function Cast.doBurn()
         state.timers.tribute = os.clock() + 590
     end
 
+    -- Bard: burn songs first; switching sets later would drop the AAs queued below (#438)
+    if state.session.iAmABard and _bard then _bard.doBardStuff(true) end
+
     -- Iterate burn array (mac:11788-11825)
     for i, entry in ipairs(state.combat.burnArray) do
         if mq.TLO.Me.Hovering() then break end
 
         local spellName, targetType, condNo = Config.parseBurnEntry(entry)
 
+        spellName = Config.expandName(spellName)
         if spellName:lower() == 'null' or spellName == '' then goto next_burn end
 
         -- Resolve target ID (mac:11799-11812); Mob, abort, and anything else → current target
@@ -2006,10 +2036,7 @@ function Cast.loadSpellSet()
         end
     end
 
-    local miscGem   = state.cast.miscGem   or 0
-    local miscGemLW = state.cast.miscGemLW or 0
-    if miscGem   > 0 then state.cast.reMemMiscSpell   = mq.TLO.Me.Gem(miscGem).Name()   or '' end
-    if miscGemLW > 0 then state.cast.reMemMiscSpellLW = mq.TLO.Me.Gem(miscGemLW).Name() or '' end
+    Cast.rememberMiscGems()
     utils.debug('cast', 'LoadSpellSet mode=%d done', mode)
 end
 

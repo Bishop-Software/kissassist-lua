@@ -19,8 +19,8 @@ function M.run(TH, MockMQ)
     MockMQ.reset()
 
     -- ── movement ────────────────────────────────────────────────────────────
-    local savedCfg = package.loaded['modules.config']
-    package.loaded['modules.config'] = { get = function(_, _, d) return d end }
+    local savedCfg = package.loaded['modules.core.config']
+    package.loaded['modules.core.config'] = { get = function(_, _, d) return d end }
     package.loaded['modules.movement'] = nil
     local Movement = require('modules.movement')
     local state = {
@@ -80,7 +80,7 @@ function M.run(TH, MockMQ)
     TH.assert_true(MockMQ.cmdCalled('/squelch /attack on'), 'checkStick, MQ2Melee: /attack on instead')
     state.combat.useMQ2Melee = false
 
-    package.loaded['modules.config'] = savedCfg
+    package.loaded['modules.core.config'] = savedCfg
     package.loaded['modules.movement'] = nil
 
     -- ── castWhat: a spell with a cast time while moving ─────────────────────

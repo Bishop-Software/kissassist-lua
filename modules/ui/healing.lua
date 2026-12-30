@@ -63,6 +63,7 @@ function HealingUI.drawHealThresholds()
             .. 'Modes 1-3 only differ for classes that can heal others.')
     end
     if healsChanged then set('Heals', 'HealsOn', healsMode - 1) end
+    Helpers.drawSavedNote(s, (tonumber(s.heal.healsOn) or 0) ~= 0, 'Heals', 'HealsOn')
 
     checkbox('Rez Guild/Fellowship', s.heal.rezGuildFellowship ~= false, function(v) set('Heals', 'RezGuildFellowship', v) end)
     if ImGui.IsItemHovered() then
@@ -322,6 +323,9 @@ function HealingUI.drawCures()
         Control.setEntries('cures', curesRaw, curesSize)
     end
 end
+
+-- After a config reload: the text box shows the new value.
+function HealingUI.clearText() _xtarBuf = nil end
 
 function HealingUI.init(state)
     _state = state

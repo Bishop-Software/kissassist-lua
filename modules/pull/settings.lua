@@ -7,7 +7,7 @@
 -- up at call time, so tests that stub Pull functions still see the stubs.
 
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 local Util   = require('modules.pull.util')
 
 local Settings = {}
@@ -54,6 +54,7 @@ function Settings.load()
     end
     Pull.setPullPause(Config.get('Pull', 'PullPause', '30|2'))
     _state.pull.hold         = Config.get('Pull', 'PullHold',      '0') == '1'
+    local oldArc = _state.pull.pullArcWidth
     _state.pull.pullArcWidth = tonumber(Config.get('Pull', 'PullArcWidth', '0'))  or 0
     if _state.pull.pullArcWidth > 359 then _state.pull.pullArcWidth = 0 end  -- mac:16278
     _state.pull.pullWait     = tonumber(Config.get('Pull', 'PullWait',     '5'))   or 5
@@ -67,11 +68,16 @@ function Settings.load()
     -- waypointZRange mirrors MaxZRange (used by movement nav Z-range guard)
     _state.pull.waypointZRange  = _state.pull.maxZRange
 
-    -- Puller roles aim the arc the way the character faces at startup (mac:16492).
-    if _state.pull.pullArcWidth > 0 and (_state.session.role or ''):find('puller', 1, true) then
+    -- Puller roles aim the arc the way the character faces at startup (mac:16492). A
+    -- reload keeps the aim unless the width changed; 0 clears the arc.
+    if _state.pull.pullArcWidth ~= oldArc and (_state.session.role or ''):find('puller', 1, true) then
         Pull.setPullAngles(mq.TLO.Me.Heading.Degrees() or 0, _state.pull.pullArcWidth, true)
-        printf('\awPulling an Area starting from the Left at \at%.2f\aw degrees ending at \at%.2f\aw degrees.',
-            _state.pull.lSide, _state.pull.rSide)
+        if _state.pull.pullArcWidth > 0 then
+            printf('\awPulling an Area starting from the Left at \at%.2f\aw degrees ending at \at%.2f\aw degrees.',
+                _state.pull.lSide, _state.pull.rSide)
+        else
+            _state.pull.heading, _state.pull.lSide, _state.pull.rSide = 0, 0, 0
+        end
     end
 
     -- [PullAdvanced] section
@@ -82,17 +88,19 @@ function Settings.load()
     Pull.rangeSet()
     Pull.pickMoveUse()
 
-    -- What's in the ranged and ammo slots at startup, put back after a
-    -- Bow|Arrow pull swaps the pull bow in (mac OrigRanged / TempAmmo, 16831/16907).
-    if _state.misc then
-        local ranged, ammo = mq.TLO.Me.Inventory('ranged'), mq.TLO.Me.Inventory('ammo')
-        _state.misc.origRanged = ranged and ranged.Name() or ''
-        _state.misc.tempAmmo   = ammo and ammo.Name() or ''
-    end
-
-    _utils.debug('pull', 'Pull.init complete — with=%s range=%d maxRadius=%d levels=%d-%d',
+    _utils.debug('pull', 'Pull settings loaded - with=%s range=%d maxRadius=%d levels=%d-%d',
         _state.pull.withAlt,
         _state.pull.range, _state.pull.maxRadius, _state.pull.min, _state.pull.max)
+end
+
+-- What's in the ranged and ammo slots at startup, put back after a Bow|Arrow pull
+-- swaps the pull bow in (mac OrigRanged / TempAmmo, 16831/16907). Not part of load():
+-- during a swap it would record the pull bow.
+function Settings.rememberRanged()
+    if not _state.misc then return end
+    local ranged, ammo = mq.TLO.Me.Inventory('ranged'), mq.TLO.Me.Inventory('ammo')
+    _state.misc.origRanged = ranged and ranged.Name() or ''
+    _state.misc.tempAmmo   = ammo and ammo.Name() or ''
 end
 
 -- Load this zone's pull/ignore lists from KissAssist_Info.ini (shared across

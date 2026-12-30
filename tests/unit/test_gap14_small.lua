@@ -11,7 +11,7 @@ function M.run(TH, MockMQ)
     local function callable(v) return function() return v end end
 
     -- ── Cast.stopMoving ─────────────────────────────────────────────────────
-    local Utils = require('modules.utils')
+    local Utils = require('modules.core.utils')
     local Cast  = require('modules.cast')
     Cast.init({ cast = {}, session = {}, combat = {}, buffs = {} }, Utils)
 
@@ -65,6 +65,13 @@ function M.run(TH, MockMQ)
 
     runBefore('Some Missing Ability')
     TH.assert_nil(sentCommand, 'BeforeAttack: non-command entry with nothing ready -> no castCommand')
+
+    MockMQ.set('parse:${InvSlot[Chest].Item.Name}', 'Worn Robe')
+    MockMQ.set('TLO.FindItem', function(n) return { ID = callable(n == '=Worn Robe' and 5 or 0) } end)
+    MockMQ.set('TLO.Me.ItemReady', function(n) return callable(n == 'Worn Robe') end)
+    Abilities.init({ arrays = { beforeArray = { '${InvSlot[Chest].Item.Name}', 'null' } } }, Utils, castStub, condStub, nil, {})
+    Abilities.beforeAttack(123, 1)
+    TH.assert_true(MockMQ.cmdCalled('/useitem "Worn Robe"'), 'BeforeAttack: ${...} name looked up')
 
     MockMQ.reset()
 end

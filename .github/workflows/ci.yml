@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Branch protection requires these jobs by name: update it if you rename one.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The same Lua that MacroQuest embeds
+      - name: Install LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends luajit
+
+      - name: Check syntax
+        run: |
+          set -euo pipefail
+          git ls-files '*.lua' | while read -r file; do
+            luajit -bl "$file" > /dev/null || { echo "::error file=$file::Syntax error"; exit 1; }
+          done
+
+      - name: Run unit tests
+        run: luajit tests/run_tests.lua
+
+  # Report only: a low number doesn't fail anything. Settings are in .luacov.
+  coverage:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install LuaJIT and LuaCov
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends luajit lua5.1 luarocks lua-filesystem
+          luarocks --lua-version 5.1 --local install luacov 0.17.0-1
+
+      # -joff: line hooks can miss compiled code
+      - name: Run unit tests with coverage
+        run: |
+          eval "$(luarocks --lua-version 5.1 --local path)"
+          luajit -joff -lluacov tests/run_tests.lua > /dev/null
+          luajit -e "require('luacov.runner').run_report()"
+
+      - name: Show the summary
+        run: bash .github/coverage-summary.sh luacov.report.out >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the full report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: luacov.report.out
+          if-no-files-found: error
+
+  package:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the zip
+        run: git archive --format=zip --prefix=kissassist-lua/ -o kissassist-lua.zip HEAD
+
+      - name: Check its contents
+        run: |
+          set -euo pipefail
+          unzip -Z1 kissassist-lua.zip > contents.txt
+          { git ls-files '*.lua' | grep -vE '^(\.|tests/)'; printf '%s\n' README.md LICENSE CHANGELOG.md; } > expected.txt
+          while read -r file; do
+            grep -qxF "kissassist-lua/$file" contents.txt || { echo "::error::$file is missing from the zip."; exit 1; }
+          done < expected.txt
+          if grep -E '^kissassist-lua/(\.|tests/)' contents.txt; then
+            echo "::error::Development files are in the zip."
+            exit 1
+          fi
+
+      # Catches a forgotten version bump or changelog entry before the merge, not after it
+      - name: Check the version and release notes
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: bash .github/release-info.sh

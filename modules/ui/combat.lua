@@ -47,7 +47,7 @@ local function drawSwitchMA(s)
     end
     ImGui.SameLine()
     if ImGui.Button('Switch MA##switchma') then
-        Control.defer('ma', Roles.switchMAWords(names[_maPick], Roles.MA_ROLE_CHOICES[_maRolePick], _maBroadcast))
+        Control.send('ma', Roles.switchMAWords(names[_maPick], Roles.MA_ROLE_CHOICES[_maRolePick], _maBroadcast))
         _maPick = nil  -- re-read the current MA next frame
     end
     ImGui.SameLine()
@@ -66,8 +66,17 @@ function CombatUI.drawMelee()
 
     -- Toggles
     checkbox('Melee', s.combat.meleeOn, function(v) set('Melee', 'MeleeOn', v) end)
+    Helpers.drawSavedNote(s, s.combat.meleeOn, 'Melee', 'MeleeOn')
 
+    -- Control.set keeps it off for a non-MA (mac:8460), so don't offer the click
+    local isMA = s.session.iAmMA
+    if not isMA then ImGui.BeginDisabled() end
     checkbox('Auto-Acquire Targets', s.combat.targetSwitchingOn, function(v) set('Melee', 'TargetSwitchingOn', v) end)
+    if not isMA then
+        ImGui.EndDisabled()
+        ImGui.SameLine()
+        ImGui.TextDisabled('(main assist only)')
+    end
 
     checkbox('Manual Target Swapping', s.combat.manualTargetMode, function(v)
         set('Melee', 'ManualTargetMode', v)
@@ -309,6 +318,7 @@ function CombatUI.drawDebuffs()
     local debuffOnIdx = (s.debuff.on or 0) + 1
     local newDebuffOnIdx, debuffOnChanged = ImGui.Combo('Debuff##debuffon', debuffOnIdx, DEBUFF_ON_LABELS)
     if debuffOnChanged then set('Debuff', 'DebuffOn', newDebuffOnIdx - 1) end
+    Helpers.drawSavedNote(s, (s.debuff.on or 0) ~= 0, 'Debuff', 'DebuffOn')
 
     ImGui.Spacing()
     ImGui.Separator()
@@ -399,6 +409,7 @@ function CombatUI.drawDPS()
             .. '  global spell cooldown so it keeps strict priority order (DPSOn=2).')
     end
     if modeChanged then set('DPS', 'DPSOn', newMode - 1) end
+    Helpers.drawSavedNote(s, s.combat.dpsOn, 'DPS', 'DPSOn')
 
     ImGui.Spacing()
     intInput('DPS Skip %',   s.combat.dpsSkip,     0,  100, 'DPS', 'DPSSkip')
@@ -521,7 +532,7 @@ function CombatUI.drawBurn()
     local tID = mq.TLO.Target.ID() or 0
     local npc = tID > 0 and (mq.TLO.Target.Type() or ''):upper() == 'NPC'
     if not npc then ImGui.BeginDisabled() end
-    if ImGui.Button('Burn My Target##burntgt') then Control.defer('burn', { tostring(tID) }) end
+    if ImGui.Button('Burn My Target##burntgt') then Control.send('burn', { tostring(tID) }) end
     if not npc then ImGui.EndDisabled() end
     if ImGui.IsItemHovered() then
         ImGui.SetTooltip('Burn the mob you have targeted (/kactl burn <id>); turns Burn on for the session')
@@ -645,6 +656,11 @@ function CombatUI.drawAE()
     local s = _state
 
     checkbox('AE On', s.combat.aeOn, function(v) set('AE', 'AEOn', v) end)
+    ImGui.SameLine()
+    checkbox('Hold AE near mezzed mobs', s.combat.aeSkipMezzed, function(v) set('AE', 'AESkipMezzed', v) end)
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Skip an AE (and an AE tap in the Heals list) that would hit a mob\nanother KissAssist character has mezzed')
+    end
 
     ImGui.Spacing()
     intInput('AE Radius', s.combat.aeRadius, 10, 500, 'AE', 'AERadius')

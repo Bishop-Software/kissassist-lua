@@ -13,7 +13,7 @@
 -- decides what to show. The side effects keep the mac's messages
 -- ("New camp set", "I Will Now Chase ...").
 local mq = require('mq')
-local Helpers = require('modules.helpers')
+local Helpers = require('modules.core.helpers')
 
 local Control = {}
 
@@ -214,6 +214,8 @@ local function sideEffects(tbl, field, on, who, save, raw)
         else
             require('modules.healing').setXTargetHealList(_state.heal.xTarHealList)
         end
+    elseif tbl == _state.loot and field == 'on' then
+        require('modules.loot').tick()  -- now, not after the fight
     end
 end
 
@@ -304,7 +306,7 @@ function Control.set(name, value, opts)
     if UNSUPPORTED[lname] then return false, 'unsupported' end
 
     -- GroupWatchOn "1|20", GroupWatchPct, GroupWatchCheck "condN" (mac:14569-14587)
-    local GroupWatch = require('modules.groupwatch')
+    local GroupWatch = require('modules.pull.groupwatch')
     if GroupWatch.isVar(name) then
         local shown = GroupWatch.setVar(name, value)
         if not shown then return false, 'badvalue' end
@@ -329,6 +331,8 @@ function Control.set(name, value, opts)
     local old = tbl[field]
     local newValue, on = convertValue(old, field, value, opts.text)
     tbl[field] = newValue
+    -- Turned on by a non-MA: it stays off (sideEffects), so the saved value is left alone
+    if field == 'targetSwitchingOn' and on and not _state.session.iAmMA then save = false end
     if save then _config.set(opts.section, name, iniText(value, newValue, on)) end
     sideEffects(tbl, field, on, opts.who, save, value)
     if save then _config.save() end
@@ -356,13 +360,13 @@ local ENTRY_LISTS = {
     burn     = { 'Burn',        'Burn',     'BurnSize',     combatList('Burn') },
     aggro    = { 'Aggro',       'Aggro',    'AggroSize',    combatList('Aggro') },
     ae       = { 'AE',          'AE',       'AESize',       combatList('AE') },
-    debuff   = { 'Debuff',      'Debuff',   'DebuffSize',   function() require('modules.debuff').loadList() end },
+    debuff   = { 'Debuff',      'Debuff',   'DebuffSize',   function() require('modules.cc.debuff').loadList() end },
     heals    = { 'Heals',       'Heals',    'HealsSize',    healList('Heals') },
     cures    = { 'Cures',       'Cures',    'CuresSize',    healList('Cures') },
     buffs    = { 'Buffs',       'Buffs',    'BuffsSize',    buffList('Buffs') },
     petbuffs = { 'Pet',         'PetBuffs', 'PetBuffsSize', buffList('PetBuffs') },
     pettoys  = { 'Pet',         'PetToys',  'PetToysSize',  buffList('PetToys') },
-    cond     = { 'KConditions', 'Cond',     'CondSize',     function() require('modules.cond').load() end },
+    cond     = { 'KConditions', 'Cond',     'CondSize',     function() require('modules.core.cond').load() end },
     gom      = { 'GoM',         'GoMSpell', 'GoMSize' },  -- read when used (combat/abilities.lua)
     gems     = { 'Spells',      'Gems' },                 -- read when used (cast.lua)
 }
@@ -459,7 +463,7 @@ local function setCampSpot(at)
 end
 
 -- The group message for a mode; the boxes that get it run the same setMode
--- (modules/comms.lua). Only members of our group/raid are listened to.
+-- (modules/control/comms.lua). Only members of our group/raid are listened to.
 local function broadcastMode(mode, opts)
     if not _comms then return end
     if mode == 'camp' then
@@ -547,7 +551,7 @@ end
 --
 -- Verbs live where their code is: this file registers mode, set, pause, hold,
 -- pullhold and stop;
--- modules/binds.lua registers target, charm, medley, list and test;
+-- modules/control/binds.lua registers target, charm, medley, list and test;
 -- modules/ui.lua registers ui. Control.verb(name, usage, run) adds one;
 -- run(words) gets the words after the verb ('verbose' removed) and returns
 -- ok, msg (msg: what happened, or why it failed).
@@ -581,7 +585,7 @@ function Control.takeFlag(words, flag)
 end
 
 -- The INI section and key spelling a setting is saved under, from the default
--- config (modules/config.lua). nil if unknown or in more than one section.
+-- config (modules/core/config.lua). nil if unknown or in more than one section.
 function Control.sectionOf(name)
     if not (_config and _config.defaultCfg) then return nil end
     local lname = tostring(name or ''):lower()
@@ -606,9 +610,23 @@ function Control.run(verb, words)
     return v.run(words or {})
 end
 
--- Queue a verb for the main loop (Control.runDeferred). The GUI's way in for
--- its buttons: a verb may wait (combatReset uses mq.delay), and that can't run
--- inside an ImGui frame. A failure is printed like a /kactl one.
+-- Send a verb as the /kactl command you'd type. The way in for the buttons used
+-- in a fight (Pause, Hold, Back Off, Burn): MQ2Lua runs typed commands every frame,
+-- whatever the main loop is doing, and outside the ImGui frame, so a verb may wait.
+function Control.send(verb, words)
+    local parts = { '/kactl', verb }
+    for _, w in ipairs(words or {}) do
+        w = tostring(w)
+        parts[#parts + 1] = w:find('%s') and '"' .. w .. '"' or w
+    end
+    mq.cmd(table.concat(parts, ' '))
+end
+
+-- Queue a verb for the main loop (Control.runDeferred). For buttons that aren't
+-- urgent: the queue waits for the next main-loop pass, and a whole fight is one
+-- pass, so use Control.send for anything needed mid-fight. A verb may wait
+-- (combatReset uses mq.delay), and that can't run inside an ImGui frame. A failure
+-- is printed like a /kactl one.
 local _deferred = {}
 
 function Control.defer(verb, words)
@@ -740,7 +758,7 @@ Control.verb('set', 'set <name> <value>|toggle [save]', function(words)
     local opts = {}
     if save then
         local section, key = Control.sectionOf(name)
-        if not section then return false, 'no INI section known for ' .. tostring(name) .. ' (use /changevarint)' end
+        if not section then return false, 'no INI section known for ' .. tostring(name) .. ' (leave out save, or edit the INI)' end
         opts.save, opts.section, name = true, section, key
     end
     local ok, msg, info = Control.set(name, value, opts)
@@ -750,12 +768,12 @@ Control.verb('set', 'set <name> <value>|toggle [save]', function(words)
 end)
 
 -- ── pause, stop ──────────────────────────────────────────────────────────────
---   /kactl pause on|off|toggle   soft pause (modules/pause.lua, #353)
+--   /kactl pause on|off|toggle   soft pause (modules/control/pause.lua, #353)
 --   /kactl stop                  end the script
 
 Control.verb('pause', 'pause on|off|toggle', function(words)
     if #words ~= 1 then return false, 'expects on, off or toggle' end
-    local Pause = require('modules.pause')
+    local Pause = require('modules.control.pause')
     local on, err = Control.onOff(words[1], Pause.isPaused())
     if on == nil then return false, err end
     Pause.set(on)

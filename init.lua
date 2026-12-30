@@ -1,47 +1,44 @@
--- Route to the test runner when invoked as: /lua run kissassist-lua test
 local args = {...}
-if args[1] == 'test' then
-    require('tests.run_tests')
-    return
-end
 
 local mq     = require('mq')
-local Helpers = require('modules.helpers')
-local Recorder = require('modules.recorder')
+local Helpers = require('modules.core.helpers')
+local Recorder = require('modules.core.recorder')
 Recorder.install(mq)  -- before anything sends a command
-local State  = require('modules.state')
-local Utils  = require('modules.utils')
-local Config = require('modules.config')
-local Events = require('modules.events')
-local Binds  = require('modules.binds')
+local State  = require('modules.core.state')
+local Utils  = require('modules.core.utils')
+local Config = require('modules.core.config')
+local Events = require('modules.control.events')
+local Binds  = require('modules.control.binds')
 local Cast   = require('modules.cast')
 local Combat = require('modules.combat')
 local Heal     = require('modules.healing')
 local Buffs    = require('modules.buffs')
 local Pet      = require('modules.pet')
 local Bard     = require('modules.bard')
-local Avoid    = require('modules.avoid')
+local Avoid    = require('modules.movement.avoid')
 local Movement = require('modules.movement')
 local Pull     = require('modules.pull')
 local Loot     = require('modules.loot')
-local Comms    = require('modules.comms')
-local Cond     = require('modules.cond')
-local Mez      = require('modules.mez')
-local Debuff   = require('modules.debuff')
-local Charm    = require('modules.charm')
+local Comms    = require('modules.control.comms')
+local Cond     = require('modules.core.cond')
+local Mez      = require('modules.cc.mez')
+local MezList  = require('modules.cc.mezlist')
+local Debuff   = require('modules.cc.debuff')
+local Charm    = require('modules.cc.charm')
 local Afk      = require('modules.afk')
 local Merc     = require('modules.merc')
-local GroupWatch = require('modules.groupwatch')
-local Startup  = require('modules.startup')
+local GroupWatch = require('modules.pull.groupwatch')
+local Startup  = require('modules.control.startup')
 local Misc     = require('modules.misc')
 local Roles    = require('modules.roles')
-local Campfire = require('modules.campfire')
-local GotHit   = require('modules.gothit')
-local CantSee  = require('modules.cantsee')
+local Campfire = require('modules.movement.campfire')
+local GotHit   = require('modules.movement.gothit')
+local CantSee  = require('modules.movement.cantsee')
 local UI       = require('modules.ui')
-local Pause    = require('modules.pause')
-local Tlo      = require('modules.tlo')
+local Pause    = require('modules.control.pause')
+local Tlo      = require('modules.control.tlo')
 local Control  = require('modules.control')
+local ConfigIO = require('modules.core.configio')
 
 local VERSION = Config.VERSION
 
@@ -95,23 +92,7 @@ Cond.init(State, Utils)
 Cond.load()
 Startup.init(State, Cond)  -- early: the zone event sets the window title
 
--- Wire loot settings from INI into State
-State.loot.on       = tonumber(Config.get('General', 'LootOn',       '1')) or 1
-State.loot.radius   = tonumber(Config.get('General', 'CorpseRadius', '100')) or 100
-State.loot.spamInfo = tonumber(Config.get('General', 'SpamLootInfo', '1')) or 1
-
--- Wire cast gem settings from INI into State
-State.cast.miscGem      = tonumber(Config.get('Spells', 'MiscGem',      '0')) or 0
-State.cast.miscGemLW    = tonumber(Config.get('Spells', 'MiscGemLW',    '0')) or 0
-State.cast.miscGemRemem = tonumber(Config.get('Spells', 'MiscGemRemem', '0')) or 0
-State.cast.gemSlots     = mq.TLO.Me.NumGems() or (8 + (mq.TLO.Me.AltAbility('Mnemonic Retention').Rank() or 0))
--- Snapshot the spell currently occupying each misc gem slot (restored by CastReMem)
-if State.cast.miscGem > 0 then
-    State.cast.reMemMiscSpell = mq.TLO.Me.Gem(State.cast.miscGem).Name() or ''
-end
-if State.cast.miscGemLW > 0 then
-    State.cast.reMemMiscSpellLW = mq.TLO.Me.Gem(State.cast.miscGemLW).Name() or ''
-end
+State.cast.gemSlots = mq.TLO.Me.NumGems() or (8 + (mq.TLO.Me.AltAbility('Mnemonic Retention').Rank() or 0))
 
 if State.session.mainAssist ~= '' then
     printf('\awMain Assist: \at%s \awAssist At: \at%d%%', State.session.mainAssist, State.session.assistAt)
@@ -130,6 +111,7 @@ Config.scanIni('all')
 -- Register all game text events and in-game command binds
 Events.register(State, Utils, Movement, Charm, Comms)
 Cast.init(State, Utils)
+Cast.rememberMiscGems()
 Cast.setCond(Cond)
 Heal.init(State, Utils, Cast, Cond, Movement, Comms)
 Movement.init(State, Utils)
@@ -138,18 +120,19 @@ Campfire.init(State, Movement)
 GotHit.init(State)
 CantSee.init(State)
 Comms.init(State, Utils)
+MezList.init(State, Utils, Comms)
 Buffs.init(State, Utils, Cast, Heal, Comms, Cond)
 Pet.init(State, Utils, Cast, Buffs, Movement)
 Bard.init(State, Utils, Cast)
 Cast.setBard(Bard)
 Pull.init(State, Utils, Cast, Movement, Combat, Pet, Bard, Heal, Comms)
 Loot.init(State, Config.get('General', 'LootWith', 'lootly'))
+Loot.loadSettings(Config)
 Mez.init(State, Utils, Cast, Bard, Comms)
 Debuff.init(State, Utils, Cast, Heal, Cond, Combat)
 Charm.init(State, Utils, Cast, Pet, Bard, Comms)
 Merc.init(State, Utils)
 Combat.init(State, Utils, Cast, Heal, Movement, Bard, Cond, Mez, Debuff, Buffs, Comms, Merc, Charm)
-Combat.setLoot(Loot)  -- fight() pauses the looter as soon as combat starts (#391)
 Pause.init(State, Combat, Bard)
 Pause.loadSettings(Config)
 Afk.init(State, Utils, Combat, Comms, Config)
@@ -181,13 +164,9 @@ if Pause.isPaused() then  -- started with the 'paused' argument (#353)
     printf('\ayKissAssist started paused.\aw Use \at/kactl pause off\aw to begin.')
 end
 
--- Expose live State globally so integration tests can access it via mq_eval:
---   require('tests.integration.test_debug_cmds').run(mq, KAState, TH)
-_G.KAState = State
-
 local isPullerRole = require('modules.pull.util').isPullerRole
 if isPullerRole(State.session.role) then
-    printf('\ayCamp not set — click \atCamp Here\ay or run \at/kactl mode camp here\ay before pulling.')
+    printf('\ayCamp not set - click \atCamp Here\ay or run \at/kactl mode camp here\ay before pulling.')
 end
 
 -- Main loop — phase order mirrors kissassist.mac Sub Main while(1) block (mac:360-456).
@@ -212,6 +191,7 @@ while not State.terminate do
     end
     Cast.checkTribute()
     Control.runDeferred()  -- the UI's buttons (Control.defer): run outside the ImGui frame
+    ConfigIO.runPending()  -- /kactl import: loads the new config into this session (#470)
     if State.misc.pendingCampfire then  -- UI "Place Campfire Now" (the UI can't wait)
         State.misc.pendingCampfire = false
         Campfire.place()
@@ -219,11 +199,6 @@ while not State.terminate do
     if State.cast.pendingLoadSpellSet then
         State.cast.pendingLoadSpellSet = false
         Cast.loadSpellSet()
-    end
-    if (State.misc.pendingTest or '') ~= '' then  -- /kactl test: run outside the bind
-        local name = State.misc.pendingTest
-        State.misc.pendingTest = ''
-        Binds.runTests(name)
     end
     -- After zoning: reload this zone's lists from KissAssist_Info.ini and reset
     -- combat, as the mac's Event_Zoned does (mac:11124-11130).
@@ -284,6 +259,9 @@ while not State.terminate do
         Combat.checkForCombat(0, 'main', 0)
     end
     if Avoid.running() then goto pass_done end  -- started running during the fight
+    -- A pause can arrive in any step that waits (a whole fight is one step), so it's
+    -- checked again after each: otherwise the rest of the pass still runs.
+    if Pause.isPaused() then goto pass_done end
     -- Phase 2.5: corpse recovery (mac:369)
     if State.heal.corpsRecoveryOn == 1 then Heal.recoverCorpses() end
     -- Phase 2.6: restore misc gem if displaced during last buff/heal pass (mac:370-374)
@@ -298,22 +276,16 @@ while not State.terminate do
     Heal.checkCures()
     Heal.checkHealth('MainLoop')
     Buffs.castMount()  -- post-rez mount attempt (mac:6906/6968)
+    if Pause.isPaused() then goto pass_done end
     -- GroupWatch (mac:411). While the main assist is missing, only events and
     -- combat run, as in the mac's wait loop (mac:10646-10659).
     if GroupWatch.check() then goto pass_held end
     -- Phase 3.5: charm
     if State.session.iAmACharmClass and State.charm.on then Charm.check('MainLoop') end
     -- Phase 4: movement
-    -- mac:386 gates this on Me.CombatState (lingers while any mob is aggroed/engaged);
-    -- combatStart alone flips false the instant a kill lands via combatReset, even
-    -- while other mobs are still aggroed at camp, so also require no live aggro mob
-    -- to avoid yo-yo'ing back to camp between kills mid-fight.
-    if not State.combat.combatStart and State.movement.returnToCamp
-            and State.combat.mobCount == 0
-            and (State.combat.aggroTargetID == '' or State.combat.aggroTargetID == 0) then
-        Movement.doWeMove(0, 'mainloop')
-    end
+    if Movement.readyForCamp() then Movement.doWeMove(0, 'mainloop') end
     if State.session.chaseAssist then Movement.doWeChase() end
+    if Pause.isPaused() then goto pass_done end
     -- Phase 4.5: CanIDoStuff (mac:392). In the combat state with no fight of our own,
     -- skip the rest of the pass while moving, feigned, stunned, invisible or with a
     -- merchant/bank/spellbook-type window open; the mac waits there instead. The
@@ -323,6 +295,7 @@ while not State.terminate do
     if State.pet.on and not State.combat.combatStart then Pet.doPetStuff() end
     if State.pet.on then Buffs.checkPetBuffs() end
     if State.pet.toysOn and State.buffs.kaPetBegActive then Buffs.checkBegforPetBuffs() end
+    if Pause.isPaused() then goto pass_done end
     -- Phase 5.3: CampfireOn — place a fellowship campfire at camp (mac:389)
     if State.misc.campfireOn ~= 0 and (mq.TLO.Me.CombatState() or '') ~= 'COMBAT' then Campfire.check() end
     -- Phase 5.4: housekeeping — trades, invites, familiar, stuck cursor (mac:391
@@ -330,6 +303,7 @@ while not State.terminate do
     Misc.doMiscStuff()
     -- Phase 5.5: merc (mac:393)
     if State.merc.on > 0 then Merc.check() end
+    if Pause.isPaused() then goto pass_done end
     -- Phase 6: buffs
     -- writeBuffs always sends the actor buff broadcast and adds the INI write
     -- itself when DanNet is on; pet/merc writers skip themselves under DanNet.
@@ -346,10 +320,12 @@ while not State.terminate do
         Buffs.checkBuffs(force)
     end
     if State.buffs.kaBegActive then Buffs.checkBegforBuffs() end
+    if Pause.isPaused() then goto pass_done end
     -- Phase 7: bard
     if State.session.iAmABard then Bard.doBardStuff() end
     -- Phase 8: med (only out of combat — mac:409-410)
     Heal.doWeMed()
+    if Pause.isPaused() then goto pass_done end
     -- Phase 9: pull
     if isPullerRole(State.session.role) and (State.movement.campX ~= 0 or State.movement.campY ~= 0) then
         -- Draw the pull/camp radii on the map once we're in camp (mac:8494).
@@ -382,8 +358,8 @@ while not State.terminate do
     else
         Combat.checkForCombat(1, 'main3', 0)
     end
-    -- Phase 11: loot — the looter bridge (#391). Runs every pass, in combat and
-    -- with LootOn off too: it pauses the looter in a fight and when LootOn turns off.
+    -- Phase 11: loot — the looter bridge (#391). Runs every pass, with
+    -- LootOn off too: it pauses the looter when LootOn turns off.
     Loot.tick()
     ::pass_done::  -- soft pause skips to here
     -- Phase 12: comms (Lua addition — no .mac equivalent)
@@ -408,6 +384,3 @@ Pull.clearArc()  -- remove the pull arc's map markers
 if State.session.iAmABard then Bard.stopMedley() end
 Loot.shutdown()  -- don't leave the looter paused
 printf('\ayKissAssist \aw%s stopped.', VERSION)
-if State.misc.restart then  -- /kactl import (#198)
-    mq.cmd(require('modules.configio').runLine('kissassist-lua/restart', args))
-end

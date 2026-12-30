@@ -16,7 +16,7 @@ local function fakeConfig()
     local cfg = { sets = {}, saves = 0 }
     function cfg.set(section, key, value) cfg.sets[#cfg.sets + 1] = section .. '/' .. key .. '=' .. tostring(value) end
     function cfg.save() cfg.saves = cfg.saves + 1 end
-    function cfg.get() return nil end
+    function cfg.get(_, key) return key == 'MacCommands' and '1' or nil end
     function cfg.defaultCfg()
         return {
             Melee  = { MeleeOn = '1', ManualTargetMode = '0' },
@@ -37,7 +37,7 @@ local function newState()
         combat  = { meleeOn = true, manualTargetMode = false, myTargetID = 5, aggroTargetID = '',
                     namedWatchList = {}, assistAt = 95, burnOn = false, burnID = 0, calledTargetID = 0 },
         cast    = { castingInterruptOn = 0 },
-        misc    = { mountOn = false, pendingTest = '' },
+        misc    = { mountOn = false },
         charm   = { on = false, keep = false, petId = 0, petZone = '', immuneIds = '', aaImmune = false },
         bard    = { medleyQuiet = false },
         pull    = { mapSet = true, mobsToIgnoreByID = 'null', ranking = false },
@@ -52,9 +52,9 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_kactl')
     MockMQ.reset()
 
-    local savedPause = package.loaded['modules.pause']
+    local savedPause = package.loaded['modules.control.pause']
     local pause = { on = false }
-    package.loaded['modules.pause'] = {
+    package.loaded['modules.control.pause'] = {
         isPaused = function() return pause.on end,
         set = function(on) pause.on = on; return true end,
     }
@@ -64,12 +64,12 @@ function M.run(TH, MockMQ)
     local state, cfg = newState(), fakeConfig()
     Control.init(state, cfg, nil)
 
-    local saved = { aliases = package.loaded['modules.aliases'], bind = MockMQ.bind }
-    package.loaded['modules.aliases'] = { sync = function() return 0, 0 end }
-    package.loaded['modules.binds'] = nil
+    local saved = { aliases = package.loaded['modules.control.aliases'], bind = MockMQ.bind }
+    package.loaded['modules.control.aliases'] = { sync = function() return 0, 0 end }
+    package.loaded['modules.control.binds'] = nil
     local bound = {}
     MockMQ.bind = function(cmd, fn) bound[cmd] = fn end
-    local Binds = require('modules.binds')
+    local Binds = require('modules.control.binds')
     local calls = { reset = 0, buffs = 0 }
     local combat = {
         combatReset       = function(...) calls.reset = calls.reset + 1; calls.resetArgs = { ... } end,
@@ -103,11 +103,11 @@ function M.run(TH, MockMQ)
     TH.assert_false(kactl('stop', 'now'), 'stop takes no arguments')
     TH.assert_eq(Control.lastResult, 'error: takes no arguments', 'LastResult carries the reason')
 
-    package.loaded['modules.tlo'] = nil
-    local Tlo = require('modules.tlo')
+    package.loaded['modules.control.tlo'] = nil
+    local Tlo = require('modules.control.tlo')
     Tlo.init(state)
     TH.assert_eq(select(2, Tlo.members.LastResult()), 'error: takes no arguments', '${KissAssist.LastResult}')
-    package.loaded['modules.tlo'] = nil
+    package.loaded['modules.control.tlo'] = nil
 
     -- ── set ─────────────────────────────────────────────────────────────────
     TH.assert_true(kactl('set', 'MeleeOn', 'off'), 'set MeleeOn off')
@@ -168,8 +168,8 @@ function M.run(TH, MockMQ)
     TH.assert_eq(state.combat.aggroTargetID, '', 'target clear: cleared')
     TH.assert_eq(state.combat.forcedTargetID, 0, 'target clear: no forced target')
     TH.assert_false(kactl('target'), 'target needs an ID or clear')
-    package.loaded['modules.tlo'] = nil
-    local Tlo2 = require('modules.tlo')
+    package.loaded['modules.control.tlo'] = nil
+    local Tlo2 = require('modules.control.tlo')
     Tlo2.init(state)
     TH.assert_eq(select(2, Tlo2.members.Target()), 0, '${KissAssist.Target} 0 with none')
     kactl('target', '42')
@@ -221,7 +221,7 @@ function M.run(TH, MockMQ)
     TH.assert_false(kactl('pullhold'), 'pullhold needs on, off or toggle')
     TH.assert_false(kactl('pullhold', '1'), 'pullhold 1 rejected (strict)')
     TH.assert_eq(#cfg.sets, 0, 'pullhold is never saved')
-    package.loaded['modules.tlo'] = nil
+    package.loaded['modules.control.tlo'] = nil
 
     -- ── charm ───────────────────────────────────────────────────────────────
     cfg.sets = {}
@@ -339,12 +339,6 @@ function M.run(TH, MockMQ)
         state.session.infoFileName, state.session.zoneName = '', ''
     end
 
-    -- ── test ────────────────────────────────────────────────────────────────
-    TH.assert_true(kactl('test', 'camp_cmds'), 'test camp_cmds')
-    TH.assert_eq(state.misc.pendingTest, 'camp_cmds', 'test: queued for the main loop')
-    TH.assert_false(kactl('test', 'nosuite'), 'test: unknown suite fails')
-    TH.assert_false(kactl('test'), 'test: needs a suite')
-
     -- ── 3b: replacements for the mac's commands ─────────────────────────────
     fakeSpawn()  -- the medley checks reset the mock
     TH.assert_true(kactl('backoff', 'on'), 'backoff on')
@@ -391,7 +385,7 @@ function M.run(TH, MockMQ)
     TH.assert_false(kactl('debug', 'nowhere', 'on'), 'debug: unknown area fails')
     TH.assert_false(kactl('debug', 'combat'), 'debug needs on, off or toggle')
     do
-        local Recorder = require('modules.recorder')
+        local Recorder = require('modules.core.recorder')
         local realDump, why = Recorder.dumpState, nil
         Recorder.dumpState = function(_, _, _, reason) why = reason; return 'x.log', 3 end
         TH.assert_true(kactl('debug', 'dump'), 'debug dump')
@@ -464,10 +458,10 @@ function M.run(TH, MockMQ)
     TH.assert_eq(noticesFor('/kactl ini write'), 0, 'LegacyCmdNotice off: no notice')
 
     MockMQ.bind = saved.bind
-    package.loaded['modules.aliases'] = saved.aliases
-    package.loaded['modules.binds']   = nil
+    package.loaded['modules.control.aliases'] = saved.aliases
+    package.loaded['modules.control.binds']   = nil
     package.loaded['modules.control'] = nil
-    package.loaded['modules.pause']   = savedPause
+    package.loaded['modules.control.pause']   = savedPause
 end
 
 return M

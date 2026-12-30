@@ -1,0 +1,37 @@
+name: Release
+
+# Runs when a release/* or hotfix/* pull request is merged into main.
+# Publishes a GitHub release tagged with Config.VERSION from modules/core/config.lua.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read the version and release notes
+        id: info
+        run: bash .github/release-info.sh >> "$GITHUB_OUTPUT"
+
+      - name: Build the zip
+        run: git archive --format=zip --prefix=kissassist-lua/ -o "kissassist-lua-${{ steps.info.outputs.version }}.zip" HEAD
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.info.outputs.version }}
+          name: v${{ steps.info.outputs.version }}
+          # Without this, GitHub tags the default branch (develop), not this commit
+          target_commitish: ${{ github.sha }}
+          # 0.x versions are betas
+          prerelease: ${{ startsWith(steps.info.outputs.version, '0.') }}
+          files: kissassist-lua-${{ steps.info.outputs.version }}.zip
+          fail_on_unmatched_files: true
+          body_path: release-notes.md

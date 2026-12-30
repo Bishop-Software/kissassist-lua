@@ -170,6 +170,13 @@ function M.run(TH, MockMQ)
     TH.assert_eq(cast[6].id, ME, "burn: the old 'spell|0|me' form still targets me")
 
     reset()
+    MockMQ.set('parse:${InvSlot[Charm].Item.Name}', 'NULL')
+    MockMQ.set('parse:${InvSlot[Chest].Item.Name}', 'Worn Robe')
+    s.combat.burnArray = { '${InvSlot[Charm].Item.Name}|Mob', '${InvSlot[Chest].Item.Name}|Mob', 'Big Hit|Mob' }
+    Cast.doBurn()
+    TH.assert_eq(names(), 'Worn Robe,Big Hit', 'burn: ${...} name looked up, one that is NULL skipped')
+
+    reset()
     s.combat.burnArray, s.combat.burnOn = { 'Big Hit|Mob' }, false
     Cast.doBurn()
     TH.assert_eq(names(), '', 'burn turned off: nothing')

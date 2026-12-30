@@ -1,11 +1,11 @@
 -- tests/unit/test_mez_immune.lua
--- Tests the per-zone MezImmune list in modules/mez.lua (#322): parsing, alert
+-- Tests the per-zone MezImmune list in modules/cc/mez.lua (#322): parsing, alert
 -- list 4 commands, isImmuneName, loadZoneLists and addImmuneName.
 local M = {}
 
 function M.run(TH, MockMQ)
-    local Config = require('modules.config')
-    local Mez    = require('modules.mez')
+    local Config = require('modules.core.config')
+    local Mez    = require('modules.cc.mez')
 
     TH.setSuite('test_mez_immune')
 
@@ -13,6 +13,7 @@ function M.run(TH, MockMQ)
     local ini = {}
     local utils = {
         debug      = function() end,
+        bookSlot   = require('modules.core.utils').bookSlot,
         zoneIniGet = function(_file, _zone, key) return ini[key] end,
     }
     local function newState()

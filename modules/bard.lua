@@ -3,7 +3,7 @@
 -- Step 8.6: Bard.doBardStuff (MQ2Medley translation of DoBardStuff mac:6229-6331).
 
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 
 local Bard = {}
 local _state, _utils
@@ -39,11 +39,36 @@ function Bard.init(state, utils, _cast)  -- cast: unused, kept for the init.lua 
         mq.cmd('/plugin MQ2Medley load')
         mq.delay(500)
         if not mq.TLO.Plugin('MQ2Medley')() then
-            printf('\arKissAssist: MQ2Medley failed to load — bard medley switching will not function')
+            printf('\arKissAssist: MQ2Medley failed to load - bard medley switching will not function')
         end
     end
     ---@diagnostic disable-next-line: undefined-field
     Medley = mq.TLO.Medley
+
+    -- Locate the MQ2 char INI, which holds the medley sets.
+    local mqIniPath, mqIniFile = Config.findMQCharIni()
+    _state.bard.mqIniPath = mqIniPath
+    _state.bard.mqIniFile = mqIniFile
+    if not mqIniPath then
+        printf('\ayKissAssist: \awMQ2 char INI not found - song set editor will be unavailable')
+    end
+
+    -- Read MQ2Medley quiet state from the MQ char INI ([MQ2Medley] Quiet=1).
+    if mqIniFile then
+        local quietVal = mq.TLO.Ini(mqIniFile, 'MQ2Medley', 'Quiet')()
+        _state.bard.medleyQuiet = (quietVal == '1' or quietVal == 'true')
+    end
+
+    -- Expose saveSongSet through State so ui.lua can call it without a direct import.
+    _state.bard.saveSongSet = Bard.saveSongSet
+
+    Bard.loadSettings()
+end
+
+-- The medley settings from the config into State, and the songs of the sets they
+-- name; bards only.
+function Bard.loadSettings()
+    if not _state.session.iAmABard then return end
 
     -- Medley on/off toggles (sections match config layout)
     _state.bard.twistOn      = Config.get('General', 'TwistOn',      '0') == '1'
@@ -58,11 +83,9 @@ function Bard.init(state, utils, _cast)  -- cast: unused, kept for the init.lua 
     _state.bard.gomMedley    = Config.get('General', 'GoMMedley',    'gomSong')
     _state.bard.medMedley    = Config.get('General', 'MedMedley',    'med')
 
-    -- Locate the MQ2 char INI and read the medley song lists into State.
-    local mqIniPath, mqIniFile = Config.findMQCharIni()
-    _state.bard.mqIniPath = mqIniPath
-    _state.bard.mqIniFile = mqIniFile
-    if mqIniPath then
+    -- Read the medley song lists into State.
+    local mqIniFile = _state.bard.mqIniFile
+    if _state.bard.mqIniPath then
         -- Reverse-lookup: find which condNNN slot holds this expression (or return '').
         local function exprToCondRef(expr)
             if not expr or expr == '' or expr == '1' then return '' end
@@ -95,20 +118,9 @@ function Bard.init(state, utils, _cast)  -- cast: unused, kept for the init.lua 
         _state.bard.burnSongs  = readSongs(_state.bard.burnMedley)
         _state.bard.gomSongs   = readSongs(_state.bard.gomMedley)
         _state.bard.medSongs   = readSongs(_state.bard.medMedley)
-    else
-        printf('\ayKissAssist: \awMQ2 char INI not found — song set editor will be unavailable')
     end
 
-    -- Read MQ2Medley quiet state from the MQ char INI ([MQ2Medley] Quiet=1).
-    if mqIniFile then
-        local quietVal = mq.TLO.Ini(mqIniFile, 'MQ2Medley', 'Quiet')()
-        _state.bard.medleyQuiet = (quietVal == '1' or quietVal == 'true')
-    end
-
-    -- Expose saveSongSet through State so ui.lua can call it without a direct import.
-    _state.bard.saveSongSet = Bard.saveSongSet
-
-    _utils.debug('bard', 'Bard.init: twistOn=%s meleeTwistOn=%d meleeMedley=%s',
+    _utils.debug('bard', 'Bard.loadSettings: twistOn=%s meleeTwistOn=%d meleeMedley=%s',
         tostring(_state.bard.twistOn), _state.bard.meleeTwistOn, _state.bard.meleeMedley)
 end
 
@@ -227,13 +239,17 @@ end
 -- MQ2Medley equivalents: Medley.Active(), Medley.Medley(), /medley <set>.
 -- The Continuous/non-Continuous MeleeTwistWhat distinction collapses into a
 -- single /medley <meleeMedley> call since MQ2Medley manages the songs itself.
+-- Not in the mac: a burn plays the burn set, if it has songs, until the fight ends
+-- or the burn is turned off (#438). Cast.doBurn passes burnStarting, because loading
+-- a set clears MQ2Medley's queue: it has to happen before the burn AAs are queued.
 -- ---------------------------------------------------------------------------
 
-function Bard.doBardStuff()
+function Bard.doBardStuff(burnStarting)
     local s = _state
 
     -- Class guard (mac:6230)
     if not s.session.iAmABard then return end
+    if s.session.paused then return end  -- Pause.set stopped the songs; start none
 
     -- Med songs playing: leave them alone, even with both medley modes off (the
     -- mac's TwistMed doesn't need TwistOn). Heal.doWeMed looks after them.
@@ -287,13 +303,17 @@ function Bard.doBardStuff()
     -- when meleeTwistOn==2 with an aggro target (pre-combat aggro mode).
     if s.combat.combatStart or (s.bard.meleeTwistOn == 2 and aggroID > 0) then
         s.bard.manualStop = false  -- combat overrides manual stop
-        if s.bard.meleeTwistOn ~= 0 and not s.bard.dpsTwisting then
+        local burning = (burnStarting or s.combat.burnActive) and #(s.bard.burnSongs or {}) > 0
+        local wantSet = burning and s.bard.burnMedley or s.bard.meleeMedley
+        -- combatSet, not the running set: one started by hand in a fight stays on
+        if s.bard.meleeTwistOn ~= 0 and (not s.bard.dpsTwisting or s.bard.combatSet ~= wantSet) then
             local activeSet = Medley.Medley() or ''
-            if not Medley.Active() or activeSet ~= s.bard.meleeMedley then
+            if not Medley.Active() or activeSet ~= wantSet then
                 stopMedley()
-                mq.cmdf('/medley %s', s.bard.meleeMedley)
+                mq.cmdf('/medley %s', wantSet)
                 mq.delay(500, function() return Medley.Active() or false end)
             end
+            s.bard.combatSet   = wantSet
             s.bard.dpsTwisting = true
             s.bard.twisting    = false
         end
@@ -392,9 +412,11 @@ function Bard.pauseMedley()
 end
 
 -- Resume a stopped medley after an item/AA cast — only if we actually stopped it.
+-- Not when KissAssist was paused during the cast: doBardStuff starts the right set
+-- after the unpause.
 function Bard.resumeMedley()
     if _medleyWasPaused then
-        mq.cmd('/medley start')
+        if not _state.session.paused then mq.cmd('/medley start') end
         _medleyWasPaused = false
     end
 end
@@ -405,7 +427,7 @@ end
 function Bard.saveSongSet(setName, songs)
     local path = _state and _state.bard.mqIniPath
     if not path then
-        printf('\arKissAssist: cannot save song set — MQ2 char INI not found')
+        printf('\arKissAssist: cannot save song set - MQ2 char INI not found')
         return
     end
 

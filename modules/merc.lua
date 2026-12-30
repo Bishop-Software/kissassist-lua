@@ -1,5 +1,5 @@
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 
 local Merc = {}
 
@@ -8,12 +8,16 @@ local _state, _utils
 -- Min time between revive clicks (ms); see Merc.check.
 local REVIVE_COOLDOWN_MS = 10000
 
+-- [Merc] from the config into State.
+function Merc.loadSettings()
+    _state.merc.on       = tonumber(Config.get('Merc', 'MercOn',       '0')) or 0
+    _state.merc.assistAt = tonumber(Config.get('Merc', 'MercAssistAt', '92')) or 92
+end
+
 function Merc.init(state, utils)
     _state = state
     _utils = utils
-
-    _state.merc.on       = tonumber(Config.get('Merc', 'MercOn',       '0')) or 0
-    _state.merc.assistAt = tonumber(Config.get('Merc', 'MercAssistAt', '92')) or 92
+    Merc.loadSettings()
 
     -- Detect merc name and inGroup at startup (mac:8571)
     local member1 = mq.TLO.Group.Member(1)

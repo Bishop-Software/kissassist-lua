@@ -143,12 +143,15 @@ function M.run(TH, MockMQ)
     -- ── aeCheck: the count of mobs an AE would hit ───────────────────────────────
     -- Like MQ, the mock only applies loc and radius when written "loc X Y radius R";
     -- with a comma ("loc X,Y") it counts the whole zone.
+    local vars = {}  -- ${...} expression -> what it parses to
     local function ae(o)
         reset()
+        for expr, v in pairs(vars) do MockMQ.set('parse:' .. expr, v) end
         s.combat.aeOn, s.combat.aeRadius, s.combat.aggroTargetID = true, 75, '100'
         Abilities.init(s, { debug = function() end }, cast, nil, nil, { mobRadar = function() end })
-        local Config  = require('modules.config')
+        local Config  = require('modules.core.config')
         local realGet = Config.get
+        ---@diagnostic disable-next-line: duplicate-set-field
         Config.get = function(_, k, d)
             if k == 'AE' then return o.list or { 'Explosion|2|' .. (o.target or 'Mob') } end
             if k == 'AESize' then return tostring(o.list and #o.list or 1) end
@@ -193,6 +196,10 @@ function M.run(TH, MockMQ)
     end
     local list = { 'Spite|2|Mob', 'Hatred|2|Mob', 'Third|2|Mob' }
     TH.assert_eq(tried(list, {}), 'Spite', 'AE list: one cast per tick')
+    vars = { ['${InvSlot[Charm].Item.Name}'] = 'NULL', ['${InvSlot[Chest].Item.Name}'] = 'Worn Robe' }
+    TH.assert_eq(tried({ '${InvSlot[Charm].Item.Name}|2|Mob', '${InvSlot[Chest].Item.Name}|2|Mob' }, {}), 'Worn Robe',
+        'AE list: ${...} name looked up, one that is NULL skipped')
+    vars = {}
     for _, r in ipairs({ 'CAST_RECOVER', 'CAST_COND_FAILED', 'CAST_NEEDMANA', 'CAST_NOT_FOUND', 'CAST_NO_RESULT' }) do
         TH.assert_eq(tried(list, { Spite = r }), 'Spite Hatred', 'AE list: ' .. r .. ': the next entry is tried')
     end

@@ -1,5 +1,5 @@
 local mq     = require('mq')
-local Config = require('modules.config')
+local Config = require('modules.core.config')
 
 local Pet = {}
 local _state, _utils, _cast, _buffs, _movement
@@ -27,9 +27,13 @@ function Pet.init(state, utils, cast, buffs, movement)
     _cast     = cast
     _buffs    = buffs
     _movement = movement
+    _state.pet.toysGave = _state.pet.toysGave or ''
+    Pet.loadSettings()
+end
 
-    -- Load pet INI fields not already loaded by Buffs.init.
-    -- Buffs.init owns: on, shrinkOn, shrinkSpell, toysOn, toysArray.
+-- The [Pet] settings not loaded by Buffs.loadSettings, which owns: on, shrinkOn,
+-- shrinkSpell, toysOn, toysArray.
+function Pet.loadSettings()
     _state.pet.spell         = Config.get('Pet', 'PetSpell',        '') or ''
     _state.pet.focus         = Config.get('Pet', 'PetFocus',        '') or ''
     -- 0=off, 1=pending (send command once), 2=already sent this pet
@@ -37,13 +41,12 @@ function Pet.init(state, utils, cast, buffs, movement)
     _state.pet.holdOn        = tonumber(Config.get('Pet', 'PetHoldOn',  '1')) or 1
     _state.pet.suspend       = Config.get('Pet', 'PetSuspend',      '0') == '1'
     _state.pet.tauntOverride = Config.get('Pet', 'PetTauntOverride', '0') == '1'
-    _state.pet.toysGave      = _state.pet.toysGave or ''
     _state.pet.toysDone      = false
     _state.pet.petRampageOn  = Config.get('Pet', 'PetRampPullWait', '0') == '1'
     _state.pet.forceHealOnMed = Config.get('Pet', 'PetForceHealOnMed', '0') == '1'  -- mac:4141
     _state.pet.moveWhenHit    = (tonumber(Config.get('Pet', 'MoveWhenHit', '0')) or 0) ~= 0  -- mac:14826
 
-    _utils.debug('pet', 'Pet.init: spell=%s focusOn=%d holdOn=%d suspend=%s',
+    _utils.debug('pet', 'Pet.loadSettings: spell=%s focusOn=%d holdOn=%d suspend=%s',
         _state.pet.spell, _state.pet.focusOn,
         _state.pet.holdOn, tostring(_state.pet.suspend))
 end
@@ -163,7 +166,7 @@ function Pet.doPetStuff()
                 printf('\awI have a suspended pet, summoning it now!')
                 petStateCheck()
             end
-            local inBook = (mq.TLO.Me.Book(petSpell)() or 0) > 0
+            local inBook = _utils.bookSlot(petSpell) ~= nil
             if s.pet.totCount < 2 and not s.pet.suspendState and not s.pet.activeState
                and inBook and petMana <= myMana then
                 local deadline = mq.gettime() + 60000
@@ -191,7 +194,7 @@ function Pet.doPetStuff()
             end
         else
             -- Normal summon (mac:5307-5328)
-            local inBook = (mq.TLO.Me.Book(petSpell)() or 0) > 0
+            local inBook = _utils.bookSlot(petSpell) ~= nil
             if inBook and petMana <= myMana then
                 local deadline = mq.gettime() + 60000
                 while mq.gettime() < deadline do
@@ -616,7 +619,7 @@ function Pet.petToys(petName)
         -- A |condN entry is only given while condition N is true (mac:5639-5652);
         -- Cond.eval is true for everything when ConOn is off, as in the mac.
         local condNo = tonumber(rawEntry:lower():match('|cond(%d+)')) or 0
-        if condNo > 0 and not require('modules.cond').eval(condNo) then goto continue end
+        if condNo > 0 and not require('modules.core.cond').eval(condNo) then goto continue end
         -- Strip |cond... suffix
         local fullText = rawEntry:match('^(.-)%|[Cc][Oo][Nn][Dd]') or rawEntry
 
@@ -656,7 +659,7 @@ function Pet.petToys(petName)
             end
         end
 
-        local spellInBook = (mq.TLO.Me.Book(petToySpell)() or 0) > 0
+        local spellInBook = _utils.bookSlot(petToySpell) ~= nil
         local invItem     = petToySpell == 'inventory'
                             and (mq.TLO.FindItemCount('=' .. secondPart)() or 0) > 0
 

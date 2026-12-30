@@ -4,7 +4,7 @@
 local M = {}
 
 function M.run(TH, MockMQ)
-    local Cond = require('modules.cond')
+    local Cond = require('modules.core.cond')
 
     -- Minimal state and utils stubs — we set cond fields directly per test.
     local state = {

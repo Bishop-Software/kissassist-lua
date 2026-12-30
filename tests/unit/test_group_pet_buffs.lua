@@ -8,9 +8,9 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_group_pet_buffs')
 
-    local RealConfig = require('modules.config')
+    local RealConfig = require('modules.core.config')
     local buffsOnIni = '2'
-    package.loaded['modules.config'] = {
+    package.loaded['modules.core.config'] = {
         parseCondArray = RealConfig.parseCondArray,
         get = function(section, key, default)
             if section == 'Buffs' and key == 'BuffsOn' then return buffsOnIni end
@@ -171,7 +171,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(#sent, 0, 'not a Lua peer: no actor message')
 
     package.loaded['modules.buffs']  = nil
-    package.loaded['modules.config'] = nil
+    package.loaded['modules.core.config'] = nil
 end
 
 return M

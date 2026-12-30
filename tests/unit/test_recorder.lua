@@ -12,8 +12,8 @@ end
 
 function M.run(TH, MockMQ)
     TH.setSuite('test_recorder')
-    local Recorder = require('modules.recorder')
-    local Utils    = require('modules.utils')
+    local Recorder = require('modules.core.recorder')
+    local Utils    = require('modules.core.utils')
     local realNow, realOpen = Recorder.now, Recorder.open
     local now = 1000000
     Recorder.now = function() return now end

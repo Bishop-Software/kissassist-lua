@@ -4,7 +4,7 @@
 local M = {}
 
 function M.run(TH, _MockMQ)
-    local State = require('modules.state')
+    local State = require('modules.core.state')
 
     TH.setSuite('test_state')
 

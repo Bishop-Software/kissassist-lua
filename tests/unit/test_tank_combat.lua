@@ -18,8 +18,8 @@ function M.run(TH, MockMQ)
     TH.setSuite('test_tank_combat')
 
     -- ── Buffs.checkEnduranceBuffs ───────────────────────────────────────────
-    local RealConfig = require('modules.config')
-    package.loaded['modules.config'] = {
+    local RealConfig = require('modules.core.config')
+    package.loaded['modules.core.config'] = {
         parseCondArray = RealConfig.parseCondArray,
         get = function(_, _, default) return default end,
     }
@@ -64,7 +64,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(#casts, 0, 'nothing ready: nothing cast')
 
     package.loaded['modules.buffs']  = nil
-    package.loaded['modules.config'] = nil
+    package.loaded['modules.core.config'] = nil
 
     -- ── Assist 'switch' for an offtank ──────────────────────────────────────
     for _, m in ipairs(SUBMODULES) do package.loaded[m] = nil end

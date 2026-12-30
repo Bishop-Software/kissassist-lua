@@ -1,6 +1,6 @@
 local mq     = require('mq')
-local Config = require('modules.config')
-local Avoid  = require('modules.avoid')
+local Config = require('modules.core.config')
+local Avoid  = require('modules.movement.avoid')
 
 local Movement = {}
 local _state
@@ -67,7 +67,8 @@ end
 -- off (/kactl mode manual, /camphere off, a chase, /stayhere on the others),
 -- so a script's own nav isn't fought by one already under way (#370; the mac
 -- never re-checks: mac:3377, 3521-3546). A forced return (forceFlag 1: the
--- puller after a pull, checkForCombat, summon corpse) keeps walking.
+-- puller after a pull, checkForCombat, summon corpse) keeps walking. Break Camp
+-- clears the camp spot, which stops both kinds (see campGone in doWeMove).
 function Movement.campOffStopsWalk(returnToCamp, forceFlag)
     return not returnToCamp and (forceFlag or 0) == 0
 end
@@ -83,7 +84,26 @@ end
 
 function Movement.init(state, _utils)  -- utils: unused, kept for the init.lua call
     _state = state
+    -- Heading to face after returning to camp; reset whenever camp is set (mac:16680)
+    _state.movement.lookForward = mq.TLO.Me.Heading.DegreesCCW() or 0
 
+    -- One-time MQ2MoveUtils global settings (mac:16390-16398).
+    -- usefleeing on: stick pursues mobs that run away.
+    -- feign on: stick breaks when feign death is detected.
+    mq.cmd('/stick set autosave off')
+    mq.cmd('/stick set verbflags 0')
+    mq.cmd('/stick set breakonkb on')
+    mq.cmd('/stick set breakonmouse off')
+    mq.cmd('/stick set breakonwarp on')
+    mq.cmd('/stick set usefleeing on')
+    mq.cmd('/stick set delaystrafe on')
+    mq.cmd('/stick set feign on')
+
+    Movement.loadSettings()
+end
+
+-- The camp, chase and stick settings from the config into State.
+function Movement.loadSettings()
     -- [General] camp and movement settings
     _state.movement.returnToCamp     = Config.get('General', 'ReturnToCamp',     '0') == '1'
     _state.movement.campRadius       = tonumber(Config.get('General', 'CampRadius',       '30')) or 30
@@ -92,7 +112,7 @@ function Movement.init(state, _utils)  -- utils: unused, kept for the init.lua c
     -- (mac:14560, 3680). The value becomes chaseOnValue, which doWeChase checks.
     local chaseVal = tonumber(Config.get('General', 'ChaseAssist', '0')) or 0
     _state.session.chaseAssist       = chaseVal > 0
-    if chaseVal > 0 then _state.movement.chaseOnValue = chaseVal end
+    _state.movement.chaseOnValue     = chaseVal > 0 and chaseVal or 1
     _state.movement.chaseDistance    = tonumber(Config.get('General', 'ChaseDistance',    '25')) or 25
     -- The mac chases the main assist by default (mac:346); WhoToChase overrides it.
     local whoToChase = Config.get('General', 'WhoToChase', '') or ''
@@ -106,8 +126,6 @@ function Movement.init(state, _utils)  -- utils: unused, kept for the init.lua c
     _state.movement.navPathHelper    = Config.get('General', 'NavPathHelper',    '1') ~= '0'
     _state.movement.locDelayCheckUW  = Config.get('General', 'LocDelayCheckUW',  '0') == '1'
     _state.movement.faceMobOn        = tonumber(Config.get('Melee', 'FaceMobOn', '1')) or 1
-    -- Heading to face after returning to camp; reset whenever camp is set (mac:16680)
-    _state.movement.lookForward      = mq.TLO.Me.Heading.DegreesCCW() or 0
     _state.movement.scatterOn        = Config.get('General', 'ScatterOn',        '0') == '1'
     _state.movement.scatterDistance  = tonumber(Config.get('General', 'ScatterDistance',  '20')) or 20
 
@@ -115,37 +133,48 @@ function Movement.init(state, _utils)  -- utils: unused, kept for the init.lua c
     -- pull.moveUse (nav/los/advpath) is chosen by Pull.pickMoveUse.
     _state.pull.waypointZRange = tonumber(Config.get('Pull', 'MaxZRange', '50')) or 50
 
-    -- One-time MQ2MoveUtils global settings (mac:16390-16398).
-    -- usefleeing on: stick pursues mobs that run away.
-    -- feign on: stick breaks when feign death is detected.
-    mq.cmd('/stick set autosave off')
-    mq.cmd('/stick set verbflags 0')
-    mq.cmd('/stick set breakonkb on')
-    mq.cmd('/stick set breakonmouse off')
-    mq.cmdf('/stick set breakdist %d', _state.movement.campRadiusExceed)
-    mq.cmd('/stick set breakonwarp on')
-    mq.cmd('/stick set usefleeing on')
-    mq.cmd('/stick set delaystrafe on')
-    mq.cmd('/stick set feign on')
+    mq.cmdf('/stick set breakdist %d', _state.movement.campRadiusExceed)  -- mac:16394
 end
 
--- Port of DoWeMove (kissassist.mac:3342-3663).
+-- True when the main loop may start a walk to camp: ReturnToCamp on and no fight.
+-- mac:386 gates this on Me.CombatState (lingers while any mob is aggroed/engaged);
+-- combatStart alone flips false the instant a kill lands via combatReset, even
+-- while other mobs are still aggroed at camp, so also require no live aggro mob
+-- to avoid yo-yo'ing back to camp between kills mid-fight.
+-- In manual nothing refreshes mobCount or aggroTargetID (/kactl target still sets
+-- it), so they're ignored: doWeMove goes by Me.CombatState there.
+function Movement.readyForCamp()
+    local c = _state.combat
+    if not _state.movement.returnToCamp or c.combatStart then return false end
+    if _state.session.role == 'manual' then return true end
+    return c.mobCount == 0 and (c.aggroTargetID == '' or c.aggroTargetID == 0)
+end
+
+-- Port of DoWeMove (kissassist.mac:3342-3663). Called through Movement.doWeMove.
 -- forceFlag=1: move back to camp even when stayPut/ReturnToCamp is off.
-function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unused (mac debug only)
+local function walkToCamp(forceFlag)
     local mv   = _state.movement
     local role = _state.session.role
 
     if not mv.returnToCamp and (forceFlag or 0) == 0 then return end
-    -- Leave the walk back: dead, hovering, paused, holding, or (not forced)
-    -- ReturnToCamp turned off since it started (#370).
-    local function campOff() return Movement.campOffStopsWalk(mv.returnToCamp, forceFlag) end
+    -- Break Camp zeroes the camp spot, and it can run from any doevents or delay below.
+    local function campGone() return mv.campX == 0 and mv.campY == 0 end
+    -- Leave the walk back: dead, hovering, paused, holding, camp cleared, or (not
+    -- forced) ReturnToCamp turned off since it started (#370).
+    local function campOff()
+        return campGone() or Movement.campOffStopsWalk(mv.returnToCamp, forceFlag)
+    end
     local function stopWalk() return mustStop() or campOff() end
     local function walkBlocked() return moveBlocked() or campOff() end
-    if mv.campX == 0 and mv.campY == 0 then return end
+    if campGone() then return end
     if moveBlocked() then return end
     if forcedTargetAlive() then return end
+    -- A manual character fights without CombatStart or MobCount, so the callers' own
+    -- checks never see its fight: go by the game's combat state, like mac:386.
+    if role == 'manual' and (forceFlag or 0) == 0 and mq.TLO.Me.CombatState() == 'COMBAT' then return end
 
     mq.doevents()
+    if campOff() then return end
 
     local dist = dist2D(mv.campY, mv.campX, mq.TLO.Me.Y(), mq.TLO.Me.X())
 
@@ -176,6 +205,7 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
         return
     end
 
+    mv.walkingToCamp = true
     local timeout = os.clock() + 30
 
     -- Puller/hunter roles: use configured nav mode for longer returns
@@ -379,6 +409,11 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
         end
         if mq.TLO.MoveTo.Moving() then mq.cmd('/squelch /moveto off') end
     end
+end
+
+function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unused (mac debug only)
+    walkToCamp(forceFlag)
+    _state.movement.walkingToCamp = false
 end
 
 -- Port of DoWeChase (kissassist.mac:3663-3813).
@@ -608,6 +643,13 @@ function Movement.checkStick(flag, useAttack)
                 while os.clock() < navExp do
                     if sess.paused then break end
                     if Avoid.tick() then return end
+                    -- Died or vanished on the way: nothing to walk to or attack.
+                    -- Looked up again each time; not in the mac, whose limit is 3s.
+                    local now = mq.TLO.Spawn('id ' .. myID)
+                    if (now.ID() or 0) == 0 or (now.Type() or ''):lower() == 'corpse' then
+                        if mq.TLO.Navigation.Active() then mq.cmd('/squelch /nav stop') end
+                        return
+                    end
                     if not mq.TLO.Navigation.Active() then
                         mq.cmdf('/squelch /nav id %d dist=%d log=off', myID, _dist)
                     end

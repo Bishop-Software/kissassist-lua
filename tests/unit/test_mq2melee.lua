@@ -52,15 +52,15 @@ function M.run(TH, MockMQ)
     TH.assert_false(MockMQ.cmdMatched('/plugin'), 'off: the plugin is not unloaded')
 
     -- ── /backoff ────────────────────────────────────────────────────────────
-    local savedAliases, savedMovement = package.loaded['modules.aliases'], package.loaded['modules.movement']
+    local savedAliases, savedMovement = package.loaded['modules.control.aliases'], package.loaded['modules.movement']
     local savedBind, savedDelay = MockMQ.bind, MockMQ.delay
     local moves = 0
-    package.loaded['modules.aliases']  = { sync = function() return 0, 0 end }
+    package.loaded['modules.control.aliases']  = { sync = function() return 0, 0 end }
     package.loaded['modules.movement'] = { doWeMove = function() moves = moves + 1 end }
-    package.loaded['modules.binds']    = nil
+    package.loaded['modules.control.binds']    = nil
     local bound = {}
     MockMQ.bind = function(cmd, fn) bound[cmd] = fn end
-    local Binds = require('modules.binds')
+    local Binds = require('modules.control.binds')
 
     local state = {
         dps      = { paused = false },
@@ -77,7 +77,7 @@ function M.run(TH, MockMQ)
                                     paused = state.dps.paused }
         end,
     }
-    Binds.register(state, {}, {}, combat, { get = function() end, set = function() end, save = function() end }, {})
+    Binds.register(state, {}, {}, combat, { get = function(_, key) return key == 'MacCommands' and '1' or nil end, set = function() end, save = function() end }, {})
     local backoff = bound['/backoff']
     TH.assert_true(backoff ~= nil, '/backoff is bound')
 
@@ -154,9 +154,9 @@ function M.run(TH, MockMQ)
     TH.assert_eq(moves, 1, 'ReturnToCamp, within 15 of camp: stays put')
 
     MockMQ.bind, MockMQ.delay = savedBind, savedDelay
-    package.loaded['modules.aliases']  = savedAliases
+    package.loaded['modules.control.aliases']  = savedAliases
     package.loaded['modules.movement'] = savedMovement
-    package.loaded['modules.binds']    = nil
+    package.loaded['modules.control.binds']    = nil
     package.loaded['modules.combat.settings'] = nil
 end
 

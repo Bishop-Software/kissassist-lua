@@ -16,8 +16,8 @@
 --  - PullPause 0 / ChainPull 0 for non-pullers: the pull phase never runs for
 --    them, and pull/settings.lua already clears ChainPull.
 local mq     = require('mq')
-local Helpers = require('modules.helpers')
-local Config = require('modules.config')
+local Helpers = require('modules.core.helpers')
+local Config = require('modules.core.config')
 
 local Roles = {}
 
@@ -43,7 +43,7 @@ end
 function Roles.spellAvailable(spell)
     if mq.TLO.Me.AltAbility(spell)() then return true end
     if (mq.TLO.FindItem('=' .. spell).ID() or 0) > 0 then return true end
-    return mq.TLO.Me.Book(spell)() ~= nil
+    return _utils.bookSlot(spell) ~= nil
 end
 
 -- Pet guard when it's within CampRadius of camp, else follow (mac:8786-8787).
@@ -74,25 +74,34 @@ local BASELINE_FIELDS = {
     { 'mez', 'on' },          { 'mez', 'mezDebuffOnResist' }, { 'debuff', 'on' },
     { 'pet', 'assistAt' },    { 'misc', 'mountOn' },   { 'movement', 'campRadiusExceed' },
 }
-local _baseline = nil
+-- Overridden by the hunter roles only, so put back only when leaving one: StayPut is
+-- otherwise the player's to change live.
+local HUNTER_FIELDS = { { 'pull', 'pullOnReturn' }, { 'movement', 'stayPut' } }
+local _baseline, _hunterBaseline = nil, nil
 
--- Records the original role (mac MyOriginalRole, mac:347) and the INI values of
--- BASELINE_FIELDS. Call once at startup, after every module has loaded its
--- settings and before checkRoles(1).
-function Roles.saveBaseline()
-    _state.session.myOriginalRole = _state.session.role
-    _baseline = {}
-    for i, f in ipairs(BASELINE_FIELDS) do
-        _baseline[i] = _state[f[1]][f[2]]
-    end
+local function read(fields)
+    local out = {}
+    for i, f in ipairs(fields) do out[i] = _state[f[1]][f[2]] end
+    return out
+end
+local function putBack(fields, values)
+    for i, f in ipairs(fields) do _state[f[1]][f[2]] = values[i] end
 end
 
--- Puts BASELINE_FIELDS back to their saved values. No-op before saveBaseline.
-function Roles.restoreBaseline()
+-- Records the original role (mac MyOriginalRole, mac:347) and the INI values of
+-- the fields above. Call at startup, after every module has loaded its settings and
+-- before checkRoles. A config reload passes keepRole: the role may be /switchma's.
+function Roles.saveBaseline(keepRole)
+    if not keepRole then _state.session.myOriginalRole = _state.session.role end
+    _baseline, _hunterBaseline = read(BASELINE_FIELDS), read(HUNTER_FIELDS)
+end
+
+-- Puts BASELINE_FIELDS back to their saved values, and HUNTER_FIELDS when oldRole is a
+-- hunter role. No-op before saveBaseline.
+function Roles.restoreBaseline(oldRole)
     if not _baseline then return end
-    for i, f in ipairs(BASELINE_FIELDS) do
-        _state[f[1]][f[2]] = _baseline[i]
-    end
+    putBack(BASELINE_FIELDS, _baseline)
+    if oldRole == 'hunter' or oldRole == 'hunterpettank' then putBack(HUNTER_FIELDS, _hunterBaseline) end
 end
 
 -- Per-role setup. cmd is injectable for tests (default mq.cmd). specialK is the
@@ -161,6 +170,12 @@ function Roles.checkRoles(_specialK, cmd)
         s.debuff.on             = 0
         s.heal.healsOn          = 0
         s.mez.on                = 0
+        -- Nothing refreshes these in manual (checkForCombat and combatReset both
+        -- return), so a fight left by the last role would stay forever.
+        local c = s.combat
+        c.combatStart, c.attacking, c.burnActive, c.validTarget = false, false, false, false
+        c.mobCount, c.myTargetID, c.lastTargetID = 0, 0, 0
+        c.myTargetName, c.aggroTargetID, c.aggroTargetID2 = '', '', '0'
     end
 
     -- StickHow per role, and 'auto'/'null' left over → plain stick (mac:8840)
@@ -223,8 +238,9 @@ function Roles.switchMA(newMA, newRole, broadcast, cmd)
     end
 
     if role ~= s.role then
+        local oldRole = s.role
         s.role = role
-        Roles.restoreBaseline()
+        Roles.restoreBaseline(oldRole)
     end
     if runCheck then Roles.checkRoles(0, cmd) end
 
