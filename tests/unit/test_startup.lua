@@ -57,9 +57,9 @@ function M.run(TH, MockMQ)
 
     a = Startup.parse('/varset ReturnToCamp 1')
     TH.assert_eq(a.kind, 'cmd', 'parse: other /varset → cmd')
-    TH.assert_eq(a.cmd, '/togglevariable ReturnToCamp 1', 'parse: other /varset → /togglevariable')
-    TH.assert_eq(Startup.parse('/noparse /varset MeleeOn').cmd, '/togglevariable MeleeOn',
-        'parse: /varset with no value → /togglevariable with no value')
+    TH.assert_eq(a.cmd, '/kactl set ReturnToCamp 1', 'parse: other /varset → /kactl set')
+    TH.assert_eq(Startup.parse('/noparse /varset MeleeOn').cmd, '/kactl set MeleeOn off',
+        'parse: /varset with no value → off')
     TH.assert_eq(Startup.parse('/noparse /echo ${Me.Name}').cmd, '/noparse /echo ${Me.Name}',
         'parse: /noparse on a non-/varset command is left for MQ')
 

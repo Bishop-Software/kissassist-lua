@@ -12,7 +12,8 @@
 --
 -- Deliberate differences from the mac:
 --  - |condN is stripped before the command runs (the mac leaves it on the end).
---  - Other /varset lines go to /togglevariable (mac names, session only).
+--  - Other /varset lines go to /kactl set (mac names, session only), which is
+--    there with MacCommands off too. No value turns the setting off.
 --  - A title set by a startup line is applied straight away, not on the next zone.
 local mq     = require('mq')
 local Config = require('modules.core.config')
@@ -54,9 +55,8 @@ function Startup.parse(line)
         if name:lower() == 'wintitletext' then
             return { kind = 'title', text = value, condNo = condNo }
         end
-        local cmd = '/togglevariable ' .. name
-        if value ~= '' then cmd = cmd .. ' ' .. value end
-        return { kind = 'cmd', cmd = cmd, condNo = condNo }
+        if value == '' then value = 'off' end
+        return { kind = 'cmd', cmd = '/kactl set ' .. name .. ' ' .. value, condNo = condNo }
     end
 
     return { kind = 'cmd', cmd = text, condNo = condNo }
