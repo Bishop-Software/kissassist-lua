@@ -344,6 +344,18 @@ function M.run(TH, MockMQ)
     TH.assert_eq(state.misc.pendingTest, 'live', 'test: queued for the main loop')
     TH.assert_false(kactl('test', 'nosuite'), 'test: unknown suite fails')
     TH.assert_false(kactl('test'), 'test: needs a suite')
+    do  -- an install from the release zip, which has no tests/ (#471)
+        local helpers = package.loaded['tests.test_helpers']
+        package.loaded['tests.test_helpers'] = nil
+        package.preload['tests.test_helpers'] = function() error('not found') end
+        state.misc.pendingTest = ''
+        local ok, why = kactl('test', 'live')
+        package.preload['tests.test_helpers'] = nil
+        package.loaded['tests.test_helpers'] = helpers
+        TH.assert_false(ok, 'test: refused when the tests are not installed')
+        TH.assert_true(why:find('git checkout', 1, true) ~= nil, 'test: says where to get them')
+        TH.assert_eq(state.misc.pendingTest, '', 'test: nothing queued without the tests')
+    end
 
     -- ── 3b: replacements for the mac's commands ─────────────────────────────
     fakeSpawn()  -- the medley checks reset the mock

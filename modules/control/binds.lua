@@ -1118,6 +1118,9 @@ local function kactlTest(words)
     if #words ~= 1 or not known then
         return false, 'suites: ' .. table.concat(INTEGRATION_TESTS, ', ') .. ', all'
     end
+    if not pcall(require, 'tests.test_helpers') then
+        return false, 'the tests are not in the release zip; run them from a git checkout'
+    end
     state.misc.pendingTest = name
     return true, 'running ' .. name
 end

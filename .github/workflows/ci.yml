@@ -43,16 +43,15 @@ jobs:
       - name: Build the zip
         run: git archive --format=zip --prefix=kissassist-lua/ -o kissassist-lua.zip HEAD
 
-      # tests/ is shipped: "/kactl test" and "/lua run kissassist-lua test" load it
       - name: Check its contents
         run: |
           set -euo pipefail
           unzip -Z1 kissassist-lua.zip > contents.txt
-          { git ls-files '*.lua' | grep -v '^\.'; printf '%s\n' README.md LICENSE CHANGELOG.md; } > expected.txt
+          { git ls-files '*.lua' | grep -vE '^(\.|tests/)'; printf '%s\n' README.md LICENSE CHANGELOG.md; } > expected.txt
           while read -r file; do
             grep -qxF "kissassist-lua/$file" contents.txt || { echo "::error::$file is missing from the zip."; exit 1; }
           done < expected.txt
-          if grep -E '^kissassist-lua/\.' contents.txt; then
+          if grep -E '^kissassist-lua/(\.|tests/)' contents.txt; then
             echo "::error::Development files are in the zip."
             exit 1
           fi

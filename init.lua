@@ -1,7 +1,12 @@
 -- Route to the test runner when invoked as: /lua run kissassist-lua test
 local args = {...}
 if args[1] == 'test' then
-    require('tests.run_tests')
+    local ok, err = pcall(require, 'tests.run_tests')
+    if not ok then
+        -- The release zip has no tests/ (#471); any other error is a real one
+        if not tostring(err):find("module 'tests.run_tests' not found", 1, true) then error(err, 0) end
+        printf('\ayThe tests are not in the release zip. Run them from a git checkout of kissassist-lua.')
+    end
     return
 end
 

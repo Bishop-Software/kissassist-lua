@@ -2,6 +2,8 @@
 
 **Unit tests** (pure Lua, no active character needed) cover almost everything. A short **live suite**, run in a kissassist session in-game, covers what the mock can't show.
 
+The tests are not in the release zip. Run them from a git checkout.
+
 ---
 
 ## Unit Tests
