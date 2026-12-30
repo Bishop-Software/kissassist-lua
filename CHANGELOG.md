@@ -54,4 +54,4 @@ Type `/kactl debug dump` soon after it happens, then open an [issue](https://git
 
 ### Credits
 
-KissAssist was created by Maskoi and is maintained for RedGuides by Ctaylor22. The pet tank roles were developed by TreeHuginDruid. Thanks to everyone who has contributed to the mac over the years.
+KissAssist was created by Maskoi and is maintained for RedGuides by Ctaylor22. The pet tank roles were developed by TreeHuginDruid. Charm and the move to MQ2Medley for bards drew on [KissAssist_charm](https://github.com/grimmier378/KissAssist_charm) by grimmier378. Thanks to everyone who has contributed to the mac over the years.
