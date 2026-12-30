@@ -15,7 +15,7 @@ function M.run(TH)
     end
     local function exists(name) return package.searchpath(name, package.path) end
 
-    add('init', 'start'); add('tests.run_tests', 'start')
+    add('init', 'start'); add('tests.run_tests', 'start'); add('tests.live', 'start')
     local i = 1
     while queue[i] do
         local name, from = queue[i].name, queue[i].from

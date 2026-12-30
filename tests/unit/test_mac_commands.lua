@@ -67,7 +67,7 @@ function M.run(TH, MockMQ)
     Binds.loadSettings()
     TH.assert_eq(left(), 1, 'reload, off: only /kactl is left')
     TH.assert_not_nil(bound['/kactl'], 'reload, off: /kactl still works')
-    TH.assert_false(Binds.isBound('/burn'), 'reload, off: /burn is gone')
+    TH.assert_nil(bound['/burn'], 'reload, off: /burn is gone')
     TH.assert_false(state.session.macCommands, 'reload, off: state says off')
     setting = '1'
     Binds.loadSettings()

@@ -1,13 +1,17 @@
 -- tests/run_tests.lua
 -- KissAssist unit test runner.
--- Invoke with: /lua run kissassist-lua test
+-- Invoke with: /lua run kissassist-lua/tests/run_tests
 --
 -- Unit tests run with a programmable mock injected into package.loaded['mq'],
 -- so the modules under test get the mock instead of the real MacroQuest mq module.
 -- After each test file the real mq is restored.
 --
--- The live suite (tests/integration/test_live.lua) isn't run here: it needs
--- kissassist running on the character. Run it with /kactl test live.
+-- The live suite (tests/live.lua) isn't run here: it needs kissassist running on
+-- the character. Run it with /lua run kissassist-lua/tests/live.
+
+-- MQ2Lua only searches this script's own folder and lua/, so add the repo root.
+local root = debug.getinfo(1, 'S').source:match('^@(.*)[/\\]tests[/\\][^/\\]*$')
+if root then package.path = root .. '/?.lua;' .. package.path end
 
 local standalone = false
 local mq

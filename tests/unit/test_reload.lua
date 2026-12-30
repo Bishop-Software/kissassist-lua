@@ -71,7 +71,7 @@ function M.run(TH)
     for name, mod in pairs(package.loaded) do
         if name:find('^modules%.') or name == 'mq' or name == 'actors' then saved[name] = mod end
     end
-    local realClock, realPrintf, realState = os.clock, printf, rawget(_G, 'KAState')
+    local realClock, realPrintf = os.clock, printf
     local function evict()
         for name in pairs(package.loaded) do
             if name:find('^modules%.') then package.loaded[name] = nil end
@@ -288,7 +288,6 @@ function M.run(TH)
 
     rawset(os, 'clock', realClock)
     rawset(_G, 'printf', realPrintf)
-    rawset(_G, 'KAState', realState)
     evict()
     for name in pairs(compiled) do package.preload[name] = nil end
     package.loaded['mq'], package.loaded['actors'] = nil, nil
