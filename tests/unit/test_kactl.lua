@@ -16,7 +16,7 @@ local function fakeConfig()
     local cfg = { sets = {}, saves = 0 }
     function cfg.set(section, key, value) cfg.sets[#cfg.sets + 1] = section .. '/' .. key .. '=' .. tostring(value) end
     function cfg.save() cfg.saves = cfg.saves + 1 end
-    function cfg.get() return nil end
+    function cfg.get(_, key) return key == 'MacCommands' and '1' or nil end
     function cfg.defaultCfg()
         return {
             Melee  = { MeleeOn = '1', ManualTargetMode = '0' },

@@ -756,7 +756,7 @@ Control.verb('set', 'set <name> <value>|toggle [save]', function(words)
     local opts = {}
     if save then
         local section, key = Control.sectionOf(name)
-        if not section then return false, 'no INI section known for ' .. tostring(name) .. ' (use /changevarint)' end
+        if not section then return false, 'no INI section known for ' .. tostring(name) .. ' (leave out save, or edit the INI)' end
         opts.save, opts.section, name = true, section, key
     end
     local ok, msg, info = Control.set(name, value, opts)

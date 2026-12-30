@@ -561,6 +561,12 @@ local unitTests = {
         clearModules = { 'modules.control', 'modules.control.binds', 'modules.control.tlo' },
     },
     {
+        name         = 'test_mac_commands',
+        path         = 'tests.unit.test_mac_commands',
+        useMock      = true,
+        clearModules = { 'modules.control', 'modules.control.binds', 'modules.core.state' },
+    },
+    {
         name         = 'test_assist_retarget',
         path         = 'tests.unit.test_assist_retarget',
         useMock      = true,

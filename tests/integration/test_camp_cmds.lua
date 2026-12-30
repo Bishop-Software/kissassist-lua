@@ -32,7 +32,9 @@ function M.run(mq, State, TH)
     local preZ   = mq.TLO.Me.FloorZ()
     local zoneID = mq.TLO.Zone.ID()
 
-    mq.cmd('/makecamphere') ; mq.delay(D)
+    -- With MacCommands off (#455), the same thing without telling the group
+    local mac = require('modules.control.binds').isBound('/makecamphere')
+    mq.cmd(mac and '/makecamphere' or '/kactl mode camp here') ; mq.delay(D)
 
     TH.assert_true(State.movement.returnToCamp,  '/makecamphere → returnToCamp=true')
     TH.assert_false(State.session.chaseAssist,   '/makecamphere → chaseAssist=false')

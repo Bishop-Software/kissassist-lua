@@ -44,6 +44,7 @@ local State = {
         chaseAssist     = false,
         pullPath        = 'null',
         heals           = false,  -- set by Heal.init; mirrors healsOn > 0; guards castMem
+        macCommands     = false,  -- [General] MacCommands: the mac's commands and aliases, read at startup (#455)
         legacyCmdNotice = true,   -- [General] LegacyCmdNotice: notice when a deprecated mac command is used (#363)
         paused          = false,  -- soft pause, /kactl pause (#353); see modules/control/pause.lua
         healWhilePaused = false,  -- [General] HealWhilePaused: cures/heals keep running while paused

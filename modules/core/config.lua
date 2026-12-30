@@ -635,6 +635,7 @@ function Config.defaultCfg()
             MountOn          = '0',
             HealWhilePaused  = '0', MoveWhilePaused = '0', WarnAggroWhilePaused = '0',  -- Lua port only (#353)
             AvoidOn          = '0', AvoidDistance = '40',  -- Lua port only (#420)
+            MacCommands      = '0',  -- Lua port only (#455): register the mac's commands and aliases
             LegacyCmdNotice  = '1',  -- Lua port only (#363): notice when a deprecated mac command is used
         },
         Spells = {
