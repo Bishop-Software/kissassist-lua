@@ -593,7 +593,6 @@ local State = {
         campfireOn           = 0,      -- [General] CampfireOn: 0 off, N = campsite kit to place (mac:12855)
         campfireKit          = 1,      -- the INI's kit (CampfireOn), kept when the UI toggle is turned off and on
         pendingCampfire      = false,  -- UI "Place Campfire Now": placed by the main loop (it waits)
-        restart              = false,  -- start kissassist again after stopping (/kactl import)
         pendingTest          = '',     -- /kactl test <suite>: run by the main loop, outside the bind
         myCmd                = '',  -- custom command string from INI [General] MyCmd
         acceptInvitesOn      = 1,      -- [General] AcceptInvitesOn: accept group invites (mac:8488)
