@@ -410,14 +410,4 @@ function ConfigIO.run(words, quiet)
     return true, 'loading the settings'
 end
 
--- The /lua run command that starts kissassist again, for restart.lua. Pure.
-function ConfigIO.runLine(script, args)
-    local parts = { '/lua run ' .. script }
-    for _, a in ipairs(args or {}) do
-        a = tostring(a)
-        parts[#parts + 1] = a:find('%s') and ('"' .. a .. '"') or a
-    end
-    return table.concat(parts, ' ')
-end
-
 return ConfigIO

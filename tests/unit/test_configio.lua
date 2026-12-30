@@ -1,7 +1,7 @@
 -- tests/unit/test_configio.lua
 -- /kactl import (modules/core/configio.lua, #198): which configs can be copied from, which
 -- sections are copied, the condition check, what this character doesn't have, writing
--- with a backup, loading it into the session (#470), undo, and the restart line. Files are kept in a table, not on disk.
+-- with a backup, loading it into the session (#470), and undo. Files are kept in a table, not on disk.
 ---@diagnostic disable: assign-type-mismatch, duplicate-set-field, need-check-nil, param-type-mismatch
 local M = {}
 
@@ -344,11 +344,6 @@ function M.run(TH, MockMQ)
     rawset(os, 'remove', realRemove)
     MockMQ.configDir = oldDir
     if not ok then error(fail, 0) end
-
-    -- ── Restart line ──────────────────────────────────────────────────────────────
-    eq(ConfigIO.runLine('kissassist-lua', { 'tank', 'Bob', '95' }), '/lua run kissassist-lua tank Bob 95', 'same arguments')
-    eq(ConfigIO.runLine('kissassist-lua', { 'ini', 'my file.ini' }), '/lua run kissassist-lua ini "my file.ini"', 'quoted when needed')
-    eq(ConfigIO.runLine('kissassist-lua'), '/lua run kissassist-lua', 'no arguments')
 end
 
 return M
