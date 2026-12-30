@@ -389,6 +389,14 @@ local unitTests = {
                          'modules.pull.validate', 'modules.pull.search', 'modules.pull.execute', 'modules.core.config' },
     },
     {
+        name         = 'test_pull_target_range',
+        path         = 'tests.unit.test_pull_target_range',
+        useMock      = true,
+        clearModules = { 'modules.pull', 'modules.pull.util', 'modules.pull.settings',
+                         'modules.pull.arc', 'modules.pull.roles', 'modules.pull.holds',
+                         'modules.pull.validate', 'modules.pull.search', 'modules.pull.execute', 'modules.core.config' },
+    },
+    {
         name         = 'test_pull_on_return',
         path         = 'tests.unit.test_pull_on_return',
         useMock      = true,

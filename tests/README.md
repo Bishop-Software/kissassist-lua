@@ -117,6 +117,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_mq2melee.lua` | #237: MQ2Melee gaps vs the mac |
 | `unit/test_pull_hunter_role.lua` | #274: hunter / hunterpettank role setup from CheckRoles (mac:8735-8798) |
 | `unit/test_pull_locs.lua` | #69: PullLocs no-pull areas - per zone 'Y,X\|Range' entries PullLocs1-5 in KissAssist_Info.ini (mac:14979); mobs inside one are not pulled (mac:9494) |
+| `unit/test_pull_target_range.lua` | #457: before a pull, a mob more than 360 away isn't targeted, even in line of sight; it is still validated so the approach goes ahead |
 | `unit/test_pull_on_return.lua` | #231: PullOnReturn - after a failed pull, look for another mob on the way back to camp (mac:10609 FindMobOnReturn) |
 | `unit/test_pull_puller_role.lua` | #276: puller / pullertank / pullerpettank role setup from CheckRoles (mac:8688-8734, 8803-8826), and StickHow resolution by role (mac:8659-8743, 8840, 16362-16373) |
 | `unit/test_pull_ranged_swap.lua` | Bow\|Arrow pulls swap the pull bow and ammo into the ranged/ammo slots and put the startup items back afterwards (mac PullWithRanged RSwitch 0 / 2) |

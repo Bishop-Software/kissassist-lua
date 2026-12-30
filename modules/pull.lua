@@ -169,9 +169,11 @@ function Pull.pullCheck()
     if not sp() then return end
 
     -- Target mob for los/nav modes so buffs-populated check can run (mac:9314–9317).
+    -- The mac also targets a farther mob in line of sight. We don't (#457): it is out
+    -- of targeting range, and executePull targets it once we have moved close.
     local moveUse = s.pull.moveUse
     if moveUse == 'los' or moveUse == 'nav' then
-        if (sp.Distance3D() or 999) <= 360 or sp.LineOfSight() then
+        if (sp.Distance3D() or 999) <= 360 then
             mq.cmd('/target id ' .. pullMob)
             mq.delay(200, function() return (mq.TLO.Target.ID() or 0) == pullMob end)
         end
