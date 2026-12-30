@@ -725,6 +725,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.core.configio', 'modules.control', 'modules.ui.helpers', 'modules.ui.import' },
     },
     {
+        name         = 'test_info',
+        path         = 'tests.unit.test_info',
+        useMock      = true,
+        clearModules = { 'modules.control', 'modules.control.info', 'modules.ui.info', 'modules.core.config', 'modules.core.utils' },
+    },
+    {
         name         = 'test_ui_charm_posse',
         path         = 'tests.unit.test_ui_charm_posse',
         useMock      = true,

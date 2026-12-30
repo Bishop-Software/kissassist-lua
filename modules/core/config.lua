@@ -1018,8 +1018,13 @@ function Config.scanIni(sections)
     end
     local summoned = summonedItems(Config.get('Buffs', 'Buffs', {}))
     local total = 0
+    local lines = {}
+    local function say(...)
+        lines[#lines + 1] = string.format(...)
+        printf('%s', lines[#lines])
+    end
     for _, section in ipairs(list) do
-        printf('---------------->> Scanning %s <<----------------', section)
+        say('---------------->> Scanning %s <<----------------', section)
         local entries, errors = 0, 0
         for _, kv in ipairs(scanEntries(section, summoned)) do
             local key = kv[1]
@@ -1027,18 +1032,19 @@ function Config.scanIni(sections)
             if not empty then entries = entries + 1 end
             if not name then goto continue end
             if not entryUsable(section, name) then
-                printf('\ar...ERROR: %s=%s unable to find as a AA, Combat Ability, Item, Skill, or Spell', key, name)
+                say('\ar...ERROR: %s=%s unable to find as a AA, Combat Ability, Item, Skill, or Spell', key, name)
                 errors = errors + 1
             end
             ::continue::
         end
         if entries == 0 then
-            printf('-- Nothing defined in this section')
+            say('-- Nothing defined in this section')
         elseif errors == 0 then
-            printf('-- No Spelling Errors or Missing Items Detected')
+            say('-- No Spelling Errors or Missing Items Detected')
         end
         total = total + errors
     end
+    Config.lastScan = { lines = lines, errors = total, time = os.date('%H:%M:%S') }  -- for Config > Info
     return total
 end
 
