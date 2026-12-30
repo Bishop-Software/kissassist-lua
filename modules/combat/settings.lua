@@ -1,6 +1,6 @@
 -- combat/settings.lua — loads combat settings from the INI into State at startup.
 -- Body of the former Combat.init (mirrors Bind_Settings DPS/Melee/Burn/General
--- sections, kissassist.mac:14750). Called once from Combat.init.
+-- sections, kissassist.mac:14750). Called from Combat.init.
 
 local mq     = require('mq')
 local Config = require('modules.core.config')
@@ -272,7 +272,7 @@ function Settings.load(state, utils)
 
     Settings.loadNamedList(_state)
 
-    utils.debug('combat', 'Combat.init: dpsOn=%s meleeOn=%s assistAt=%d meleeDistance=%d dps#=%d burn#=%d debuffCount=%d aggroOn=%s campRadius=%d',
+    utils.debug('combat', 'Combat settings loaded: dpsOn=%s meleeOn=%s assistAt=%d meleeDistance=%d dps#=%d burn#=%d debuffCount=%d aggroOn=%s campRadius=%d',
         tostring(_state.combat.dpsOn),
         tostring(_state.combat.meleeOn),
         _state.combat.assistAt,
@@ -282,9 +282,12 @@ function Settings.load(state, utils)
         _state.debuff.count,
         tostring(_state.combat.aggroOn),
         _state.movement.campRadius)
+end
 
-    -- XTSlot/XTSlot2: first two Auto Hater XTarget slots (mac:16211-16239). mobRadar's
-    -- XTSlot post-check depends on this to see haters beyond MeleeDistance.
+-- XTSlot/XTSlot2: first two Auto Hater XTarget slots (mac:16211-16239). mobRadar's
+-- XTSlot post-check depends on this to see haters beyond MeleeDistance. Startup only.
+function Settings.findXTSlots(state)
+    local _state = state
     _state.combat.xTSlot, _state.combat.xTSlot2 = 0, 0
     for n = 1, _state.combat.xSlotTotal do
         if (mq.TLO.Me.XTarget(n).TargetType() or '') == 'Auto Hater' then

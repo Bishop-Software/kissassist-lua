@@ -35,10 +35,15 @@ local ANGLES = { 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }
 
 function Avoid.init(state)
     _state = state
-    local a = state.avoid
+    Avoid.loadSettings()
+    Avoid.loadZoneList()
+end
+
+-- [General] AvoidOn and AvoidDistance from the config into State.
+function Avoid.loadSettings()
+    local a = _state.avoid
     a.on       = Config.get('General', 'AvoidOn', '0') == '1'
     a.distance = tonumber(Config.get('General', 'AvoidDistance', '40')) or 40
-    Avoid.loadZoneList()
 end
 
 -- This zone's AvoidMobs list. Called at startup and after zoning, which also ends

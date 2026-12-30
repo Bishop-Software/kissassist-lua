@@ -108,7 +108,10 @@ function Pull.init(state, utils, cast, movement, combat, pet, bard, healing, com
     -- [Pull] / [PullAdvanced] INI settings (modules/pull/settings.lua).
     Settings.init(state, utils, Pull)
     Settings.load()
+    Settings.rememberRanged()
 end
+
+Pull.loadSettings = Settings.load
 
 -- ---------------------------------------------------------------------------
 -- Step 7.8 — Pull.pullCheck

@@ -43,6 +43,11 @@ function GroupWatch.init(state, utils, cond, comms, combat)
     h.gwWatchStat  = ''
     h.gwCondWait   = false
     _state.pull.watchHold = false
+    GroupWatch.loadSettings()
+end
+
+-- The GroupWatch settings from the config into State.
+function GroupWatch.loadSettings()
     GroupWatch.setConfig(Config.get('General', 'GroupWatchOn', '0'),
                          Config.get('General', 'GroupWatchCheck', 'FALSE'))
 end

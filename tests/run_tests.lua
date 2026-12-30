@@ -721,6 +721,12 @@ local unitTests = {
         clearModules = { 'modules.control', 'modules.core.config' },
     },
     {
+        name         = 'test_load_settings',
+        path         = 'tests.unit.test_load_settings',
+        useMock      = true,
+        clearModules = {},
+    },
+    {
         name         = 'test_module_paths',
         path         = 'tests.unit.test_module_paths',
         clearModules = {},

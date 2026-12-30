@@ -84,7 +84,26 @@ end
 
 function Movement.init(state, _utils)  -- utils: unused, kept for the init.lua call
     _state = state
+    -- Heading to face after returning to camp; reset whenever camp is set (mac:16680)
+    _state.movement.lookForward = mq.TLO.Me.Heading.DegreesCCW() or 0
 
+    -- One-time MQ2MoveUtils global settings (mac:16390-16398).
+    -- usefleeing on: stick pursues mobs that run away.
+    -- feign on: stick breaks when feign death is detected.
+    mq.cmd('/stick set autosave off')
+    mq.cmd('/stick set verbflags 0')
+    mq.cmd('/stick set breakonkb on')
+    mq.cmd('/stick set breakonmouse off')
+    mq.cmd('/stick set breakonwarp on')
+    mq.cmd('/stick set usefleeing on')
+    mq.cmd('/stick set delaystrafe on')
+    mq.cmd('/stick set feign on')
+
+    Movement.loadSettings()
+end
+
+-- The camp, chase and stick settings from the config into State.
+function Movement.loadSettings()
     -- [General] camp and movement settings
     _state.movement.returnToCamp     = Config.get('General', 'ReturnToCamp',     '0') == '1'
     _state.movement.campRadius       = tonumber(Config.get('General', 'CampRadius',       '30')) or 30
@@ -107,8 +126,6 @@ function Movement.init(state, _utils)  -- utils: unused, kept for the init.lua c
     _state.movement.navPathHelper    = Config.get('General', 'NavPathHelper',    '1') ~= '0'
     _state.movement.locDelayCheckUW  = Config.get('General', 'LocDelayCheckUW',  '0') == '1'
     _state.movement.faceMobOn        = tonumber(Config.get('Melee', 'FaceMobOn', '1')) or 1
-    -- Heading to face after returning to camp; reset whenever camp is set (mac:16680)
-    _state.movement.lookForward      = mq.TLO.Me.Heading.DegreesCCW() or 0
     _state.movement.scatterOn        = Config.get('General', 'ScatterOn',        '0') == '1'
     _state.movement.scatterDistance  = tonumber(Config.get('General', 'ScatterDistance',  '20')) or 20
 
@@ -116,18 +133,7 @@ function Movement.init(state, _utils)  -- utils: unused, kept for the init.lua c
     -- pull.moveUse (nav/los/advpath) is chosen by Pull.pickMoveUse.
     _state.pull.waypointZRange = tonumber(Config.get('Pull', 'MaxZRange', '50')) or 50
 
-    -- One-time MQ2MoveUtils global settings (mac:16390-16398).
-    -- usefleeing on: stick pursues mobs that run away.
-    -- feign on: stick breaks when feign death is detected.
-    mq.cmd('/stick set autosave off')
-    mq.cmd('/stick set verbflags 0')
-    mq.cmd('/stick set breakonkb on')
-    mq.cmd('/stick set breakonmouse off')
-    mq.cmdf('/stick set breakdist %d', _state.movement.campRadiusExceed)
-    mq.cmd('/stick set breakonwarp on')
-    mq.cmd('/stick set usefleeing on')
-    mq.cmd('/stick set delaystrafe on')
-    mq.cmd('/stick set feign on')
+    mq.cmdf('/stick set breakdist %d', _state.movement.campRadiusExceed)  -- mac:16394
 end
 
 -- True when the main loop may start a walk to camp: ReturnToCamp on and no fight.

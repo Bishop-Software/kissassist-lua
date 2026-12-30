@@ -19,10 +19,14 @@ local _state
 Misc.CURSOR_WAIT_MS = 20000
 
 -- Loads [General] AcceptInvitesOn and RezAcceptOn (mac LoadIni, mac:14567-14568).
-function Misc.init(state)
-    _state = state
+function Misc.loadSettings()
     _state.misc.acceptInvitesOn = tonumber(Config.get('General', 'AcceptInvitesOn', '1')) or 1
     _state.misc.rezAcceptOn     = Config.get('General', 'RezAcceptOn', '1|90')
+end
+
+function Misc.init(state)
+    _state = state
+    Misc.loadSettings()
 end
 
 -- Reads everything decide() needs from the game, once.

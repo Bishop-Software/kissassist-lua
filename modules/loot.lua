@@ -52,6 +52,15 @@ function Loot.init(state, providerName)
     end
 end
 
+-- LootOn, CorpseRadius and SpamLootInfo from the config into State. config: the Config
+-- module (passed in so tests needn't load it). LootWith goes through setProvider.
+function Loot.loadSettings(config)
+    local l = _state.loot
+    l.on       = tonumber(config.get('General', 'LootOn',       '1')) or 1
+    l.radius   = tonumber(config.get('General', 'CorpseRadius', '100')) or 100
+    l.spamInfo = tonumber(config.get('General', 'SpamLootInfo', '1')) or 1
+end
+
 -- Switch looter (LootWith, from the GUI or /kactl set). Returns the key, or nil
 -- for an unknown name, which changes nothing. The old looter is stopped if
 -- kissassist started it (#403), so two looters don't work the Advanced Loot

@@ -67,7 +67,13 @@ function Combat.init(state, utils, cast, heal, movement, bard, cond, mez, debuff
     Radar.init(state, utils)
     Targeting.init(state, utils, Combat)
     Fight.init(state, utils, cast, heal, movement, bard, mez, debuff, buffs, comms, merc, Combat)
-    Settings.load(state, utils)
+    Combat.loadSettings()
+    Settings.findXTSlots(state)
+end
+
+-- The combat settings from the config into State.
+function Combat.loadSettings()
+    Settings.load(_state, _utils)
 end
 
 -- Mirrors Sub CombatReset (kissassist.mac:2144).

@@ -31,14 +31,7 @@ function Charm.init(state, utils, cast, _pet, _bard, comms)  -- pet, bard: unuse
 
     if not _state.session.iAmACharmClass then return end
 
-    -- [Charm] INI section — mirrors LoadIni Charm block (KS_Charm.inc:LoadIni calls)
-    _state.charm.on       = Config.get('Charm', 'CharmOn',       '0') == '1'
-    _state.charm.spell    = Config.get('Charm', 'CharmSpell',    '') or ''
-    _state.charm.minLevel = tonumber(Config.get('Charm', 'CharmMinLevel', '5'))  or 5
-    _state.charm.maxLevel = tonumber(Config.get('Charm', 'CharmMaxLevel', '0'))  or 0
-    _state.charm.radius   = tonumber(Config.get('Charm', 'CharmRadius',   '50')) or 50
-    _state.charm.keep     = Config.get('Charm', 'CharmKeep', '0') == '1'
-
+    Charm.loadSettings()
     Charm.loadZoneLists()
 
     -- Per-slot timer tables (CreateTimersCharm: 30 slots each)
@@ -47,9 +40,21 @@ function Charm.init(state, utils, cast, _pet, _bard, comms)  -- pet, bard: unuse
         _state.charm.cmTimers[i]   = 0
         _state.charm.count[i]      = 0
     end
+end
 
-    _utils.debug('charm', 'Charm.init: class=%s on=%s spell=%s radius=%d keep=%s',
-        class, tostring(_state.charm.on), _state.charm.spell,
+-- [Charm] from the config into State; charm classes only. Mirrors the LoadIni Charm
+-- block (KS_Charm.inc:LoadIni calls).
+function Charm.loadSettings()
+    if not _state.session.iAmACharmClass then return end
+    _state.charm.on       = Config.get('Charm', 'CharmOn',       '0') == '1'
+    _state.charm.spell    = Config.get('Charm', 'CharmSpell',    '') or ''
+    _state.charm.minLevel = tonumber(Config.get('Charm', 'CharmMinLevel', '5'))  or 5
+    _state.charm.maxLevel = tonumber(Config.get('Charm', 'CharmMaxLevel', '0'))  or 0
+    _state.charm.radius   = tonumber(Config.get('Charm', 'CharmRadius',   '50')) or 50
+    _state.charm.keep     = Config.get('Charm', 'CharmKeep', '0') == '1'
+
+    _utils.debug('charm', 'Charm.loadSettings: on=%s spell=%s radius=%d keep=%s',
+        tostring(_state.charm.on), _state.charm.spell,
         _state.charm.radius, tostring(_state.charm.keep))
 end
 

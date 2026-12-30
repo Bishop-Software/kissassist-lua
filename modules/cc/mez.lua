@@ -43,7 +43,12 @@ function Mez.init(state, utils, cast, bard, comms)
     local class = (mq.TLO.Me.Class.ShortName() or ''):upper()
     _state.session.iAmAMezClass = MEZ_CLASSES[class] == true
 
-    -- [Mez] INI section — mirrors LoadIni Mez block (kissassist.mac:14861-14874)
+    Mez.loadSettings()
+    Mez.loadZoneLists()
+end
+
+-- [Mez] from the config into State. Mirrors the LoadIni Mez block (kissassist.mac:14861-14874).
+function Mez.loadSettings()
     _state.mez.on               = tonumber(Config.get('Mez', 'MezOn',             '0')) or 0
     _state.mez.radius           = tonumber(Config.get('Mez', 'MezRadius',         '50')) or 50
     _state.mez.minLevel         = tonumber(Config.get('Mez', 'MezMinLevel',       '1')) or 1
@@ -76,8 +81,6 @@ function Mez.init(state, utils, cast, bard, comms)
 
     -- PetBreakMezSpell lives in [Pet] section (mac:14822)
     _state.mez.petBreakSpell    = Config.get('Pet', 'PetBreakMezSpell',  '') or ''
-
-    Mez.loadZoneLists()
 end
 
 -- ─── MezImmune list (per zone, KissAssist_Info.ini) ──────────────────────────

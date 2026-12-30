@@ -27,12 +27,16 @@ function Debuff.init(state, utils, cast, healing, cond, combat)
     _healing = healing
     _cond    = cond
     _combat  = combat
+    Debuff.loadSettings()
+end
 
-    local debuffOn = tonumber(Config.get('Debuff', 'DebuffOn', '0')) or 0
-    _state.debuff.on = debuffOn
+-- [Debuff] from the config into State.
+function Debuff.loadSettings()
+    _state.debuff.on = tonumber(Config.get('Debuff', 'DebuffOn', '0')) or 0
     Debuff.loadList()
 
-    _utils.debug('debuff', 'Debuff.init: on=%d size=%d count=%d', debuffOn, _state.debuff.size, _state.debuff.count)
+    _utils.debug('debuff', 'Debuff.loadSettings: on=%d size=%d count=%d',
+        _state.debuff.on, _state.debuff.size, _state.debuff.count)
 end
 
 -- The [Debuff] list from the config into State. Called at init and by

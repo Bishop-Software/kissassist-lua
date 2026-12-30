@@ -216,11 +216,15 @@ local function onMessage(message)
     end
 end
 
+-- [General] ChatRelay from the config into State.
+function Comms.loadSettings()
+    _state.session.chatRelay = tonumber(require('modules.core.config').get('General', 'ChatRelay', '0')) or 0
+end
+
 function Comms.init(s, u)
     _state = s
     _utils = u
-
-    _state.session.chatRelay = tonumber(require('modules.core.config').get('General', 'ChatRelay', '0')) or 0
+    Comms.loadSettings()
 
     _actor = actors.register(MAILBOX, onMessage)
     _utils.debug('comms', 'Comms.init: mailbox [%s] registered', MAILBOX)
