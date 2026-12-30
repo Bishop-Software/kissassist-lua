@@ -4,6 +4,7 @@
 .gitignore export-ignore
 .luacheckrc export-ignore
 .luarc.json export-ignore
+REDGUIDES.md export-ignore
 
 # Run by GitHub Actions on Linux
 *.sh text eol=lf
