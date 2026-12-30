@@ -360,7 +360,7 @@ local function onInvised()
 end
 
 local function onCamping()
-    utils.debug('combat', 'Camping — shutting down')
+    utils.debug('combat', 'Camping - shutting down')
     state.combat.eventFlag = true
     -- Bard twist stop in M8 (bard.lua)
     state.terminate = true

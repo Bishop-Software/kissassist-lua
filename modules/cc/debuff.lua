@@ -165,7 +165,7 @@ function Debuff.cast(targetID, fwait, beforeCast)
 
         -- Cast via central dispatcher (mac:7738-7744)
         local result = _cast.castWhat(spellName, targetID, 'DebuffCast')
-        _utils.debug('debuff', 'Debuff.cast [%d] %s on %d → %s', i, spellName, targetID, result or 'nil')
+        _utils.debug('debuff', 'Debuff.cast [%d] %s on %d -> %s', i, spellName, targetID, result or 'nil')
 
         if result == 'CAST_SUCCESS' then
             -- Track: update DBOList and set DBOTimer (mac:7744+)

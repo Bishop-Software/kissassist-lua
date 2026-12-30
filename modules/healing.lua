@@ -168,7 +168,7 @@ function Heal.init(state, utils, cast, cond, movement, comms)
     Heal.loadList('Cures')
 
     _utils.debug('heals', string.format(
-        'Heal.init done — healsOn=%d(%d spells) groupHeals=%d curesOn=%d(%d) autoRezOn=%d(%d) medOn=%s medStat=%s medStart=%d medStop=%d sHP=%d sHPma=%d sHPrange=%d',
+        'Heal.init done - healsOn=%d(%d spells) groupHeals=%d curesOn=%d(%d) autoRezOn=%d(%d) medOn=%s medStat=%s medStart=%d medStop=%d sHP=%d sHPma=%d sHPrange=%d',
         _state.heal.healsOn, #_state.heal.healsArray, #_state.heal.groupHealArray,
         _state.heal.curesOn, #_state.heal.curesArray,
         _state.heal.autoRezOn, #_state.heal.autoRezArray,

@@ -91,7 +91,7 @@ local function castTarget(targetID)
         if (mq.TLO.Target.ID() or 0) == targetID then break end
         mq.delay(50)
     end
-    utils.debug('cast', 'CastTarget %d → got %d', targetID, mq.TLO.Target.ID() or 0)
+    utils.debug('cast', 'CastTarget %d -> got %d', targetID, mq.TLO.Target.ID() or 0)
 end
 
 -- Mirrors CastCommand (kissassist.mac:2807-2815).
@@ -108,7 +108,7 @@ end
 -- Invis guard (except SingleHeal); /doability; poll up to 1s for ability to go not-ready.
 local function castSkill(spellName, sentFrom)
     if mq.TLO.Me.Invis() and sentFrom ~= 'SingleHeal' then
-        utils.debug('cast', 'CastSkill cancelled — invisible')
+        utils.debug('cast', 'CastSkill cancelled - invisible')
         return 'CAST_CANCELLED'
     end
     -- Bard: /doability collides with the mid-cast song. Skills can't be queued
@@ -241,14 +241,14 @@ local function castSpell(spellName, sentFrom)
     -- Invis guard
     if mq.TLO.Me.Invis() and sentFrom ~= 'SingleHeal' and sentFrom ~= 'GroupHeal'
             and sentFrom ~= 'Buffs' and sentFrom ~= 'buffs-nomem' then
-        utils.debug('cast', 'CastSpell cancelled — invisible')
+        utils.debug('cast', 'CastSpell cancelled - invisible')
         return 'CAST_CANCELLED'
     end
 
     -- Splash (free-target) check
     if (mq.TLO.Spell(spellName).TargetType() or '') == 'Free Target'
             and not mq.TLO.Target.CanSplashLand() then
-        printf('\aw Skip %s — splash will not land here.', spellName)
+        printf('\aw Skip %s - splash will not land here.', spellName)
         return 'CAST_NO_RESULT'
     end
 
@@ -527,7 +527,7 @@ local function castDisc(whatDisc, sentFrom)
                      or not isSelf
                      or durWindow
     if not shouldCast then
-        utils.debug('cast', 'CastDisc skip — active self-disc: %s', whatDisc)
+        utils.debug('cast', 'CastDisc skip - active self-disc: %s', whatDisc)
         return 'CAST_SUCCESS'
     end
 
@@ -1346,7 +1346,7 @@ function Cast.castWhat(castWhat, whatID, sentFrom, condNumber, ignoreSelfBuff)
         _bard.resumeMedley()
     end
 
-    utils.debug('cast', 'CastWhat leave: %s → %s', castWhat, castResult)
+    utils.debug('cast', 'CastWhat leave: %s -> %s', castWhat, castResult)
     return castResult
 end
 
@@ -1774,7 +1774,7 @@ function Cast.combatCast()
 
         -- Cast and handle result
         local result = Cast.castWhat(spellName, castTargetID, 'dps')
-        utils.debug('cast', 'combatCast [%d] %s → %s', i, spellName, result or 'nil')
+        utils.debug('cast', 'combatCast [%d] %s -> %s', i, spellName, result or 'nil')
 
         -- Restore melee if we dropped attack for a self/MA spell
         if state.combat.meleeOn and not mq.TLO.Me.Combat()

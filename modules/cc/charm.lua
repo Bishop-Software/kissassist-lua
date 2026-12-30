@@ -152,7 +152,7 @@ function Charm.check(sentFrom)
     if keep and _state.charm.petZone ~= '' then
         local curZone = mq.TLO.Zone.ShortName() or ''
         if _state.charm.petZone ~= curZone then
-            _utils.debug('charm', 'Charm.check: keep pet in zone %s, we are in %s — skip',
+            _utils.debug('charm', 'Charm.check: keep pet in zone %s, we are in %s - skip',
                 _state.charm.petZone, curZone)
             return
         end
@@ -160,7 +160,7 @@ function Charm.check(sentFrom)
         if _state.charm.petId > 0 then
             local petSpawn = mq.TLO.Spawn('id ' .. _state.charm.petId)
             if not petSpawn or (petSpawn.ID() or 0) == 0 then
-                printf('\ay[Charm] Charm pet (ID:%d) is dead — resetting.', _state.charm.petId)
+                printf('\ay[Charm] Charm pet (ID:%d) is dead - resetting.', _state.charm.petId)
                 _state.charm.petId  = 0
                 _state.charm.petZone = ''
             end
@@ -169,7 +169,7 @@ function Charm.check(sentFrom)
 
     -- CharmKeep=0: if petId is set but we have no pet, charm broke
     if not keep and _state.charm.petId ~= 0 then
-        _utils.debug('charm', 'Charm.check: charm broke (no keep mode) — resetting petId')
+        _utils.debug('charm', 'Charm.check: charm broke (no keep mode) - resetting petId')
         _comms.announce('[Kiss] *** Charm BROKE!! ***')
         _state.charm.petId  = 0
         _state.charm.petZone = ''
@@ -190,7 +190,7 @@ function Charm.check(sentFrom)
     local isAA      = (mq.TLO.Me.AltAbility(spell)() ~= nil)
     local spellReady = mq.TLO.Me.SpellReady(spell)() or mq.TLO.Me.AltAbilityReady(spell)()
     if not isBard and not spellReady then
-        _utils.debug('charm', 'Charm.check: %s not ready — return', spell)
+        _utils.debug('charm', 'Charm.check: %s not ready - return', spell)
         return
     end
 
@@ -205,7 +205,7 @@ function Charm.check(sentFrom)
                        (mq.TLO.Me.Gem(miscGem).Name() or '') == spell
             end)
         end
-        _utils.debug('charm', 'Charm.check: %s not in gem — memming, return', spell)
+        _utils.debug('charm', 'Charm.check: %s not in gem - memming, return', spell)
         return
     end
 
@@ -230,7 +230,7 @@ function Charm.check(sentFrom)
         -- Per-slot recharm timer: charm was just applied and hasn't expired yet — skip
         -- Timer set by Charm.cast to 90% of spell duration; 0 = no active timer
         if (_state.charm.slotTimers[i] or 0) > os.clock() then
-            _utils.debug('charm', 'Charm.check: slot %d timer active (%.1fs left) — skip',
+            _utils.debug('charm', 'Charm.check: slot %d timer active (%.1fs left) - skip',
                 i, _state.charm.slotTimers[i] - os.clock())
             goto continue_charm
         end
@@ -281,7 +281,7 @@ function Charm.check(sentFrom)
             local lName = (mobName or ''):lower()
             for entry_name in _state.charm.immuneList:gmatch('[^,]+') do
                 if lName == entry_name:match('^%s*(.-)%s*$'):lower() then
-                    _utils.debug('charm', 'Charm.check: %s on immuneList — skip', mobName)
+                    _utils.debug('charm', 'Charm.check: %s on immuneList - skip', mobName)
                     _state.charm.cmTimers[i] = os.clock() + 60
                     clearSlot(entry, i)
                     goto continue_charm
@@ -292,7 +292,7 @@ function Charm.check(sentFrom)
         -- CharmKeep: saved pet must still be within radius
         if keep and mobID == _state.charm.petId then
             if (mob.Distance() or 999) > _state.charm.radius then
-                _utils.debug('charm', 'Charm.check: keep-pet ID:%d outside radius — skip', mobID)
+                _utils.debug('charm', 'Charm.check: keep-pet ID:%d outside radius - skip', mobID)
                 goto continue_charm
             end
         end
@@ -305,7 +305,7 @@ function Charm.check(sentFrom)
 
         -- MA alive and mob not on XTarget — let normal combat handle it
         if maAlive and not isOnXTarget(mobID) then
-            _utils.debug('charm', 'Charm.check: mob ID:%d not on XTarget, MA alive — return', mobID)
+            _utils.debug('charm', 'Charm.check: mob ID:%d not on XTarget, MA alive - return', mobID)
             return
         end
 
@@ -384,7 +384,7 @@ function Charm.cast(mobId, timerIdx)
     end)
 
     if (mq.TLO.Target.ID() or 0) ~= mobId then
-        _utils.debug('charm', 'Charm.cast: failed to target ID:%d — abort', mobId)
+        _utils.debug('charm', 'Charm.cast: failed to target ID:%d - abort', mobId)
         return
     end
 
@@ -398,7 +398,7 @@ function Charm.cast(mobId, timerIdx)
         if spellDur > 0 and remaining > spellDur * 0.10 then
             _state.charm.count[timerIdx]      = (_state.charm.count[timerIdx] or 0) + 1
             _state.charm.slotTimers[timerIdx] = os.clock() + remaining * 0.99
-            _utils.debug('charm', 'Charm.cast: %s still charmed (%.0fs left) — timer refreshed',
+            _utils.debug('charm', 'Charm.cast: %s still charmed (%.0fs left) - timer refreshed',
                 mq.TLO.Target.CleanName() or '?', remaining)
             return
         end
@@ -424,7 +424,7 @@ function Charm.cast(mobId, timerIdx)
         if result == 'CAST_SUCCESS' then
             mq.delay(1000, function() return (mq.TLO.Me.Pet.ID() or 0) == mobId end)
             if (mq.TLO.Me.Pet.ID() or 0) ~= mobId then
-                _utils.debug('charm', 'Charm.cast: CAST_SUCCESS but ID:%d is not our pet — resisted', mobId)
+                _utils.debug('charm', 'Charm.cast: CAST_SUCCESS but ID:%d is not our pet - resisted', mobId)
                 result = 'CAST_RESISTED'
             end
         end
@@ -438,7 +438,7 @@ function Charm.cast(mobId, timerIdx)
             local spellDur = (mq.TLO.Spell(spell).Duration and
                               mq.TLO.Spell(spell).Duration.TotalSeconds()) or 60
             _state.charm.slotTimers[timerIdx] = os.clock() + spellDur * 0.90
-            _utils.debug('charm', 'Charm.cast: success — timer set to %.1fs', spellDur * 0.90)
+            _utils.debug('charm', 'Charm.cast: success - timer set to %.1fs', spellDur * 0.90)
             break
 
         elseif result == 'CAST_RESISTED' and charmFail < 2 then
@@ -471,7 +471,7 @@ function Charm.cast(mobId, timerIdx)
 
         else
             -- Any other failure (fizzle, interrupt, etc.) — stop trying
-            _utils.debug('charm', 'Charm.cast: unhandled result=%s — break', result)
+            _utils.debug('charm', 'Charm.cast: unhandled result=%s - break', result)
             break
         end
     until charmFail >= 2

@@ -508,7 +508,7 @@ local function onAddPull(name)
     if not name or name == '' then
         name = mq.TLO.Target.CleanName() or ''
         if name == '' then
-            printf('\ay/addpull [mobname] — no argument and no target')
+            printf('\ay/addpull [mobname] - no argument and no target')
             return false, 'no name and no target'
         end
     end
@@ -554,7 +554,7 @@ local function onAddIgnore(name, byID)
     if not name or name == '' then
         name = mq.TLO.Target.CleanName() or ''
         if name == '' then
-            printf('\ay/addignore [mobname] — no argument and no target')
+            printf('\ay/addignore [mobname] - no argument and no target')
             return false, 'no name and no target'
         end
     end

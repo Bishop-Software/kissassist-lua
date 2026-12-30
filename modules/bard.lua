@@ -39,7 +39,7 @@ function Bard.init(state, utils, _cast)  -- cast: unused, kept for the init.lua 
         mq.cmd('/plugin MQ2Medley load')
         mq.delay(500)
         if not mq.TLO.Plugin('MQ2Medley')() then
-            printf('\arKissAssist: MQ2Medley failed to load — bard medley switching will not function')
+            printf('\arKissAssist: MQ2Medley failed to load - bard medley switching will not function')
         end
     end
     ---@diagnostic disable-next-line: undefined-field
@@ -96,7 +96,7 @@ function Bard.init(state, utils, _cast)  -- cast: unused, kept for the init.lua 
         _state.bard.gomSongs   = readSongs(_state.bard.gomMedley)
         _state.bard.medSongs   = readSongs(_state.bard.medMedley)
     else
-        printf('\ayKissAssist: \awMQ2 char INI not found — song set editor will be unavailable')
+        printf('\ayKissAssist: \awMQ2 char INI not found - song set editor will be unavailable')
     end
 
     -- Read MQ2Medley quiet state from the MQ char INI ([MQ2Medley] Quiet=1).
@@ -408,7 +408,7 @@ end
 function Bard.saveSongSet(setName, songs)
     local path = _state and _state.bard.mqIniPath
     if not path then
-        printf('\arKissAssist: cannot save song set — MQ2 char INI not found')
+        printf('\arKissAssist: cannot save song set - MQ2 char INI not found')
         return
     end
 

@@ -262,7 +262,7 @@ local function mezMobsAE(aeTargetID)
     local hasAA  = mq.TLO.Me.AltAbility(spell)()
     _utils.debug('mez', 'mezMobsAE: inBook=%s hasAA=%s', tostring(inBook), tostring(hasAA))
     if not hasAA and not inBook then
-        printf('\ay[Mez] Invalid AEMezSpell "%s" — check spelling.', spell)
+        printf('\ay[Mez] Invalid AEMezSpell "%s" - check spelling.', spell)
         return
     end
 

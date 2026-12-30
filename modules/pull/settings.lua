@@ -90,7 +90,7 @@ function Settings.load()
         _state.misc.tempAmmo   = ammo and ammo.Name() or ''
     end
 
-    _utils.debug('pull', 'Pull.init complete — with=%s range=%d maxRadius=%d levels=%d-%d',
+    _utils.debug('pull', 'Pull.init complete - with=%s range=%d maxRadius=%d levels=%d-%d',
         _state.pull.withAlt,
         _state.pull.range, _state.pull.maxRadius, _state.pull.min, _state.pull.max)
 end

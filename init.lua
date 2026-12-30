@@ -189,7 +189,7 @@ _G.KAState = State
 
 local isPullerRole = require('modules.pull.util').isPullerRole
 if isPullerRole(State.session.role) then
-    printf('\ayCamp not set — click \atCamp Here\ay or run \at/kactl mode camp here\ay before pulling.')
+    printf('\ayCamp not set - click \atCamp Here\ay or run \at/kactl mode camp here\ay before pulling.')
 end
 
 -- Main loop — phase order mirrors kissassist.mac Sub Main while(1) block (mac:360-456).

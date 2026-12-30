@@ -200,7 +200,7 @@ local function summonStuff(spellName, itemName, minCount)
     local attempts = 0
     while (mq.TLO.FindItemCount('=' .. itemName)() or 0) < minCount do
         if (mq.TLO.Me.FreeInventory() or 0) == 0 then
-            printf('\aw[KA] No free inventory — skipping summon of %s', itemName)
+            printf('\aw[KA] No free inventory - skipping summon of %s', itemName)
             break
         end
         -- If spellName is itself an item clicky, check its recast timer
@@ -217,7 +217,7 @@ local function summonStuff(spellName, itemName, minCount)
                 mq.cmd('/autoinventory')
                 attempts = attempts + 1
             elseif attempts > 0 then
-                printf('\aw[KA] Summon %s failed — check reagents/timer', itemName)
+                printf('\aw[KA] Summon %s failed - check reagents/timer', itemName)
                 return 'CAST_COMPONENTS'
             end
         elseif result == 'CAST_COMPONENTS' then
@@ -653,7 +653,7 @@ function Buffs.castMana()
             local ag = _state.combat.aggroTargetID or ''
             if ag ~= '' and ag ~= '0' then break end
         elseif result == 'CAST_COMPONENTS' then
-            mq.cmd(string.format('/echo Missing components for %s — disabling.', spellName))
+            mq.cmd(string.format('/echo Missing components for %s - disabling.', spellName))
             _state.buffs.buffsArray[i].name = 'NULL'
         end
 
@@ -871,7 +871,7 @@ function Buffs.checkBuffs(forceGroup)
         if spellToCast:find('%$%{') then
             spellToCast = mq.parse(spellToCast)
             if spellToCast == 'NULL' or spellToCast == '' then
-                printf('\ayKissAssist \awBuffs slot %d: TLO resolved to NULL — skipping (%s)', i, (slot.name or ''))
+                printf('\ayKissAssist \awBuffs slot %d: TLO resolved to NULL - skipping (%s)', i, (slot.name or ''))
                 goto continue
             end
         end
