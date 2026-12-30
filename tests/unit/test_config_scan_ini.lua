@@ -67,6 +67,22 @@ function M.run(TH, MockMQ)
     cfg.Pull.PullWith = 'Nope Bolt'
     TH.assert_eq(Config.scanIni('Pull'), 1, 'Pull: unknown PullWith flagged')
 
+    -- ${...} names: looked up where the entry's code does the same (Buffs, DPS)
+    MockMQ.set('parse:${InvSlot[Charm].Item.Name}', 'Staff of Truth')
+    MockMQ.set('parse:${InvSlot[Chest].Item.Name}', 'NULL')
+    local worn, empty = '${InvSlot[Charm].Item.Name}', '${InvSlot[Chest].Item.Name}'
+    cfg.Buffs.Buffs = { worn .. '|Dual|Some Buff|Me' }
+    TH.assert_eq(Config.scanIni('Buffs'), 0, 'Buffs: worn item name looked up')
+    cfg.DPS.DPS = { worn .. '|99', worn .. '|90|weave' }
+    TH.assert_eq(Config.scanIni('DPS'), 0, 'DPS: worn item name looked up, weave too')
+    TH.assert_eq(#Config.missingAbilities(cfg, { 'Buffs', 'DPS' }), 0, 'missingAbilities: worn item name looked up')
+    cfg.DPS.DPS = { empty .. '|99' }
+    TH.assert_eq(Config.scanIni('DPS'), 1, 'DPS: empty slot (NULL) flagged')
+    cfg.DPS.DPS = { worn .. '|99|mash', worn .. '|99|ambush' }
+    TH.assert_eq(Config.scanIni('DPS'), 2, 'DPS: mash and ambush do not look names up, so flagged')
+    cfg.Burn.Burn = { worn }
+    TH.assert_eq(Config.scanIni('Burn'), 1, 'Burn: does not look names up, so flagged')
+
     Config._setCfg(nil)
 end
 
