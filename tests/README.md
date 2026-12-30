@@ -88,6 +88,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_bard_med.lua` | A bard meds: med songs, or no songs and sit |
 | `unit/test_bard_mez.lua` | A bard's mez is cast directly, not queued through MQ2Medley |
 | `unit/test_bard_pause_medley.lua` | Bard.pauseMedley sends /stopsong once and then waits for the cast to clear (mac:3048-3052 CastBardCheck) |
+| `unit/test_comms_server.lua` | Messages carry the sender's server, and ones from another server are ignored (#458), even from the same name or a group member's; a message with no server (older version) is let through |
 | `unit/test_beg_cures_actors.lua` | Beg requests and the cure target list go over actors (#399); a beg that arrives twice is queued once |
 | `unit/test_buffs_parse.lua` | Buffs._parseEntry (mac:4233-4272 parse + Dual normalization) and the #298 Dual + Mana/End extension (Buffs._dualRegen) |
 | `unit/test_campfire.lua` | Gap 4: Campfire.decidePlace (Sub Campfire, mac:12855) and Campfire.decideBack (Sub CampfireBack, mac:13392) |

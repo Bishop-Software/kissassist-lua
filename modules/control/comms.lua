@@ -46,9 +46,12 @@ local function onChatRelay(data)
 end
 
 -- Build an outbound message table; mutates data in place, returns it.
+local function ownServer() return mq.TLO.EverQuest.Server() or '' end
+
 local function payload(msgType, data)
     data.msgType = msgType
     data.from    = Helpers.ownName(mq.TLO.Me.CleanName()) or ''
+    data.server  = ownServer()
     return data
 end
 
@@ -69,6 +72,12 @@ local function onMessage(message)
 
     local msgType = data.msgType
     if not msgType then return end
+
+    -- Broadcasts reach every MacroQuest on the network, whatever server its character
+    -- is on (#458). Names and spawn IDs only mean something on our own. A message
+    -- without a server is from an older version and is let through.
+    local server, mine = tostring(data.server or ''):lower(), ownServer():lower()
+    if server ~= '' and mine ~= '' and server ~= mine then return end
 
     -- Ignore echoes of our own broadcasts
     local myName   = (Helpers.ownName(mq.TLO.Me.CleanName()) or ''):lower()
@@ -222,8 +231,7 @@ end
 -- Unicast to a specific character by name on the same server.
 function Comms.send(targetChar, msgType, data)
     local msg    = payload(msgType, data)
-    local server = mq.TLO.EverQuest.Server() or ''
-    actors.send({ mailbox = MAILBOX, character = targetChar, server = server }, msg)
+    actors.send({ mailbox = MAILBOX, character = targetChar, server = msg.server }, msg)
 end
 
 -- Broadcast to all KissAssist instances; DanNet shim relays movement commands to .mac chars.
