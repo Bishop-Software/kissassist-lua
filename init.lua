@@ -183,7 +183,7 @@ if Pause.isPaused() then  -- started with the 'paused' argument (#353)
 end
 
 -- Expose live State globally so integration tests can access it via mq_eval:
---   require('tests.integration.test_debug_cmds').run(mq, KAState, TH)
+--   require('tests.integration.test_live').run(mq, KAState, TH)
 _G.KAState = State
 
 local isPullerRole = require('modules.pull.util').isPullerRole

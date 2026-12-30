@@ -1,19 +1,18 @@
--- tests/integration/test_recent.lua
--- Live checks for recent PRs that don't need a fight (issue #246):
---   #317 / #324  the mac's aliases exist in MacroQuest.ini; delete-list and
---                KissTell aliases are gone, /ktdismount stays
---   #319         the window title matches WinTitleText
---   #327         CheckStuckGems leaves a normal (not stuck) client alone; the
---                Origin AA and CastingWindow lookups resolve
---   #328         petHoldCommand follows the live Companion's Discipline rank;
---                stopMoving returns at once when standing still; with a pet and
---                PetHoldOn, the hold command really puts the pet on hold
---   #347         /kactl list burn|ignore add then remove a made-up name: the
---                zone's KissAssist_Info.ini key and the live list follow. (Not
---                the pull list: a failed run would leave the zone pulling only
---                the made-up name. A list that had no key is left as 'null'.)
---
--- Run in-game while kissassist is running: /kactl test recent
+-- tests/integration/test_live.lua
+-- What the unit tests' mock can't show (#471). Run it out of combat before a release,
+-- while kissassist is running: /kactl test live
+--   commands     MacroQuest runs /kactl, and its parser reads the ${KissAssist} members
+--   aliases      the mac's aliases are in MacroQuest.ini (MacCommands on); the
+--                delete-list and KissTell ones are gone, /ktdismount stays
+--   title        the window title matches WinTitleText
+--   stuck gems   CheckStuckGems leaves a normal client alone; the Origin AA and
+--                CastingWindow lookups resolve
+--   pet hold     the command follows the live Companion's Discipline rank; with a pet
+--                and PetHoldOn, it really puts the pet on hold
+--   zone lists   /kactl list burn|ignore add then remove a made-up name: the zone's
+--                KissAssist_Info.ini key and the live list follow. (Not the pull list:
+--                a failed run would leave the zone pulling only the made-up name. A
+--                list that had no key is left as 'null'.)
 local M = {}
 
 local D = 500  -- ms to let a command take effect
@@ -27,12 +26,51 @@ local function readMQIni(mq)
 end
 
 function M.run(mq, State, TH)
-    TH.setSuite('test_recent')
+    TH.setSuite('test_live')
     local Aliases = require('modules.control.aliases')
     local Binds   = require('modules.control.binds')
     local Startup = require('modules.control.startup')
     local Cast    = require('modules.cast')
     local Utils   = require('modules.core.utils')
+
+    -- ── commands and the ${KissAssist} TLO ──────────────────────────────────
+    local last = mq.TLO.KissAssist.LastResult
+    local origPaused, origHold = State.session.paused, State.session.hold
+    mq.cmd('/kactl pause on') ; mq.delay(D)
+    TH.assert_true(State.session.paused, '/kactl pause on')
+    TH.assert_eq(mq.parse('${KissAssist.Paused}'), 'TRUE', '${KissAssist.Paused} TRUE')
+    TH.assert_eq(mq.parse('${KissAssist.State}'), 'Paused', '${KissAssist.State} Paused')
+    mq.cmd('/kactl pause off') ; mq.delay(D)
+    TH.assert_eq(mq.parse('${KissAssist.Paused}'), 'FALSE', '${KissAssist.Paused} FALSE')
+    TH.assert_eq(mq.parse('${KissAssist}'), 'Running', '${KissAssist} Running')
+    if origPaused then mq.cmd('/kactl pause on') ; mq.delay(D) end
+    mq.cmd('/kactl hold on') ; mq.delay(D)
+    TH.assert_eq(mq.parse('${KissAssist.Hold}'), 'TRUE', '${KissAssist.Hold} TRUE')
+    mq.cmd(origHold and '/kactl hold on' or '/kactl hold off') ; mq.delay(D)
+    TH.assert_eq(mq.TLO.KissAssist.Mode(), require('modules.control').mode(), '${KissAssist.Mode}')
+
+    -- The main loop doesn't run during the test, so it never engages the target.
+    local c = State.combat
+    local origForced, origMine, origAggro = c.forcedTargetID, c.myTargetID, c.aggroTargetID
+    local npcID = mq.TLO.NearestSpawn('npc').ID() or 0
+    if npcID > 0 then
+        mq.cmdf('/kactl target %d', npcID) ; mq.delay(D)
+        TH.assert_eq(mq.parse('${KissAssist.Target}'), tostring(npcID), '/kactl target <nearest NPC>')
+    end
+    mq.cmdf('/kactl target %d', mq.TLO.Me.ID()) ; mq.delay(D)
+    TH.assert_true((last() or ''):find('not an NPC', 1, true) ~= nil, '/kactl target <myself>: refused')
+    mq.cmd('/kactl target clear') ; mq.delay(D)
+    TH.assert_eq(mq.parse('${KissAssist.Target}'), '0', '/kactl target clear')
+    c.forcedTargetID, c.myTargetID, c.aggroTargetID = origForced, origMine, origAggro
+
+    -- These print live values. An error inside a bind doesn't reach mq.cmd, so
+    -- LastResult has to go from an error to ok.
+    for _, cmd in ipairs({ '/kactl check', '/kactl info zone', '/kactl info aggro' }) do
+        mq.cmd('/kactl info') ; mq.delay(1000, function() return last() ~= 'ok' end)
+        TH.assert_true(last() ~= 'ok', cmd .. ': LastResult starts as an error')
+        mq.cmd(cmd) ; mq.delay(10000, function() return last() == 'ok' end)
+        TH.assert_eq(last(), 'ok', cmd .. ' finishes')
+    end
 
     -- ── #317 / #324: aliases ────────────────────────────────────────────────
     if Binds.isBound('/togglevariable') then  -- MacCommands on (#455)
