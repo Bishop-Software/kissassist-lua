@@ -33,7 +33,7 @@ end
 function Campfire.loadSettings()
     local misc = _state.misc
     misc.campfireOn = tonumber(Config.get('General', 'CampfireOn', '0')) or 0
-    if misc.campfireOn > 0 then misc.campfireKit = misc.campfireOn end
+    misc.campfireKit = misc.campfireOn > 0 and misc.campfireOn or 1
     _state.afk.clickBacktoCamp = tonumber(Config.get('AFKTools', 'ClickBacktoCamp', '0')) or 0
 end
 

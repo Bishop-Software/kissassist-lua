@@ -1157,7 +1157,9 @@ local function notice(key, replacement)
 end
 
 -- Bind a mac command; replacement is a string or a function(...) -> key, replacement.
+local _legacy = {}  -- the mac commands bound now
 local function legacy(cmd, fn, replacement)
+    _legacy[#_legacy + 1] = cmd
     bind(cmd, function(...)
         if type(replacement) == 'function' then
             notice(replacement(...))
@@ -1327,6 +1329,31 @@ local function registerMacCommands()
     legacy('/addimmune',      onAddMezImmune, '/kactl list mezimmune add')
 end
 
+-- LegacyCmdNotice and MacCommands from the config, the latter off by default (#455):
+-- RedGuides asks for one command per script, /kactl. When off, aliases already in
+-- MacroQuest.ini stay, since the mac uses the same ones.
+function Binds.loadSettings()
+    state.session.legacyCmdNotice = _config.get('General', 'LegacyCmdNotice', '1') ~= '0'
+    local on = tostring(_config.get('General', 'MacCommands', '0')) == '1'
+    state.session.macCommands = on
+    if on == (#_legacy > 0) then return end
+    if not on then
+        for _, cmd in ipairs(_legacy) do
+            mq.unbind(cmd)
+            BOUND[cmd] = nil
+        end
+        _legacy = {}
+        return
+    end
+    registerMacCommands()
+    -- The mac's /alias shortcuts (mac LoadAliases). Runs after the binds so names
+    -- the port binds are skipped: MQ won't add an alias while a command exists.
+    local boundLower = {}
+    for cmd in pairs(BOUND) do boundLower[cmd:lower()] = true end
+    local written, deleted = Aliases.sync(function(name) return boundLower[name:lower()] end)
+    Utils.debug('all', 'Aliases: %d written, %d deleted', written, deleted)
+end
+
 -- _comms: group messages now go out through Control (modules/control.lua);
 -- the argument stays so the call in init.lua and the tests don't change.
 function Binds.register(s, b, cast, combat, config, _comms)
@@ -1335,13 +1362,6 @@ function Binds.register(s, b, cast, combat, config, _comms)
     _cast   = cast
     _combat = combat
     _config = config
-    state.session.legacyCmdNotice = _config.get('General', 'LegacyCmdNotice', '1') ~= '0'
-
-    -- Off by default (#455): RedGuides asks for one command per script, /kactl.
-    -- Startup only, so a change needs a restart. When off, aliases already in
-    -- MacroQuest.ini stay, since the mac uses the same ones.
-    state.session.macCommands = tostring(_config.get('General', 'MacCommands', '0')) == '1'
-    if state.session.macCommands then registerMacCommands() end
 
     -- The mac's lists in /kactl list (the burn and charmimmune lists are above).
     local function addOnly(fn, takesName)
@@ -1442,22 +1462,14 @@ function Binds.register(s, b, cast, combat, config, _comms)
         return true, 'sent'
     end)
     bind('/kactl', function(...) Control.command({ ... }) end)
-
-    if state.session.macCommands then
-        -- The mac's /alias shortcuts (mac LoadAliases). Runs after every bind so names
-        -- the port binds are skipped: MQ won't add an alias while a command exists.
-        local boundLower = {}
-        for cmd in pairs(BOUND) do boundLower[cmd:lower()] = true end
-        local written, deleted = Aliases.sync(function(name) return boundLower[name:lower()] end)
-        Utils.debug('all', 'Aliases: %d written, %d deleted', written, deleted)
-    end
+    Binds.loadSettings()
 end
 
 function Binds.unregister()
     for cmd in pairs(BOUND) do
         mq.unbind(cmd)
     end
-    BOUND = {}
+    BOUND, _legacy = {}, {}
 end
 
 return Binds

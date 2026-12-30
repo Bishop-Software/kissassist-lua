@@ -1746,10 +1746,7 @@ function Buffs.loadSettings()
     Buffs.loadList('Buffs')
 
     -- Mount toggle from [General] (mac:4200); mount spell comes from |Mount entry in buffsArray
-    local mountOnRaw = Config.get('General', 'MountOn', nil)
-    if mountOnRaw ~= nil then
-        _state.misc.mountOn = mountOnRaw == '1'
-    end
+    _state.misc.mountOn = Config.get('General', 'MountOn', '1') == '1'
 
     -- [Pet] buff list
     _state.buffs.petBuffsOn = Config.get('Pet', 'PetBuffsOn', '0') == '1'

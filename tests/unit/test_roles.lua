@@ -204,6 +204,22 @@ function M.run(TH, MockMQ)
     TH.assert_true(st.misc.mountOn, 'restoreBaseline: mountOn back')
     TH.assert_false(st.movement.returnToCamp, 'restoreBaseline: live ReturnToCamp left alone')
 
+    -- PullOnReturn and StayPut: set by the hunter roles, so put back when leaving one (#470)
+    st, rec = setup('assist')
+    st.pull.pullOnReturn, st.movement.stayPut = false, false
+    Roles.saveBaseline()
+    Roles.switchMA('Toon', 'hunter', false, rec)
+    st.pull.pullOnReturn, st.movement.stayPut = true, true  -- as setupHunterRole does
+    Roles.switchMA('Other', nil, false, rec)
+    TH.assert_false(st.pull.pullOnReturn, 'leaving hunter: PullOnReturn back to the INI value')
+    TH.assert_false(st.movement.stayPut, 'leaving hunter: StayPut back to the INI value')
+    st.movement.stayPut = true
+    Roles.switchMA('Toon', 'tank', false, rec)
+    TH.assert_true(st.movement.stayPut, 'leaving another role: a live StayPut is left alone')
+    st.session.role = 'tank'
+    Roles.saveBaseline(true)
+    TH.assert_eq(st.session.myOriginalRole, 'assist', 'saveBaseline(keepRole): the original role stays')
+
     -- ── switchMA (mac Bind_SwitchMA) ────────────────────────────────────────
     st, rec = setup('assist')
     Roles.saveBaseline()

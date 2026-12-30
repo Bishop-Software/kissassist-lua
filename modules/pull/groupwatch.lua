@@ -48,6 +48,7 @@ end
 
 -- The GroupWatch settings from the config into State.
 function GroupWatch.loadSettings()
+    _state.heal.groupWatchPct = 20  -- when GroupWatchOn has no percent
     GroupWatch.setConfig(Config.get('General', 'GroupWatchOn', '0'),
                          Config.get('General', 'GroupWatchCheck', 'FALSE'))
 end

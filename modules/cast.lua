@@ -70,11 +70,18 @@ end
 
 -- Remember the spells in the misc gems, which castReMem puts back after a buff or
 -- heal used the gem. Not part of loadSettings: during a swap it would record that spell.
-function Cast.rememberMiscGems()
+-- oldGem, oldGemLW (a config reload): only a gem that changed is remembered again.
+function Cast.rememberMiscGems(oldGem, oldGemLW)
     local c = state.cast
     local miscGem, miscGemLW = c.miscGem or 0, c.miscGemLW or 0
-    if miscGem   > 0 then c.reMemMiscSpell   = mq.TLO.Me.Gem(miscGem).Name()   or '' end
-    if miscGemLW > 0 then c.reMemMiscSpellLW = mq.TLO.Me.Gem(miscGemLW).Name() or '' end
+    if miscGem ~= oldGem then
+        c.reMemMiscSpell = miscGem > 0 and mq.TLO.Me.Gem(miscGem).Name() or ''
+        c.reMemCast, c.reMemWaitShort = false, 'null'
+    end
+    if miscGemLW ~= oldGemLW then
+        c.reMemMiscSpellLW = miscGemLW > 0 and mq.TLO.Me.Gem(miscGemLW).Name() or ''
+        c.reMemCastLW, c.reMemWaitLong = false, 'null'
+    end
 end
 
 -- Wire Bard module after Bard.init; called from init.lua (Step 8.7).
