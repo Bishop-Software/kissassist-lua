@@ -3,7 +3,7 @@ local Helpers = require('modules.core.helpers')
 
 local Config = {}
 
-Config.VERSION = '1.0.0'
+Config.VERSION = '0.9.0'
 
 -- Loaded config table (populated by Config.load, consumed by modules at startup).
 local _cfg = nil
