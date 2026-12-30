@@ -1,5 +1,6 @@
 -- ui/settings.lua — Config tab: Settings, Conditions, AFK Tools sub-tabs.
 
+local mq       = require('mq')
 local Helpers  = require('modules.ui.helpers')
 local Control  = require('modules.control')
 local Roles    = require('modules.roles')
@@ -186,6 +187,26 @@ function Settings.drawConditions()
     end
 end
 
+-- Add the targeted player to MQ2Posse's list, so the stranger watch ignores them:
+-- /kactl list friend add (#381). Sent, not deferred: the watch holds the main loop
+-- while a stranger is near.
+local function drawPosse()
+    local loaded = mq.TLO.Plugin('MQ2Posse').IsLoaded() == true
+    local tID = mq.TLO.Target.ID() or 0
+    local pc  = tID > 0 and tID ~= mq.TLO.Me.ID() and (mq.TLO.Target.Type() or ''):upper() == 'PC'
+    local off = not (loaded and pc)
+    if off then ImGui.BeginDisabled() end
+    if ImGui.Button('Add Target to Posse##posseadd') then Control.send('list', { 'friend', 'add' }) end
+    if off then ImGui.EndDisabled() end
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Add the player you have targeted to the Posse list (/kactl list friend add)')
+    end
+    if not loaded then
+        ImGui.SameLine()
+        ImGui.TextDisabled('MQ2Posse is not loaded')
+    end
+end
+
 function Settings.drawAfkTools()
     local s = _state
 
@@ -207,6 +228,7 @@ function Settings.drawAfkTools()
     if s.afk.on == 1 or s.afk.on == 2 then
         ImGui.Spacing()
         intInput('PC Radius##afkpcradius', s.afk.pcRadius, 1, 5000, 'AFKTools', 'AFKPCRadius')
+        drawPosse()
     end
 
     -- Fellowship campfire (mac Campfire / CampfireBack)

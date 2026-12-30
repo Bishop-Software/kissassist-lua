@@ -1,6 +1,8 @@
 -- ui/cc.lua — CC tab: Mez + Charm sub-tabs (class-gated).
 
+local mq       = require('mq')
 local Helpers  = require('modules.ui.helpers')
+local Control  = require('modules.control')
 local checkbox = Helpers.checkbox
 local set      = Helpers.set
 local setText  = Helpers.setText
@@ -11,6 +13,32 @@ local MEZ_MODE_LABELS = { 'Off', 'Single + AE', 'Single only', 'AE only' }
 
 local CC = {}
 local _state
+
+-- The recorded charm pet, the one Charm On / Charm Keep act on: /kactl charm set|reset
+-- (#381). The name only in its own zone, since another zone reuses the spawn ID.
+local function drawCharmPet(c)
+    local id, zone = c.petId or 0, c.petZone or ''
+    if id == 0 then
+        ImGui.Text('Charmed pet: none')
+    else
+        local name = zone == mq.TLO.Zone.ShortName() and mq.TLO.Spawn('id ' .. id).CleanName() or 'not here'
+        ImGui.Text(string.format('Charmed pet: %s (ID %d, %s)', name, id, zone))
+    end
+    local noPet = (mq.TLO.Me.Pet.ID() or 0) == 0
+    if noPet then ImGui.BeginDisabled() end
+    if ImGui.Button('Set Charmed##charmset') then Control.send('charm', { 'set' }) end
+    if noPet then ImGui.EndDisabled() end
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Record your current pet as the charmed pet (/kactl charm set)')
+    end
+    ImGui.SameLine()
+    if id == 0 then ImGui.BeginDisabled() end
+    if ImGui.Button('Reset##charmreset') then Control.send('charm', { 'reset' }) end
+    if id == 0 then ImGui.EndDisabled() end
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Forget the charmed pet, so another mob can be charmed (/kactl charm reset)')
+    end
+end
 
 function CC.drawCC()
     local s = _state
@@ -108,6 +136,7 @@ function CC.drawCC()
                 end
                 ImGui.SameLine()
                 checkbox('Charm Keep', s.charm.keep, function(v) set('Charm', 'CharmKeep', v) end)
+                drawCharmPet(s.charm)
 
                 ImGui.Spacing()
                 intInput('Charm Radius##charm', s.charm.radius,   1, 500, 'Charm', 'CharmRadius')
