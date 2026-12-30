@@ -1,7 +1,7 @@
 -- tests/unit/test_configio.lua
 -- /kactl import (modules/core/configio.lua, #198): which configs can be copied from, which
 -- sections are copied, the condition check, what this character doesn't have, writing
--- with a backup, undo, and the restart line. Files are kept in a table, not on disk.
+-- with a backup, loading it into the session (#470), undo, and the restart line. Files are kept in a table, not on disk.
 ---@diagnostic disable: assign-type-mismatch, duplicate-set-field, need-check-nil, param-type-mismatch
 local M = {}
 
@@ -182,6 +182,7 @@ function M.run(TH, MockMQ)
         eq(#MockMQ.calls(), 0, 'reading an INI sends no commands')
 
         -- ── Plan and commands ────────────────────────────────────────────────────────
+        local loads, breaks
         local function seed(class_)
             MockMQ.reset()
             package.loaded['modules.core.config'] = nil
@@ -203,9 +204,26 @@ function M.run(TH, MockMQ)
             Config.load(state)
             ConfigIO.init(state, Config)
             MockMQ.pickle(MINE, nil)  -- load saves an upgraded config; only an import may write from here
-            files[MINE] = 'my old config'
+            files[MINE] = config({ Merc = { MercOn = '1' } })  -- the old file, for the backup
+            loads, breaks = {}, 0
+            while ConfigIO.runPending() ~= nil do end
+            loads = {}
         end
-        local function import(...) return ConfigIO.command({ ... }) end
+        -- Stands in for the session: notes the config it's given, fails while breaks > 0
+        package.loaded['modules.core.reload'] = { run = function()
+            loads[#loads + 1] = Config.current()
+            breaks = breaks - 1
+            if breaks >= 0 then return false, 'broken' end
+            return true
+        end }
+        local function command(...) return ConfigIO.command({ ... }) end
+        -- The command, then the main loop's next pass
+        local function import(...)
+            local done, msg = command(...)
+            if not done then return done, msg end
+            local ran = ConfigIO.runPending()
+            return ran == nil or ran, msg
+        end
 
         seed('PAL')
         local plan = ConfigIO.plan(ConfigIO.find('bob'))
@@ -216,19 +234,56 @@ function M.run(TH, MockMQ)
 
         seed('PAL')
         yes(import('bob', 'preview'), 'preview works')
-        TH.assert_nil(state.terminate, 'preview: no restart')
+        eq(#loads, 0, 'preview: nothing loaded')
         TH.assert_nil(MockMQ.unpickle(MINE), 'preview: nothing written')
 
-        yes((import('bob')), 'same class: imported')
+        yes((command('bob')), 'same class: accepted')
+        TH.assert_nil(MockMQ.unpickle(MINE), 'the command itself writes nothing')
+        no((command('bob')), 'a second import before the first ran is refused')
+        no((command('undo')), 'and so is an undo')
+        yes(ConfigIO.runPending(), 'same class: imported on the next pass')
+        TH.assert_nil(ConfigIO.runPending(), 'and only once')
         local new = MockMQ.unpickle(MINE)
         eq(new.DPS.DPS[1], 'Their Nuke|95|cond1', 'same class: DPS copied')
         eq(new.KConditions.Cond[1], '${Me.PctMana} > 20', 'same class: with its conditions')
-        eq(files[MINE .. '.before-import'], 'my old config', 'the old file is backed up first')
-        yes(state.terminate and state.misc.restart, 'restarts')
+        eq(files[MINE .. '.before-import'], files[MINE], 'the old file is backed up first')
+        eq(#loads, 1, 'loaded into the session once')
+        eq(loads[1], new, 'with the imported config')
+        eq(Config.get('General', 'CampRadius'), '60', 'the running config is the imported one')
+        TH.assert_nil(state.terminate, 'no restart')
         Config.set('General', 'CampRadius', '1')
         Config.save()
-        eq(MockMQ.unpickle(MINE), new, 'the running session cannot save over the import')
-        no((import('bob')), 'a second import before the restart is refused')
+        eq(MockMQ.unpickle(MINE).DPS.DPS[1], 'Their Nuke|95|cond1', 'a later save keeps the import')
+        yes((import('bob')), 'and it can be imported again')
+
+        -- Settings changed between the command and the pass that runs it
+        seed('SHD')
+        command('bob')
+        Config.set('DPS', 'DPSOn', '0')
+        ConfigIO.runPending()
+        eq(MockMQ.unpickle(MINE).DPS.DPSOn, '0', 'a change made while it waited is kept')
+        seed('SHD')
+        command('bob', 'dps,kconditions')
+        MockMQ.set('TLO.Me.CombatState', 'COMBAT')
+        no(ConfigIO.runPending(), 'a fight started before it ran: refused')
+        TH.assert_nil(MockMQ.unpickle(MINE), 'and nothing written')
+        eq(#loads, 0, 'nor loaded')
+        MockMQ.set('TLO.Me.CombatState', 'ACTIVE')
+        TH.assert_nil(ConfigIO.runPending(), 'and not tried again after the fight')
+
+        -- An error while loading
+        seed('PAL')
+        local before = Config.current()
+        breaks = 1
+        no((import('bob')), 'a loading error: reported')
+        eq(#loads, 2, 'and the old config loaded again')
+        eq(loads[2], before, 'the one from before')
+        eq(MockMQ.unpickle(MINE), before, 'its file is written back')
+        no(ConfigIO.canUndo(), 'nothing left to undo')
+        seed('PAL')
+        breaks = 2
+        no((import('bob')), 'the old config fails to load too: reported')
+        yes(ConfigIO.canUndo(), 'the backup is kept')
 
         seed('SHD')
         yes((import('bob')), 'other class: imported')
@@ -252,25 +307,38 @@ function M.run(TH, MockMQ)
             seed('PAL')
             setup()
             no((import('bob')), what .. ': refused')
-            TH.assert_nil(state.terminate, what .. ': no restart')
+            eq(#loads, 0, what .. ': nothing loaded')
+            TH.assert_nil(MockMQ.unpickle(MINE) and MockMQ.unpickle(MINE).DPS.DPS[2], what .. ': nothing imported')
         end
 
         -- ── Undo ─────────────────────────────────────────────────────────────────────
         seed('PAL')
         no((import('undo')), 'nothing to undo')
         import('bob')
-        files[MINE] = 'the imported config'
-        state.terminate, state.misc.restart = nil, nil  -- restarted
+        yes(ConfigIO.view.canUndo, 'the Import tab can undo it')
+        files[MINE .. '.before-import'] = 'damaged'
+        no((import('undo')), 'a backup that cannot be read: refused')
+        eq(#loads, 1, 'and nothing loaded')
+        local extra = config({ Merc = { MercOn = '1' }, UI = { MiniMode = '1' } })
+        extra.General.StickDist = '20'
+        files[MINE .. '.before-import'] = extra
+        breaks = 1
+        no((import('undo')), 'an error while undoing: reported')
+        yes(ConfigIO.canUndo(), 'and it can be tried again')
         yes((import('undo')), 'undo')
-        eq(files[MINE], 'my old config', 'undo: the old config is back')
+        eq(MockMQ.unpickle(MINE).Merc.MercOn, '1', 'undo: the old config is back')
+        eq(MockMQ.unpickle(MINE).UI.MiniMode, '1', 'undo: with the window settings')
+        eq(MockMQ.unpickle(MINE).General.StickDist, '20', 'undo: and settings the defaults table does not have')
+        eq(loads[#loads], MockMQ.unpickle(MINE), 'undo: and loaded')
         TH.assert_nil(files[MINE .. '.before-import'], 'undo: the backup is used up')
-        yes(state.misc.restart, 'undo: restarts')
+        no(ConfigIO.view.canUndo, 'the Import tab has nothing more to undo')
 
         no((import()), 'no arguments: refused')
         no((import('list', 'x')), 'list takes no arguments')
         yes((import('list')), 'list')
     end)
 
+    package.loaded['modules.core.reload'] = nil
     rawset(_G, 'dofile', realDofile)
     rawset(io, 'open', realOpen)
     rawset(os, 'remove', realRemove)

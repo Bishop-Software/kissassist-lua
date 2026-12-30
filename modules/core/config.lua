@@ -9,9 +9,6 @@ Config.VERSION = '1.0.0'
 local _cfg = nil
 -- Path to the pickle file on disk; set by migrateIni so save() knows where to write.
 local _picklePath = nil
--- Set once an import has written the pickle: the running config no longer matches it,
--- so nothing may save over it before the restart.
-local _frozen = false
 
 local ROLES = {
     assist=true, manual=true, petassist=true, tank=true, pettank=true,
@@ -797,18 +794,26 @@ end
 -- Flush the current in-memory config table back to its pickle file.
 -- No-op if the pickle path was never resolved (e.g. no INI and no pickle on first run).
 function Config.save()
-    if not _cfg or not _picklePath or _frozen then return end
+    if not _cfg or not _picklePath then return end
     mq.pickle(_picklePath, _cfg)
 end
 
 -- For the config import (modules/core/configio.lua): the loaded table, its file, and
--- replacing that file. The running config stays as it is until the restart.
+-- making another table the loaded one, saved to that file.
 function Config.current() return _cfg end
 function Config.path() return _picklePath end
-function Config.replaceFile(write)
-    local ok, err = write(_picklePath)
-    if ok then _frozen = true end
-    return ok, err
+function Config.use(cfg)
+    _cfg = cfg
+    Config.save()
+end
+
+-- A backup of this character's own config, read as a start reads the file: nothing is
+-- dropped (readSource keeps known settings only). nil if it can't be read.
+function Config.readBackup(path)
+    local ok, cfg = pcall(dofile, path)
+    if not ok or type(cfg) ~= 'table' then return nil end
+    Config.upgrade(cfg)
+    return cfg
 end
 
 -- An import source: a pickle or INI made into an up-to-date table with known

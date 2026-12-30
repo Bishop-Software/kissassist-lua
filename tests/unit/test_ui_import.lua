@@ -60,30 +60,30 @@ function M.run(TH, MockMQ)
         }
         eq(frame(), '', 'nothing picked: nothing queued')
         eq(table.concat(seen.combo, ', '), 'Pick a character..., Bob PAL, srv Ann SHD (INI)', 'the characters to pick from')
-        TH.assert_nil(seen['Import and Restart'], 'nothing picked: no Import button')
+        TH.assert_nil(seen['Import Now'], 'nothing picked: no Import button')
 
         -- Another class: the general sections
         local general = 'bob_pal general melee pull pulladvanced afktools merc'
         eq(frame({ pick = 2 }):lower(), 'import ' .. general .. ' preview quiet', 'picking a character previews its default sections')
         frame()
-        eq(seen['Import and Restart'], false, 'Import is off until the preview is there')
+        eq(seen['Import Now'], false, 'Import is off until the preview is there')
         yes(seen['General'], 'General is ticked')
         eq(seen['DPS'], false, 'DPS is not')
         view.key, view.plan = general, { conflicts = {}, missing = { { 'DPS1', 'Nuke' } }, kept = { 'PullWith' } }
-        eq(frame({ click = 'Import and Restart' }):lower(), 'import ' .. general, 'Import queues the same sections, not quiet')
+        eq(frame({ click = 'Import Now' }):lower(), 'import ' .. general, 'Import queues the same sections, not quiet')
         yes(seen['   DPS1 = Nuke'], 'shows what this character lacks')
         yes(seen['Kept, since the class differs: PullWith'], 'shows what is kept')
 
         -- Ticks
         eq(frame({ click = 'DPS' }):lower(), 'import bob_pal general melee pull pulladvanced afktools merc dps preview quiet', 'a tick previews again')
         frame()
-        eq(seen['Import and Restart'], false, 'the old preview does not count for the new sections')
+        eq(seen['Import Now'], false, 'the old preview does not count for the new sections')
         view.key = 'bob_pal general melee pull pulladvanced afktools merc dps'
         view.plan = { conflicts = { 'DPS: Nuke|95|cond1' }, missing = {}, kept = {} }
-        eq(frame({ click = 'Import and Restart' }), '', 'conflicting conditions: Import is off')
+        eq(frame({ click = 'Import Now' }), '', 'conflicting conditions: Import is off')
         yes(seen['   DPS: Nuke|95|cond1'], 'and the entry is shown')
         frame({ click = 'Import anyway' })
-        yes(frame({ click = 'Import and Restart' }):find(' force$') ~= nil, 'Import anyway: force')
+        yes(frame({ click = 'Import Now' }):find(' force$') ~= nil, 'Import anyway: force')
         frame({ click = 'General' })
         frame({ click = 'General' })
         frame()
@@ -93,7 +93,7 @@ function M.run(TH, MockMQ)
         frame()
         yes(seen['could not read it'], 'a failed preview says why')
         eq(frame({ click = 'None##import' }), '', 'no sections: nothing queued')
-        eq(frame({ click = 'Import and Restart' }), '', 'no sections: Import is off')
+        eq(frame({ click = 'Import Now' }), '', 'no sections: Import is off')
         eq(select(2, frame({ click = 'All##import' }):gsub('%S+', '')), #ConfigIO.SECTIONS + 4, 'All: every section')
 
         -- Same class: everything
@@ -108,7 +108,7 @@ function M.run(TH, MockMQ)
         frame()
         yes(seen['Undo Last Import'], 'cancelled')
         frame({ click = 'Undo Last Import' })
-        eq(frame({ click = 'Undo and Restart' }), 'import undo', 'confirmed: undo')
+        eq(frame({ click = 'Undo Now' }), 'import undo', 'confirmed: undo')
 
         view.sources = {}
         frame({ })

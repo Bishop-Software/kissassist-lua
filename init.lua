@@ -48,6 +48,7 @@ local UI       = require('modules.ui')
 local Pause    = require('modules.control.pause')
 local Tlo      = require('modules.control.tlo')
 local Control  = require('modules.control')
+local ConfigIO = require('modules.core.configio')
 
 local VERSION = Config.VERSION
 
@@ -204,6 +205,7 @@ while not State.terminate do
     end
     Cast.checkTribute()
     Control.runDeferred()  -- the UI's buttons (Control.defer): run outside the ImGui frame
+    ConfigIO.runPending()  -- /kactl import: loads the new config into this session (#470)
     if State.misc.pendingCampfire then  -- UI "Place Campfire Now" (the UI can't wait)
         State.misc.pendingCampfire = false
         Campfire.place()
