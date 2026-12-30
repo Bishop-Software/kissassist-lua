@@ -113,6 +113,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_healing_pet.lua` | #278 parts 2 and 3: DoPetHealStuff (mac:6777-6795) heals my own pet from the heal list's 'pet' entries, and HealAgain (mac:6383-6385) re-runs the heal pass straight after a heal lands or a cast is cancelled |
 | `unit/test_healing_pet_med.lua` | #335 part 1: DoPetMedStuff (end of Sub DoWeMed, mac:4141-4163) |
 | `unit/test_healing_xtar.lua` | #278 part 1: XTarHeal - heal the people in chosen XTarget slots |
+| `unit/test_ui_charm_posse.lua` | The charmed pet line with Set Charmed / Reset, and Add Target to Posse (#381) |
 | `unit/test_heals_mode_ui.lua` | Healing tab Heals dropdown, modes 0-4 (#358) |
 | `unit/test_loot_lootly.lua` | #391: the Lootly bridge in modules/loot.lua |
 | `unit/test_memmyspells_bard.lua` | #333 item 5: /memmyspells stops a bard's songs before memming (mac:14182 CastBardCheck 0) and restarts the medley afterwards (mac:14221-14224) |
