@@ -14,7 +14,7 @@ local function bind(cmd, fn)
     BOUND[cmd] = true
 end
 
--- True if the port binds this command (any case). Used by /kactl test recent.
+-- True if the port binds this command (any case). Used by /kactl test live.
 function Binds.isBound(name)
     name = (name or ''):lower()
     for cmd in pairs(BOUND) do
@@ -1088,7 +1088,7 @@ end
 
 -- ─── Integration test runner ──────────────────────────────────────────────────
 
-local INTEGRATION_TESTS = { 'debug_cmds', 'toggle_cmds', 'camp_cmds', 'switchma', 'charm_cmds', 'switchtarget', 'recent' }
+local INTEGRATION_TESTS = { 'live' }
 
 -- Runs from the main loop (state.misc.pendingTest), not inside the /kactl bind,
 -- since the suites send /kactl commands of their own.

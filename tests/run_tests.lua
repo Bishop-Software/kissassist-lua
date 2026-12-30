@@ -6,9 +6,8 @@
 -- so the modules under test get the mock instead of the real MacroQuest mq module.
 -- After each test file the real mq is restored.
 --
--- Integration tests (tests/integration/) are listed separately and require
--- kissassist to already be running on the character. Run them individually via
--- mq_eval rather than through this runner.
+-- The live suite (tests/integration/test_live.lua) isn't run here: it needs
+-- kissassist running on the character. Run it with /kactl test live.
 
 local standalone = false
 local mq
@@ -573,6 +572,12 @@ local unitTests = {
         path         = 'tests.unit.test_kactl',
         useMock      = true,
         clearModules = { 'modules.control', 'modules.control.binds', 'modules.control.tlo' },
+    },
+    {
+        name         = 'test_commands',
+        path         = 'tests.unit.test_commands',
+        useMock      = true,
+        clearModules = { 'modules.control', 'modules.control.binds', 'modules.core.state', 'modules.roles' },
     },
     {
         name         = 'test_mac_commands',

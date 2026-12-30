@@ -340,8 +340,8 @@ function M.run(TH, MockMQ)
     end
 
     -- ── test ────────────────────────────────────────────────────────────────
-    TH.assert_true(kactl('test', 'camp_cmds'), 'test camp_cmds')
-    TH.assert_eq(state.misc.pendingTest, 'camp_cmds', 'test: queued for the main loop')
+    TH.assert_true(kactl('test', 'live'), 'test live')
+    TH.assert_eq(state.misc.pendingTest, 'live', 'test: queued for the main loop')
     TH.assert_false(kactl('test', 'nosuite'), 'test: unknown suite fails')
     TH.assert_false(kactl('test'), 'test: needs a suite')
 
