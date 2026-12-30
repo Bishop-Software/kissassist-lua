@@ -1,13 +1,13 @@
 -- modules/loot.lua — bridge to an external looter (#391).
 --
 -- The mac's corpse-walking loot (Ninjadvloot.inc) is not ported. With LootOn=1,
--- kissassist starts the looter named by [General] LootWith, pauses it while
--- fighting and resumes it after. Switching LootWith stops the old looter if
--- kissassist started it (#403). The looter itself is not changed: each one is
--- a provider in modules/loot/ (see lua_script.lua for the interface; plugin.lua
--- builds them for MQ plugins), listed in PROVIDERS below. The bridge checks the
--- looter is running before every command, so it is silent when the looter
--- isn't installed, was stopped, or exited at startup.
+-- kissassist starts the looter named by [General] LootWith and lets it loot,
+-- fights included; turning LootOn off pauses it. Switching LootWith stops the
+-- old looter if kissassist started it (#403). The looter itself is not changed:
+-- each one is a provider in modules/loot/ (see lua_script.lua for the
+-- interface; plugin.lua builds them for MQ plugins), listed in PROVIDERS below.
+-- The bridge checks the looter is running before every command, so it is silent
+-- when the looter isn't installed, was stopped, or exited at startup.
 --
 -- Loot.isInstalled and Loot.isRunning are looked up at call time so tests can
 -- stub them.
@@ -131,10 +131,10 @@ function Loot.isRunning()
     return _provider ~= nil and _provider.isRunning()
 end
 
--- The setting kissassist wants: on with LootOn and no fight, else off.
+-- The setting kissassist wants. Fights don't matter: the looters use the Advanced
+-- Loot window, so nobody walks to a corpse.
 function Loot.wanted()
-    if _state.loot.on == 1 and not _state.combat.combatStart then return 'on' end
-    return 'off'
+    return _state.loot.on == 1 and 'on' or 'off'
 end
 
 local function send(want)
@@ -142,7 +142,8 @@ local function send(want)
     if want == 'on' then _provider.resume() else _provider.pause() end
 end
 
--- Called every main-loop pass, and by fight() as soon as combat starts.
+-- Called every main-loop pass, and by Control.set as soon as LootOn changes
+-- (a fight blocks the main loop).
 function Loot.tick()
     if not _provider then return end
     local on = _state.loot.on == 1

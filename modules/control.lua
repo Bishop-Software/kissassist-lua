@@ -214,6 +214,8 @@ local function sideEffects(tbl, field, on, who, save, raw)
         else
             require('modules.healing').setXTargetHealList(_state.heal.xTarHealList)
         end
+    elseif tbl == _state.loot and field == 'on' then
+        require('modules.loot').tick()  -- now, not after the fight
     end
 end
 

@@ -37,10 +37,7 @@ local function bridgeLine(s, st)
         return YELLOW, 'Not running.'
     end
     if st.sent == 'on' then return GREEN, 'Looting.' end
-    if st.sent == 'off' then
-        if not on then return YELLOW, 'Paused: Loot is off.' end
-        return YELLOW, 'Paused for the fight.'
-    end
+    if st.sent == 'off' then return YELLOW, 'Paused: Loot is off.' end
     return YELLOW, 'Waiting for the next pass.'
 end
 
@@ -50,7 +47,7 @@ function LootUI.drawLoot()
 
     checkbox('Loot', s.loot.on == 1, function(v) set('General', 'LootOn', v) end)
     if ImGui.IsItemHovered() then
-        ImGui.SetTooltip('Start the looter, pause it while fighting and resume it after.\nOff: it is paused (not stopped).')
+        ImGui.SetTooltip('Start the looter and let it loot, fights included.\nOff: it is paused (not stopped).')
     end
 
     -- Looter picker (LootWith), switched live.

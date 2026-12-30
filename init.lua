@@ -151,7 +151,6 @@ Debuff.init(State, Utils, Cast, Heal, Cond, Combat)
 Charm.init(State, Utils, Cast, Pet, Bard, Comms)
 Merc.init(State, Utils)
 Combat.init(State, Utils, Cast, Heal, Movement, Bard, Cond, Mez, Debuff, Buffs, Comms, Merc, Charm)
-Combat.setLoot(Loot)  -- fight() pauses the looter as soon as combat starts (#391)
 Pause.init(State, Combat, Bard)
 Pause.loadSettings(Config)
 Afk.init(State, Utils, Combat, Comms, Config)
@@ -385,8 +384,8 @@ while not State.terminate do
     else
         Combat.checkForCombat(1, 'main3', 0)
     end
-    -- Phase 11: loot — the looter bridge (#391). Runs every pass, in combat and
-    -- with LootOn off too: it pauses the looter in a fight and when LootOn turns off.
+    -- Phase 11: loot — the looter bridge (#391). Runs every pass, with
+    -- LootOn off too: it pauses the looter when LootOn turns off.
     Loot.tick()
     ::pass_done::  -- soft pause skips to here
     -- Phase 12: comms (Lua addition — no .mac equivalent)
