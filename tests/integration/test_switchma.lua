@@ -11,6 +11,10 @@ local D = 250  -- ms delay after each mq.cmd() — combatReset inside switchMA n
 
 function M.run(mq, State, TH)
     TH.setSuite('test_switchma')
+    if not require('modules.control.binds').isBound('/switchma') then
+        printf('\ay  Skipped: needs KissAssist.mac Commands on (MacCommands)')
+        return
+    end
 
     local myName = mq.TLO.Me.CleanName() or ''
     local origRole = State.session.myOriginalRole or State.session.role

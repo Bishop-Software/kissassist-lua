@@ -17,7 +17,7 @@ local function fakeConfig()
     local cfg = { sets = {}, saves = 0 }
     function cfg.set(section, key, value) cfg.sets[#cfg.sets + 1] = { section, key, value } end
     function cfg.save() cfg.saves = cfg.saves + 1 end
-    function cfg.get() return nil end
+    function cfg.get(_, key) return key == 'MacCommands' and '1' or nil end
     function cfg.last() local s = cfg.sets[#cfg.sets]; return s and (s[1] .. '/' .. s[2] .. '=' .. tostring(s[3])) end
     function cfg.reset() cfg.sets = {}; cfg.saves = 0 end
     return cfg

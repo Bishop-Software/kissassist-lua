@@ -109,9 +109,17 @@ function Settings.drawControls()
             .. 'queries. kissassist-lua boxes talk over actors either way. Needs MQ2DanNet. (DanNetOn)')
     end
 
-    -- The mac's commands still work but are deprecated (#363)
+    -- The mac's commands: off unless asked for (#455), and deprecated (#363)
     ImGui.Spacing()
     ImGui.Separator()
+    checkbox('KissAssist.mac Commands', s.session.macCommands, function(v)
+        set('General', 'MacCommands', v)
+    end)
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Also accept the commands and aliases of kissassist.mac (/burn, /backoff,\n'
+            .. '/camphere, ...). Turn on for old hotkeys, groups with .mac characters, or\n'
+            .. 'other macros that send them. Takes effect after a restart. (MacCommands)')
+    end
     checkbox('Deprecated Command Notices', s.session.legacyCmdNotice, function(v)
         set('General', 'LegacyCmdNotice', v)
     end)

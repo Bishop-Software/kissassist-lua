@@ -977,7 +977,7 @@ local function onMemMySpells(_charName, p_spellSet)
             gemList = gemsFor('Spells')
         end
         if not gemList then
-            printf('\aw No Spells found in your config. Use /writespells and try again.')
+            printf('\aw No Spells found in your config. Use /kactl spells write and try again.')
             return
         end
     end
@@ -1125,9 +1125,9 @@ end
 -- ─── Registration ─────────────────────────────────────────────────────────────
 
 -- ─── The mac's commands: deprecated, each with a /kactl replacement ───────────
--- The 30 commands kissassist.mac binds stay as they are (mixed groups, MQ2Boxr
--- and the mac's aliases send them), but each prints a one-line notice, once per
--- session, naming its /kactl form. [General] LegacyCmdNotice=0 turns that off.
+-- The 30 commands kissassist.mac binds are only registered with [General]
+-- MacCommands=1 (mixed groups, other macros and the mac's aliases send them).
+-- They work as in the mac, but each prints a one-line notice, once per session, naming its /kactl form. [General] LegacyCmdNotice=0 turns that off.
 
 local _noticed = {}
 local _shown   = {}  -- every notice shown this session, '<key> -> <replacement>'
@@ -1281,17 +1281,8 @@ local function kactlDebug(words)
     return true, string.format('debug %s %s', area, on and 'on' or 'off')
 end
 
--- _comms: group messages now go out through Control (modules/control.lua);
--- the argument stays so the call in init.lua and the tests don't change.
-function Binds.register(s, b, cast, combat, config, _comms)
-    state   = s
-    _buffs  = b
-    _cast   = cast
-    _combat = combat
-    _config = config
-    state.session.legacyCmdNotice = _config.get('General', 'LegacyCmdNotice', '1') ~= '0'
-
-    -- The mac's commands (deprecated; the notice names the /kactl form)
+-- The mac's commands (deprecated; the notice names the /kactl form)
+local function registerMacCommands()
     legacy('/debug',          onDebug,        '/kactl debug <area>|all on|off|toggle [log]')
     legacy('/parse',          onParse,        '/kactl parse <expression>')
     legacy('/zoneinfo',       onZoneInfo,     '/kactl info zone')
@@ -1331,6 +1322,23 @@ function Binds.register(s, b, cast, combat, config, _comms)
         return '/addignore', '/kactl list ignore add [name]'
     end)
     legacy('/addimmune',      onAddMezImmune, '/kactl list mezimmune add')
+end
+
+-- _comms: group messages now go out through Control (modules/control.lua);
+-- the argument stays so the call in init.lua and the tests don't change.
+function Binds.register(s, b, cast, combat, config, _comms)
+    state   = s
+    _buffs  = b
+    _cast   = cast
+    _combat = combat
+    _config = config
+    state.session.legacyCmdNotice = _config.get('General', 'LegacyCmdNotice', '1') ~= '0'
+
+    -- Off by default (#455): RedGuides asks for one command per script, /kactl.
+    -- Startup only, so a change needs a restart. When off, aliases already in
+    -- MacroQuest.ini stay, since the mac uses the same ones.
+    state.session.macCommands = tostring(_config.get('General', 'MacCommands', '0')) == '1'
+    if state.session.macCommands then registerMacCommands() end
 
     -- The mac's lists in /kactl list (the burn and charmimmune lists are above).
     local function addOnly(fn, takesName)
@@ -1432,12 +1440,14 @@ function Binds.register(s, b, cast, combat, config, _comms)
     end)
     bind('/kactl', function(...) Control.command({ ... }) end)
 
-    -- The mac's /alias shortcuts (mac LoadAliases). Runs after every bind so names
-    -- the port binds are skipped: MQ won't add an alias while a command exists.
-    local boundLower = {}
-    for cmd in pairs(BOUND) do boundLower[cmd:lower()] = true end
-    local written, deleted = Aliases.sync(function(name) return boundLower[name:lower()] end)
-    Utils.debug('all', 'Aliases: %d written, %d deleted', written, deleted)
+    if state.session.macCommands then
+        -- The mac's /alias shortcuts (mac LoadAliases). Runs after every bind so names
+        -- the port binds are skipped: MQ won't add an alias while a command exists.
+        local boundLower = {}
+        for cmd in pairs(BOUND) do boundLower[cmd:lower()] = true end
+        local written, deleted = Aliases.sync(function(name) return boundLower[name:lower()] end)
+        Utils.debug('all', 'Aliases: %d written, %d deleted', written, deleted)
+    end
 end
 
 function Binds.unregister()

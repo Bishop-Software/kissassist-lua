@@ -6,7 +6,7 @@
 local M = {}
 
 local function fakeConfig()
-    return { get = function() end, set = function() end, save = function() end }
+    return { get = function(_, key) return key == 'MacCommands' and '1' or nil end, set = function() end, save = function() end }
 end
 
 local function newState()

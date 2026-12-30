@@ -29,7 +29,9 @@ function M.run(TH, MockMQ)
         movement = {},
     }
     local config = {
-        get  = function(section, key) if section == 'Spells' and key == 'Gems' then return { 'Selo' } end end,
+        get  = function(section, key)
+            if key == 'MacCommands' then return '1' end
+            if section == 'Spells' and key == 'Gems' then return { 'Selo' } end end,
         set  = function() end,
         save = function() end,
     }

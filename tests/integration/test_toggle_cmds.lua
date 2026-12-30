@@ -8,8 +8,12 @@ local M = {}
 
 local D = 250  -- ms delay after each mq.cmd() to let the deferred bind execute
 
-function M.run(mq, State, TH)
-    TH.setSuite('test_toggle_cmds')
+-- /togglevariable and /changevarint: only with MacCommands on (#455)
+local function macCommands(mq, State, TH)
+    if not require('modules.control.binds').isBound('/togglevariable') then
+        printf('\ay  Skipped: needs KissAssist.mac Commands on (MacCommands)')
+        return
+    end
 
     -- /togglevariable on a boolean, mac name (MeleeOn -> combat.meleeOn) ----------
     local origMeleeOn = State.combat.meleeOn
@@ -81,6 +85,12 @@ function M.run(mq, State, TH)
     mq.cmd('/changevarint campRadius 75') ; mq.delay(D)
     TH.assert_eq(State.movement.campRadius, 75, '/changevarint campRadius 75')
     State.movement.campRadius = origRadius
+end
+
+function M.run(mq, State, TH)
+    TH.setSuite('test_toggle_cmds')
+
+    macCommands(mq, State, TH)
 
     -- Unknown / unsupported names are refused ----------------------------------------
     for _, name in ipairs({ 'notARealVar', 'DPSMeter' }) do

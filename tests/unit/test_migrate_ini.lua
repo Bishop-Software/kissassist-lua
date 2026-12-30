@@ -12,6 +12,7 @@ local PICKLE = 'Z:/none/kissassist-lua/KissAssist_Tester_CLR.lua'
 local LUA_ONLY = {
     ['General.KissAssistVer']      = true,  -- set to the port's version
     ['General.LegacyCmdNotice']    = true,
+    ['General.MacCommands']        = true,
     ['General.AvoidOn']            = true,
     ['General.AvoidDistance']      = true,
     ['Burn.BurnOn']                = true,

@@ -35,31 +35,33 @@ function M.run(mq, State, TH)
     local Utils   = require('modules.core.utils')
 
     -- ── #317 / #324: aliases ────────────────────────────────────────────────
-    local text = readMQIni(mq)
-    TH.assert_not_nil(text, 'aliases: MacroQuest.ini readable')
-    local current = Aliases.parse(text)
-    local missing, wrong = {}, {}
-    for _, a in ipairs(Aliases.LIST) do
-        local name, target = a[1], a[2]
-        if not Binds.isBound(name) then
-            local have = current[name:lower()]
-            if not have then
-                missing[#missing + 1] = name
-            elseif have:lower() ~= target:lower() then
-                wrong[#wrong + 1] = name .. ' = ' .. have
+    if Binds.isBound('/togglevariable') then  -- MacCommands on (#455)
+        local text = readMQIni(mq)
+        TH.assert_not_nil(text, 'aliases: MacroQuest.ini readable')
+        local current = Aliases.parse(text)
+        local missing, wrong = {}, {}
+        for _, a in ipairs(Aliases.LIST) do
+            local name, target = a[1], a[2]
+            if not Binds.isBound(name) then
+                local have = current[name:lower()]
+                if not have then
+                    missing[#missing + 1] = name
+                elseif have:lower() ~= target:lower() then
+                    wrong[#wrong + 1] = name .. ' = ' .. have
+                end
             end
         end
+        TH.assert_eq(#missing, 0, 'aliases: every mac alias exists (missing: ' .. table.concat(missing, ', ') .. ')')
+        TH.assert_eq(#wrong, 0, 'aliases: every alias has the mac\'s text (' .. table.concat(wrong, '; ') .. ')')
+        local leftover = {}
+        for _, name in ipairs(Aliases.DELETES) do
+            if current[name:lower()] then leftover[#leftover + 1] = name end
+        end
+        TH.assert_eq(#leftover, 0, 'aliases: delete list is gone (left: ' .. table.concat(leftover, ', ') .. ')')
+        TH.assert_nil(current['/kthail'], 'aliases: /kthail deleted (KissTell won\'t do)')
+        TH.assert_eq(current['/ktdismount'], '/echo KTDismount', 'aliases: /ktdismount kept')
+        TH.assert_eq(current['/peton'], '/togglevariable PetOn', 'aliases: /peton is the mac alias')
     end
-    TH.assert_eq(#missing, 0, 'aliases: every mac alias exists (missing: ' .. table.concat(missing, ', ') .. ')')
-    TH.assert_eq(#wrong, 0, 'aliases: every alias has the mac\'s text (' .. table.concat(wrong, '; ') .. ')')
-    local leftover = {}
-    for _, name in ipairs(Aliases.DELETES) do
-        if current[name:lower()] then leftover[#leftover + 1] = name end
-    end
-    TH.assert_eq(#leftover, 0, 'aliases: delete list is gone (left: ' .. table.concat(leftover, ', ') .. ')')
-    TH.assert_nil(current['/kthail'], 'aliases: /kthail deleted (KissTell won\'t do)')
-    TH.assert_eq(current['/ktdismount'], '/echo KTDismount', 'aliases: /ktdismount kept')
-    TH.assert_eq(current['/peton'], '/togglevariable PetOn', 'aliases: /peton is the mac alias')
 
     -- ── #319: window title ──────────────────────────────────────────────────
     local wt = State.misc.winTitleText
