@@ -233,7 +233,7 @@ function M.run(TH, MockMQ)
     end
 
     -- Stubs for the modules the side effects and SPECIAL settings call.
-    local stubNames = { 'modules.movement', 'modules.healing', 'modules.pull', 'modules.combat.settings' }
+    local stubNames = { 'modules.movement', 'modules.healing', 'modules.pull', 'modules.combat.settings', 'modules.loot' }
     local savedStubs = {}
     for _, n in ipairs(stubNames) do savedStubs[n] = package.loaded[n] end
     local calls = {}
@@ -243,6 +243,7 @@ function M.run(TH, MockMQ)
         setPullLevel = function(v) state.pull.levelSetting = v; calls.level = v end,
         setPullPause = function(v) state.pull.pauseSetting = v; calls.pause = v end,
     }
+    package.loaded['modules.loot'] = { tick = function() calls.loot = state.loot.on end }
     local meleeLoaded = true
     package.loaded['modules.combat.settings'] = {
         setMQ2Melee = function(st, on)
@@ -271,6 +272,12 @@ function M.run(TH, MockMQ)
     -- XTarHealList: the slot list is applied
     Control.set('XTarHealList', '5|6', { text = true })
     TH.assert_eq(calls.xtar, '5|6', 'XTarHealList applied (setXTargetHealList)')
+
+    -- LootOn: the looter is told at once (a fight blocks the main loop)
+    Control.set('LootOn', true)
+    TH.assert_eq(calls.loot, 1, 'LootOn on: looter bridge run with the new value')
+    Control.set('LootOn', false)
+    TH.assert_eq(calls.loot, 0, 'LootOn off: looter bridge run with the new value')
 
     -- AutoHide: saving drops the old [General] key
     cfg.reset()
