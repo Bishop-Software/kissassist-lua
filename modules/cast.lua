@@ -1438,6 +1438,8 @@ local function mashButtons()
                 if condNo > 0 and not _cond.eval(condNo) then goto next_mash end
             end
         end
+        name = Config.expandName(name)
+        if name == '' then goto next_mash end
         -- Bard: never issue raw /useitem|/alt act|/disc|/doability here — a song is
         -- almost always mid-cast, so the client rejects them with "You can't use that
         -- command while casting" every tick. Route through castWhat, which queues
@@ -1913,6 +1915,7 @@ function Cast.doBurn()
 
         local spellName, targetType, condNo = Config.parseBurnEntry(entry)
 
+        spellName = Config.expandName(spellName)
         if spellName:lower() == 'null' or spellName == '' then goto next_burn end
 
         -- Resolve target ID (mac:11799-11812); Mob, abort, and anything else → current target

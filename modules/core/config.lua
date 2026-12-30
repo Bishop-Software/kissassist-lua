@@ -768,6 +768,14 @@ function Config.parseBurnEntry(raw)
     return parts[1] or '', target, condNo
 end
 
+-- An entry's ability name with ${...} looked up, e.g. ${InvSlot[Chest].Item.Name} for the
+-- worn item: the mac does this by itself. '' when it comes out as NULL (an empty slot).
+function Config.expandName(name)
+    if not name:find('${', 1, true) then return name end
+    name = mq.parse(name)
+    return name == 'NULL' and '' or name
+end
+
 -- Read a value from the loaded config. Returns default if section/key absent.
 -- All values are stored as strings (matching INI); callers convert types as needed.
 function Config.get(section, key, default)
@@ -949,15 +957,11 @@ local function entryAbility(section, raw)
 end
 
 -- Can this character use the entry's ability? A ${...} name is looked up first, but only
--- where the entry's code does the same (buffs.lua, combatCast, castWeave); elsewhere it
--- would never cast, so it stays an error.
-local function entryUsable(section, raw, name)
-    if name:find('${', 1, true) then
-        local expands = section == 'Buffs'
-            or (section == 'DPS' and not raw:find('|mash', 1, true) and not raw:find('|ambush', 1, true))
-        if expands then name = mq.parse(name) end
-    end
-    return canUse(name)
+-- where the entry's code does the same; elsewhere it would never cast, so it stays an error.
+local EXPANDS = { Buffs = true, DPS = true, Burn = true, AE = true }
+local function entryUsable(section, name)
+    if EXPANDS[section] then name = Config.expandName(name) end
+    return name ~= '' and canUse(name)
 end
 
 -- Items the [Buffs] summon entries make: not spells to look up.
@@ -985,7 +989,7 @@ function Config.missingAbilities(cfg, sections)
         for _, scan in ipairs(section == 'Pet' and { 'Pet', 'PetBuffs' } or SCAN[section] and { section } or {}) do
             for _, kv in ipairs(scanEntries(scan, summoned, get)) do
                 local name = entryAbility(scan, kv[2])
-                if name and not entryUsable(scan, kv[2], name) then out[#out + 1] = { kv[1], name } end
+                if name and not entryUsable(scan, name) then out[#out + 1] = { kv[1], name } end
             end
         end
     end
@@ -1017,7 +1021,7 @@ function Config.scanIni(sections)
             local name, empty = entryAbility(section, kv[2])
             if not empty then entries = entries + 1 end
             if not name then goto continue end
-            if not entryUsable(section, kv[2], name) then
+            if not entryUsable(section, name) then
                 printf('\ar...ERROR: %s=%s unable to find as a AA, Combat Ability, Item, Skill, or Spell', key, name)
                 errors = errors + 1
             end
