@@ -727,6 +727,12 @@ local unitTests = {
         clearModules = {},
     },
     {
+        name         = 'test_reload',
+        path         = 'tests.unit.test_reload',
+        useMock      = true,
+        clearModules = {},
+    },
+    {
         name         = 'test_module_paths',
         path         = 'tests.unit.test_module_paths',
         clearModules = {},

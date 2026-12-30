@@ -112,7 +112,7 @@ function Movement.loadSettings()
     -- (mac:14560, 3680). The value becomes chaseOnValue, which doWeChase checks.
     local chaseVal = tonumber(Config.get('General', 'ChaseAssist', '0')) or 0
     _state.session.chaseAssist       = chaseVal > 0
-    if chaseVal > 0 then _state.movement.chaseOnValue = chaseVal end
+    _state.movement.chaseOnValue     = chaseVal > 0 and chaseVal or 1
     _state.movement.chaseDistance    = tonumber(Config.get('General', 'ChaseDistance',    '25')) or 25
     -- The mac chases the main assist by default (mac:346); WhoToChase overrides it.
     local whoToChase = Config.get('General', 'WhoToChase', '') or ''

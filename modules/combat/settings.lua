@@ -243,6 +243,7 @@ function Settings.load(state, utils)
     -- SpawnMaster mode: use Alert[5] instead of Spawn.Named for named-mob detection.
     -- loadSpawnMaster fills the list and turns useSpawnMaster on.
     _state.session.spawnMasterWanted = Config.get('General', 'UseSpawnMaster', '0') == '1'
+    _state.session.useSpawnMaster    = false
     Settings.loadSpawnMaster(_state)
 
     -- GroupEscape: WIZ/DRU only — auto-evac group when MA dies mid-combat (mac:14611).

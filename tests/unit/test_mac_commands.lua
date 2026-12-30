@@ -12,6 +12,7 @@ function M.run(TH, MockMQ)
         bind    = MockMQ.bind,
     }
 
+    local configured
     local function start(value)
         MockMQ.reset()
         local bound, syncs = {}, 0
@@ -31,6 +32,7 @@ function M.run(TH, MockMQ)
             end,
             set = function() end, save = function() end,
         }
+        configured = config
         require('modules.control').init(state, config, nil)
         require('modules.control.binds').register(state, {}, {}, {}, config, nil)
         local count = 0
@@ -53,6 +55,24 @@ function M.run(TH, MockMQ)
     TH.assert_eq(count, 31, 'on: the 30 mac commands and /kactl')
     TH.assert_eq(syncs, 1, 'on: aliases synced once')
     TH.assert_true(state.session.macCommands, 'on: state says on')
+
+    -- A config reload (#470) adds and removes them
+    MockMQ.unbind = function(cmd) bound[cmd] = nil end
+    local function left() local n = 0; for _ in pairs(bound) do n = n + 1 end; return n end
+    local Binds, setting = require('modules.control.binds'), '1'
+    configured.get = function(_, key, default) return key == 'MacCommands' and setting or default end
+    Binds.loadSettings()
+    TH.assert_eq(left(), 31, 'reload, still on: nothing changes')
+    setting = '0'
+    Binds.loadSettings()
+    TH.assert_eq(left(), 1, 'reload, off: only /kactl is left')
+    TH.assert_not_nil(bound['/kactl'], 'reload, off: /kactl still works')
+    TH.assert_false(Binds.isBound('/burn'), 'reload, off: /burn is gone')
+    TH.assert_false(state.session.macCommands, 'reload, off: state says off')
+    setting = '1'
+    Binds.loadSettings()
+    TH.assert_eq(left(), 31, 'reload, on again: all back')
+    MockMQ.unbind = nil
 
     MockMQ.bind = saved.bind
     package.loaded['modules.control.aliases'] = saved.aliases
