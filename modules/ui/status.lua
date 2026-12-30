@@ -107,7 +107,7 @@ function Status.drawStatus()
     local isPuller = ({ puller=true, pullertank=true, pullerpettank=true,
                         hunter=true, hunterpettank=true })[s.session.role or '']
     if isPuller and (mv.campX or 0) == 0 and (mv.campY or 0) == 0 then
-        ImGui.TextColored(1.0, 0.2, 0.2, 1.0, 'No Camp Set — click Camp Here')
+        ImGui.TextColored(1.0, 0.2, 0.2, 1.0, 'No Camp Set - click Camp Here')
     else
         local rtc = mv.returnToCamp and '  [RTC]' or ''
         ImGui.Text(string.format('Camp: (%.0f, %.0f, %.0f)', mv.campY or 0, mv.campX or 0, mv.campZ or 0))

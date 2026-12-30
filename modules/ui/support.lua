@@ -196,7 +196,7 @@ function SupportUI.drawMerc()
 
     local assistID   = tonumber(s.merc.assisting) or 0
     local assistName = assistID > 0 and (mq.TLO.Spawn(assistID).CleanName() or '') or ''
-    ImGui.Text('Assist: ' .. (assistName ~= '' and assistName or '—'))
+    ImGui.Text('Assist: ' .. (assistName ~= '' and assistName or '-'))
 end
 
 function SupportUI.init(state)

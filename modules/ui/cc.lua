@@ -88,7 +88,7 @@ function CC.drawCC()
                     setText('Mez', 'MezDebuffSpell', debuffSpell)
                 end
                 ImGui.TableSetColumnIndex(1)
-                ImGui.TextDisabled('—')
+                ImGui.TextDisabled('-')
                 ImGui.TableSetColumnIndex(2)
                 ImGui.Text('Debuff Spell')
 

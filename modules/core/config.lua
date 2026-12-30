@@ -116,13 +116,13 @@ local function migrateBardMedley(readFn, cfg)
     local mqIniPath, mqIniFile = Config.findMQCharIni()
 
     if not mqIniPath then
-        printf('\ayKissAssist: \awCould not find MQ2 character config for %s — add [MQ2Medley-ooc] and [MQ2Medley-melee] manually.', Helpers.ownName(mq.TLO.Me.CleanName()))
+        printf('\ayKissAssist: \awCould not find MQ2 character config for %s - add [MQ2Medley-ooc] and [MQ2Medley-melee] manually.', Helpers.ownName(mq.TLO.Me.CleanName()))
     else
         local function writeMedleySection(setName, songs)
             if #songs == 0 then return end
             -- Skip if section already populated.
             if mq.TLO.Ini(mqIniFile, 'MQ2Medley-' .. setName, 'song1')() ~= nil then
-                printf('\ayKissAssist: [MQ2Medley-%s] already exists in %s — skipping', setName, mqIniFile)
+                printf('\ayKissAssist: [MQ2Medley-%s] already exists in %s - skipping', setName, mqIniFile)
                 return
             end
             local f = io.open(mqIniPath, 'a')
@@ -550,7 +550,7 @@ function Config.migrateIni(state)
             printf('\agKissAssist: \awLoaded config from \at%s', pickleName)
             return cfg
         end
-        printf('\arKissAssist: \awPickle found but failed to load — re-migrating from INI.')
+        printf('\arKissAssist: \awPickle found but failed to load - re-migrating from INI.')
     end
 
     -- 2. Check INI exists via TLO (handles path resolution automatically).
@@ -561,7 +561,7 @@ function Config.migrateIni(state)
         os.execute(string.format('if not exist "%s" mkdir "%s"', dir, dir))
         _picklePath = picklePath
         mq.pickle(picklePath, cfg)
-        printf('\agKissAssist: \awNo INI found — created starter config at \at%s', pickleName)
+        printf('\agKissAssist: \awNo INI found - created starter config at \at%s', pickleName)
         printf('\awEdit %s to configure spells, heals, and buffs for this character.', pickleName)
         return cfg
     end
@@ -588,7 +588,7 @@ function Config.migrateIni(state)
     if renamed then
         printf('\agKissAssist: \awMigration complete. Backup: \at%s.bak', iniFile)
     else
-        printf('\ayKissAssist: \awPickle written to \at%s\aw — could not rename INI (may be in a different path). Rename \at%s\aw to \at%s.bak\aw manually to avoid re-migration.', pickleName, iniFile, iniFile)
+        printf('\ayKissAssist: \awPickle written to \at%s\aw - could not rename INI (may be in a different path). Rename \at%s\aw to \at%s.bak\aw manually to avoid re-migration.', pickleName, iniFile, iniFile)
     end
 
     return cfg

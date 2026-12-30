@@ -127,7 +127,7 @@ function BardUI.drawBard()
     local Medley   = mq.TLO.Medley
     local bard     = _state.bard
     local active    = Medley and (Medley.Active() or false) or false
-    local activeSet = Medley and (Medley.Medley() or '—') or '—'
+    local activeSet = Medley and (Medley.Medley() or '-') or '-'
 
     ImGui.Text(string.format('Active set: %s  (%s)', activeSet, active and 'playing' or 'stopped'))
     ImGui.Separator()
@@ -166,7 +166,7 @@ function BardUI.drawBard()
     ImGui.Spacing()
 
     if not bard.mqIniPath then
-        ImGui.TextColored(1, 1, 0, 1, 'MQ2 char INI not found — song set editor unavailable.')
+        ImGui.TextColored(1, 1, 0, 1, 'MQ2 char INI not found - song set editor unavailable.')
         ImGui.TextDisabled('Expected ServerName_CharName.ini in MQ2 config directory.')
         return
     end

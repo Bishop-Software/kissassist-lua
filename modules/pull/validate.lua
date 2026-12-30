@@ -147,7 +147,7 @@ function Validate.pullValidate(mobID, flag)
     if pctHp <= 99 and mobDist >= meleeDst then
         -- Server-lag double-check: target the mob and re-read HP.
         if flag > 0 and mobDist <= 360 and (mq.TLO.Target.ID() or 0) ~= mobID then
-            printf('\awMob not at 100%%%% HP — checking server lag: %s (%d%%)', name, pctHp)
+            printf('\awMob not at 100%%%% HP - checking server lag: %s (%d%%)', name, pctHp)
             mq.cmd('/target id ' .. mobID)
             mq.delay(1000, function()
                 return (mq.TLO.Target.ID() or 0) == mobID
@@ -167,7 +167,7 @@ function Validate.pullValidate(mobID, flag)
         local xBusy    = xSlot > 0 and (mq.TLO.Me.XTarget(xSlot).ID() or 0) > 0
         local campBusy = _state.combat.mobCount > 0 and xBusy
         if flag == 0 or campBusy then
-            _utils.debug('pull', 'pullValidate: %s is Named — mobs in camp or not ready', name)
+            _utils.debug('pull', 'pullValidate: %s is Named - mobs in camp or not ready', name)
             return false
         end
     end
