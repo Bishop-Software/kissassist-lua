@@ -35,4 +35,3 @@ jobs:
           files: kissassist-lua-${{ steps.info.outputs.version }}.zip
           fail_on_unmatched_files: true
           body_path: release-notes.md
-          generate_release_notes: true # the list of pull requests, after the notes
