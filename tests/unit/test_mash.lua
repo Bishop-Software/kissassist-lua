@@ -55,6 +55,8 @@ function M.run(TH, MockMQ)
             }
         end)
 
+        for expr, v in pairs(env.vars or {}) do MockMQ.set('parse:' .. expr, v) end
+
         state.arrays.mashArray = entries
         local sent, realCmd, realCmdf = {}, mq.cmd, mq.cmdf
         local function note(c) if c:find('/disc', 1, true) or c:find('/alt act', 1, true) then sent[#sent + 1] = c end end
@@ -95,6 +97,11 @@ function M.run(TH, MockMQ)
 
     sent = mash({ 'Grisly Blade|99' }, { ready = bothReady, build = 4 })
     TH.assert_eq(sent[1], '/squelch /disc "Grisly Blade Rk. II"', 'emu: /disc by the ranked name')
+
+    -- a ${...} name is looked up; an empty slot (NULL) doesn't hold up the entries after it
+    sent = mash({ '${InvSlot[Charm].Item.Name}|99', '${InvSlot[Chest].Item.Name}|99' },
+        { ready = bothReady, vars = { ['${InvSlot[Charm].Item.Name}'] = 'NULL', ['${InvSlot[Chest].Item.Name}'] = 'Grisly Blade' } })
+    TH.assert_eq(sent[1], '/squelch /disc 7302', '${...} name looked up, one that is NULL skipped')
 end
 
 return M

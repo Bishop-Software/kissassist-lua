@@ -50,6 +50,8 @@ local function beforeAttack(_tarID, condCheck)
                 if condNo > 0 and not _cond.eval(condNo) then goto next_before end
             end
         end
+        name = Config.expandName(name)
+        if name == '' then goto next_before end
 
         -- Item
         local item = mq.TLO.FindItem('=' .. name)
@@ -325,7 +327,7 @@ local function aeCheck()
 
         local parts = {}
         for p in (raw .. '|'):gmatch('([^|]*)|') do parts[#parts + 1] = p end
-        local spell    = parts[1] or ''
+        local spell    = Config.expandName(parts[1] or '')
         local mobCount = tonumber(parts[2]) or 1
         local tgt      = (parts[3] or 'Mob'):upper()
 
