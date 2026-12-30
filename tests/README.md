@@ -90,6 +90,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_named_burn.lua` | Each named gets its own burn: combat reset clears the flag set by the last one |
 | `unit/test_abilities.lua` | Which mobs start a named burn (`BurnAllNamed` 1 / 2, the burn list, UseSpawnMaster), the druid / wizard group escape, rogue auto-hide, and the AE list: its check for mobs that aren't on XTarget, and going on to the next entry when one can't be cast |
 | `unit/test_aliases.lua` | Tests Aliases.parse and Aliases.sync (mac LoadAliases, mac:16565-16645) |
+| `unit/test_bard_burn.lua` | A burn plays the burn set until the fight ends or the burn is turned off, and its AAs stay queued (#438) |
 | `unit/test_bard_med.lua` | A bard meds: med songs, or no songs and sit |
 | `unit/test_bard_mez.lua` | A bard's mez is cast directly, not queued through MQ2Medley |
 | `unit/test_bard_pause_medley.lua` | Bard.pauseMedley sends /stopsong once and then waits for the cast to clear (mac:3048-3052 CastBardCheck) |
