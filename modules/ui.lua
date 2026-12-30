@@ -21,6 +21,7 @@ local CC       = require('modules.ui.cc')
 local Settings = require('modules.ui.settings')
 local BardUI   = require('modules.ui.bard')
 local ImportUI = require('modules.ui.import')
+local InfoUI   = require('modules.ui.info')
 
 local UI = {}
 local _state
@@ -185,6 +186,10 @@ local function draw()
                         ImportUI.drawImport()
                         ImGui.EndTabItem()
                     end
+                    if ImGui.BeginTabItem('Info') then
+                        InfoUI.drawInfo()
+                        ImGui.EndTabItem()
+                    end
                     ImGui.EndTabBar()
                 end
                 ImGui.EndTabItem()
@@ -224,6 +229,7 @@ function UI.init(state)
     CC.init(state)
     Settings.init(state)
     BardUI.init(state)
+    InfoUI.init(state)
 
     _state.ui.miniMode = Config.get('UI', 'MiniMode', '0') == '1'
     mq.imgui.init('KissAssist Lua', draw)

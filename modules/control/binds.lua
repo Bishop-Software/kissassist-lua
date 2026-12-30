@@ -4,6 +4,7 @@ local Utils   = require('modules.core.utils')
 local Aliases = require('modules.control.aliases')
 local Control = require('modules.control')
 local Recorder = require('modules.core.recorder')
+local Info    = require('modules.control.info')
 
 local Binds = {}
 
@@ -852,36 +853,8 @@ end
 
 -- ─── Info display ─────────────────────────────────────────────────────────────
 
-local function onZoneInfo()
-    printf('-------------------------------------------------------------------------')
-    printf('%s - (%s)', mq.TLO.Zone.Name() or '', mq.TLO.Zone.ShortName() or '')
-    printf('-------------------------------------------------------------------------')
-    printf('MobsToPullRaw:   %s', state.pull.mobsToPullRaw)
-    printf('MobsToPullFirst: %s', state.pull.mobsToPullFirst)
-    printf('MobsToPull:      %s', state.pull.mobsToPull)
-    printf('Pull Ranking:    %s', state.pull.ranking and 'on' or 'off')
-    printf('MobsToBurn:      %s', state.combat.burnListRaw or 'null')
-    printf('-------------------------------------------------------------------------')
-end
-
-local function onAggroInfo()
-    printf('-------------------------------------------------------------------------')
-    printf('XTarget Entry Information:')
-    printf('    Index(s): %d : %d', state.combat.xTSlot, state.combat.xTSlot2)
-    local xt = mq.TLO.Me.XTarget(state.combat.xTSlot)
-    if xt and xt.ID() and xt.ID() > 0 then
-        printf('    Target Info: %d - %s', xt.ID(), xt.Name())
-    else
-        printf('    No Target Info. XTarget entry %d is empty.', state.combat.xTSlot)
-    end
-    printf('-------------------------------------------------------------------------')
-    printf('Main Assist and Group Information:')
-    printf('    I am MA: %s  MA: %s  My ID: %d',
-        tostring(state.session.iAmMA), state.session.mainAssist, mq.TLO.Me.ID())
-    printf('    Group MA ID: %s  My Target ID: %d',
-        tostring(mq.TLO.Group.MainAssist.ID()), state.combat.myTargetID)
-    printf('-------------------------------------------------------------------------')
-end
+local function onZoneInfo()  Info.print('Zone', Info.zone(state)) end
+local function onAggroInfo() Info.print('Aggro and XTarget', Info.aggro(state)) end
 
 -- ─── Misc / admin ─────────────────────────────────────────────────────────────
 
@@ -902,24 +875,7 @@ end
 -- /kisscheck [sections]: config summary, then the mac's INI spell-name check
 -- (Bind_KissCheck -> ScanIni, mac:11464). Sections default to all.
 local function onKissCheck(...)
-    printf('----------- KissAssist Config Check -----------')
-    printf('Role: \at%-12s\aw  MA: \at%-20s\aw  AssistAt: \at%d%%',
-        state.session.role, state.session.mainAssist, state.session.assistAt)
-    printf('IAmMA: \at%-5s\aw  IAmBard: \at%s',
-        tostring(state.session.iAmMA), tostring(state.session.iAmABard))
-    printf('HealsOn: \at%-2s\aw  CuresOn: \at%-2s\aw  BuffsOn: \at%s',
-        tostring(state.heal.healsOn), tostring(state.heal.curesOn), tostring(state.buffs.buffsOn))
-    printf('DPSOn:   \at%-5s\aw  MeleeOn: \at%s',
-        state.combat.dpsOn and (state.combat.dpsOnOoc and '2' or '1') or '0',
-        tostring(state.combat.meleeOn))
-    printf('PetOn:   \at%-5s\aw  LootOn:  \at%s',
-        tostring(state.pet.on), tostring(state.loot.on))
-    printf('Camp: \at%.1f, %.1f\aw  ReturnToCamp: \at%s',
-        state.movement.campY, state.movement.campX, tostring(state.movement.returnToCamp))
-    printf('Chase: \at%-5s\aw  ChaseTarget: \at%s',
-        tostring(state.session.chaseAssist), state.movement.whoToChase)
-    printf('INI: \at%s', state.session.iniFileName)
-    printf('-----------------------------------------------')
+    Info.print('KissAssist Config Check', Info.config(state))
     _config.scanIni(table.concat({ ... }, '|'))
 end
 
