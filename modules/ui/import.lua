@@ -117,9 +117,9 @@ local function drawUndo(view)
         if ImGui.Button('Undo Last Import') then _confirmUndo = true end
         return
     end
-    ImGui.TextWrapped('Put the config from before the last import back and restart KissAssist? '
+    ImGui.TextWrapped('Put the config from before the last import back? '
         .. 'Settings changed since then are lost.')
-    if ImGui.Button('Undo and Restart') then
+    if ImGui.Button('Undo Now') then
         _confirmUndo = false
         Control.defer('import', { 'undo' })
     end
@@ -134,7 +134,7 @@ function Import.drawImport()
         Control.defer('import', { 'list', 'quiet' })
     end
     ImGui.TextWrapped('Copy another character\'s settings into this one, by section. '
-        .. 'The current config is backed up, then KissAssist restarts.')
+        .. 'The current config is backed up, then the new settings load right away.')
     if not view.sources then
         ImGui.Text('Looking for configs...')
         return
@@ -152,7 +152,7 @@ function Import.drawImport()
         end
         local why = Import.blocked(view, words, _force)
         if why then ImGui.BeginDisabled() end
-        if ImGui.Button('Import and Restart') then
+        if ImGui.Button('Import Now') then
             Control.defer('import', Import.words(_id, _ticks, _force and 'force' or nil))
         end
         if why then

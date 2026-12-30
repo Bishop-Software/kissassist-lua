@@ -50,6 +50,8 @@ local function load(s)
     for _, step in ipairs(Reload.STEPS) do require(step[1])[step[2]](step[3]) end
     Cast.rememberMiscGems(gem, gemLW)
     clearRowTimers(s)
+    require('modules.ui.healing').clearText()
+    require('modules.ui.pull').clearText()
     s.pull.mapSet = false  -- draw the map circles again: the radii may differ
     local with = Config.get('General', 'LootWith', 'lootly')
     if not Loot.setProvider(with) then
@@ -67,7 +69,7 @@ local function load(s)
 end
 
 -- Returns true, or false and the error. After an error the settings are part old, part
--- new: the caller has to load a good config again.
+-- new: the caller (configio.lua) loads the old config again.
 function Reload.run(s)
     local mv, ses = s.movement, s.session
     local camp, chase, who, mode, hold = mv.returnToCamp, ses.chaseAssist, mv.whoToChase, mv.chaseOnValue, s.pull.hold

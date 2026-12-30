@@ -240,6 +240,9 @@ function PullUI.drawPull()
     drawNoPullAreas(s)
 end
 
+-- After a config reload: the text boxes show the new values.
+function PullUI.clearText() _levelBuf, _pauseBuf, _locBuf = nil, nil, {} end
+
 function PullUI.init(state)
     _state = state
 end

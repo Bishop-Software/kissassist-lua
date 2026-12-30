@@ -1,14 +1,15 @@
 -- configio.lua — copy another character's setup into this character's config (#198):
 -- /kactl import list | undo | <name> [preview] [sections] [force].
 --
--- Whole sections are copied. The new config is written to this character's file only;
--- the running session keeps its own settings until the restart that follows, and can't
--- save over the file in between. A source file is never changed.
+-- Whole sections are copied, into this character's file only; a source file is never
+-- changed. The command checks and queues an import; the main loop runs it between passes
+-- (ConfigIO.runPending) and loads it into the running session (modules/core/reload.lua).
 local mq = require('mq')
 
 local ConfigIO = {}
 
 local _state, _config
+local _pending  -- the import the main loop runs next: { undo } or { source, sections, force }
 
 -- What the last /kactl import looked up, for the Import tab: sources and canUndo from
 -- list; key (what was asked), plan and error from a preview or import.
@@ -240,34 +241,26 @@ function ConfigIO.copyFile(from, to)
     return ok and true or false, err3
 end
 
--- Stop kissassist and start it again with the arguments it was started with (init.lua
--- hands them to restart.lua once everything has shut down).
-local function restart()
-    _state.misc.restart = true
-    _state.terminate = true
-end
-
 local function busy()
     if (mq.TLO.Me.CombatState() or '') == 'COMBAT' or (mq.TLO.SpawnCount('xtarhater')() or 0) > 0 then
         return 'not in a fight'
     end
     if not _config.path() then return 'no config file to write to' end
-    if _state.misc.restart then return 'already restarting' end
+    if _pending then return 'an import is already waiting' end
 end
 
--- Back up this character's config, write the planned one and restart.
-function ConfigIO.apply(plan)
-    local why = busy()
-    if why then return false, why end
-    _config.save()  -- the backup has what this session changed
-    local ok, err = ConfigIO.copyFile(_config.path(), backupPath())
-    if not ok then return false, 'no backup, nothing imported: ' .. tostring(err) end
-    _config.replaceFile(function(path)
-        mq.pickle(path, plan.cfg)
-        return true
-    end)
-    restart()
-    return true
+-- Entries refer to conditions by number: refused unless they come together, or by force.
+local function conflicting(plan, force)
+    if #plan.conflicts == 0 or force then return nil end
+    return 'conditions and the entries that use them must be imported together'
+        .. ' (add KConditions or the sections above, or force)'
+end
+
+-- Make cfg the running config: in memory, in the file and in the session.
+local function load(cfg)
+    local ok, err = pcall(_config.use, cfg)
+    if not ok then return false, err end
+    return require('modules.core.reload').run(_state)
 end
 
 function ConfigIO.canUndo()
@@ -276,15 +269,62 @@ function ConfigIO.canUndo()
     return bak and true or false
 end
 
--- Put the config from before the last import back and restart.
-function ConfigIO.undo()
-    local why = busy()
-    if why then return false, why end
-    if not ConfigIO.canUndo() then return false, 'no import to undo' end
-    local ok, err = _config.replaceFile(function(path) return ConfigIO.copyFile(backupPath(), path) end)
-    if not ok then return false, 'could not restore the backup: ' .. tostring(err) end
-    os.remove(backupPath())  -- undone: a second undo would drop later changes
-    restart()
+-- The config a queued job puts in place, after backing up the current one. The source is
+-- read again: settings may have changed since the command. nil, reason when it can't.
+local function prepare(job)
+    if job.undo then
+        local cfg = _config.readBackup(backupPath())
+        if not cfg then return nil, 'could not read the backup' end
+        return cfg
+    end
+    local plan, why = ConfigIO.plan(job.source, job.sections)
+    why = why or conflicting(plan, job.force)
+    if why then return nil, why end
+    _config.save()  -- the backup has what this session changed
+    local ok, err = ConfigIO.copyFile(_config.path(), backupPath())
+    if not ok then return nil, 'no backup, nothing imported: ' .. tostring(err) end
+    return plan.cfg, nil, plan
+end
+
+-- Run the queued import or undo. Called once per main-loop pass: loading waits and sends
+-- commands, which a bind or an ImGui frame can't. Returns true when it went in.
+function ConfigIO.runPending()
+    local job = _pending
+    if not job then return end
+    _pending = nil
+    local function fail(why)
+        printf('\arImport: \aw%s', why)
+        ConfigIO.view.canUndo = ConfigIO.canUndo()
+        return false
+    end
+    local why = busy()  -- a fight may have started since the command
+    if why then return fail(why) end
+    local old = _config.current()
+    local cfg, bad, plan = prepare(job)
+    if not cfg then return fail(bad) end
+
+    local ok, err = load(cfg)
+    if not ok then
+        printf('\arImport: \awan error while loading the settings: %s', tostring(err))
+        local back, err2 = load(old)
+        if not back then
+            return fail('your old settings could not be loaded either; restart KissAssist: ' .. tostring(err2))
+        end
+        if not job.undo then os.remove(backupPath()) end  -- nothing to undo
+        return fail('nothing changed, your old settings are back')
+    end
+
+    if job.undo then os.remove(backupPath()) end  -- a second undo would drop later changes
+    ConfigIO.view.canUndo = ConfigIO.canUndo()
+    _config.scanIni('all')
+    if job.undo then
+        printf('\agImport: \awthe config from before the import is back')
+    else
+        printf('\agImport: \awimported from %s (/kactl import undo puts the old config back)', job.source.name)
+        for _, s in ipairs(plan.sections) do
+            if s == 'StartupCommands' then printf('\awStartupCommands run at the next start.') end
+        end
+    end
     return true
 end
 
@@ -331,8 +371,10 @@ function ConfigIO.run(words, quiet)
     if first == 'list' or first == 'undo' then
         if #words > 1 then return false, first .. ' takes no arguments' end
         if first == 'undo' then
-            local ok, err = ConfigIO.undo()
-            return ok, ok and 'config from before the import is back, restarting' or err
+            local why = busy() or not ConfigIO.canUndo() and 'no import to undo'
+            if why then return false, why end
+            _pending = { undo = true }
+            return true, 'putting the old config back'
         end
         local sources = ConfigIO.sources()
         ConfigIO.view.sources, ConfigIO.view.canUndo = sources, ConfigIO.canUndo()
@@ -362,13 +404,10 @@ function ConfigIO.run(words, quiet)
     view.plan = plan
     if not quiet then show(plan) end
     if preview then return true, 'preview only, nothing changed' end
-    if #plan.conflicts > 0 and not force then
-        return false, 'conditions and the entries that use them must be imported together'
-            .. ' (add KConditions or the sections above, or force)'
-    end
-    local ok, failed = ConfigIO.apply(plan)
-    if not ok then return false, failed end
-    return true, 'imported, restarting (/kactl import undo puts the old config back)'
+    local no = conflicting(plan, force) or busy()
+    if no then return false, no end
+    _pending = { source = source, sections = sections, force = force }
+    return true, 'loading the settings'
 end
 
 -- The /lua run command that starts kissassist again, for restart.lua. Pure.

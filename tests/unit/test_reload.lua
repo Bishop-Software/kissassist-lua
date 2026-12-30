@@ -252,6 +252,30 @@ function M.run(TH)
         reload(s, function() return { Pull = { PullArcWidth = '60' } } end)
         TH.assert_true(s.pull.lSide ~= left, 'another arc width: aimed where the character faces')
 
+        -- ── typed as commands (#470): import, then undo ──────────────────────
+        s = start(CONFIGS.default, 'assist')
+        local ConfigIO = require('modules.core.configio')
+        local pull, healing = require('modules.ui.pull'), require('modules.ui.healing')
+        local cleared, backup = 0, nil
+        pull.clearText    = function() cleared = cleared + 1 end
+        healing.clearText = function() cleared = cleared + 1 end
+        Config.path = function() return 'mine.lua' end
+        Config.readSource = function() return CONFIGS.changed() end
+        Config.readBackup = function() return backup end
+        ConfigIO.sources = function() return { { name = 'Bob', class = 'SHD', id = 'Bob_SHD', kind = 'pickle', path = 'theirs', file = 'f' } } end
+        ConfigIO.copyFile = function() backup = CONFIGS.default(); return true end
+        ConfigIO.canUndo = function() return backup ~= nil end
+        s.movement.campX, s.session.chaseAssist = 111, true
+        TH.assert_true(require('modules.control').command({ 'import', 'bob' }), 'import typed: accepted')
+        TH.assert_eq(s.combat.assistAt, 95, 'import typed: not loaded inside the command')
+        TH.assert_true(ConfigIO.runPending(), 'import: loaded on the next pass')
+        TH.assert_eq(s.combat.assistAt, 102, 'import: the session has the new AssistAt')
+        TH.assert_true(s.session.chaseAssist and s.movement.campX == 111, 'import: chase and camp kept')
+        TH.assert_eq(cleared, 2, 'import: the window drops the text it was editing')
+        TH.assert_true(require('modules.control').command({ 'import', 'undo' }), 'undo typed: accepted')
+        TH.assert_true(ConfigIO.runPending(), 'undo: loaded on the next pass')
+        TH.assert_eq(s.combat.assistAt, 95, 'undo: the old AssistAt is back')
+
         -- ── a loader fails ───────────────────────────────────────────────────
         s = start(CONFIGS.default, 'assist')
         s.movement.returnToCamp = true

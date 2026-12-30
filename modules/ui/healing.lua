@@ -324,6 +324,9 @@ function HealingUI.drawCures()
     end
 end
 
+-- After a config reload: the text box shows the new value.
+function HealingUI.clearText() _xtarBuf = nil end
+
 function HealingUI.init(state)
     _state = state
 end
