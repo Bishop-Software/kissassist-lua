@@ -948,6 +948,18 @@ local function entryAbility(section, raw)
     return name
 end
 
+-- Can this character use the entry's ability? A ${...} name is looked up first, but only
+-- where the entry's code does the same (buffs.lua, combatCast, castWeave); elsewhere it
+-- would never cast, so it stays an error.
+local function entryUsable(section, raw, name)
+    if name:find('${', 1, true) then
+        local expands = section == 'Buffs'
+            or (section == 'DPS' and not raw:find('|mash', 1, true) and not raw:find('|ambush', 1, true))
+        if expands then name = mq.parse(name) end
+    end
+    return canUse(name)
+end
+
 -- Items the [Buffs] summon entries make: not spells to look up.
 local function summonedItems(buffs)
     local summoned = {}
@@ -973,7 +985,7 @@ function Config.missingAbilities(cfg, sections)
         for _, scan in ipairs(section == 'Pet' and { 'Pet', 'PetBuffs' } or SCAN[section] and { section } or {}) do
             for _, kv in ipairs(scanEntries(scan, summoned, get)) do
                 local name = entryAbility(scan, kv[2])
-                if name and not canUse(name) then out[#out + 1] = { kv[1], name } end
+                if name and not entryUsable(scan, kv[2], name) then out[#out + 1] = { kv[1], name } end
             end
         end
     end
@@ -1005,7 +1017,7 @@ function Config.scanIni(sections)
             local name, empty = entryAbility(section, kv[2])
             if not empty then entries = entries + 1 end
             if not name then goto continue end
-            if not canUse(name) then
+            if not entryUsable(section, kv[2], name) then
                 printf('\ar...ERROR: %s=%s unable to find as a AA, Combat Ability, Item, Skill, or Spell', key, name)
                 errors = errors + 1
             end
