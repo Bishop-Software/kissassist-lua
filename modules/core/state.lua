@@ -415,6 +415,7 @@ local State = {
 
     bard = {
         burnMedley     = 'burn',     -- MQ2Medley set name for burn phase (INI BurnMedley)
+        combatSet      = '',         -- set doBardStuff last started for combat (melee or burn)
         dpsTwisting    = false,
         gomActive      = false,
         gomByPass      = false,

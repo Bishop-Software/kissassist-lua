@@ -239,9 +239,12 @@ end
 -- MQ2Medley equivalents: Medley.Active(), Medley.Medley(), /medley <set>.
 -- The Continuous/non-Continuous MeleeTwistWhat distinction collapses into a
 -- single /medley <meleeMedley> call since MQ2Medley manages the songs itself.
+-- Not in the mac: a burn plays the burn set, if it has songs, until the fight ends
+-- or the burn is turned off (#438). Cast.doBurn passes burnStarting, because loading
+-- a set clears MQ2Medley's queue: it has to happen before the burn AAs are queued.
 -- ---------------------------------------------------------------------------
 
-function Bard.doBardStuff()
+function Bard.doBardStuff(burnStarting)
     local s = _state
 
     -- Class guard (mac:6230)
@@ -300,13 +303,17 @@ function Bard.doBardStuff()
     -- when meleeTwistOn==2 with an aggro target (pre-combat aggro mode).
     if s.combat.combatStart or (s.bard.meleeTwistOn == 2 and aggroID > 0) then
         s.bard.manualStop = false  -- combat overrides manual stop
-        if s.bard.meleeTwistOn ~= 0 and not s.bard.dpsTwisting then
+        local burning = (burnStarting or s.combat.burnActive) and #(s.bard.burnSongs or {}) > 0
+        local wantSet = burning and s.bard.burnMedley or s.bard.meleeMedley
+        -- combatSet, not the running set: one started by hand in a fight stays on
+        if s.bard.meleeTwistOn ~= 0 and (not s.bard.dpsTwisting or s.bard.combatSet ~= wantSet) then
             local activeSet = Medley.Medley() or ''
-            if not Medley.Active() or activeSet ~= s.bard.meleeMedley then
+            if not Medley.Active() or activeSet ~= wantSet then
                 stopMedley()
-                mq.cmdf('/medley %s', s.bard.meleeMedley)
+                mq.cmdf('/medley %s', wantSet)
                 mq.delay(500, function() return Medley.Active() or false end)
             end
+            s.bard.combatSet   = wantSet
             s.bard.dpsTwisting = true
             s.bard.twisting    = false
         end

@@ -1930,6 +1930,9 @@ function Cast.doBurn()
         state.timers.tribute = os.clock() + 590
     end
 
+    -- Bard: burn songs first; switching sets later would drop the AAs queued below (#438)
+    if state.session.iAmABard and _bard then _bard.doBardStuff(true) end
+
     -- Iterate burn array (mac:11788-11825)
     for i, entry in ipairs(state.combat.burnArray) do
         if mq.TLO.Me.Hovering() then break end
