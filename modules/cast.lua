@@ -47,6 +47,11 @@ local BARD_DIRECT_CAST = {
 function Cast.init(s, u)
     state = s
     utils = u
+    Cast.loadSettings()
+end
+
+-- [Spells] from the config into State; with LoadSpellSet on, also mems the gems.
+function Cast.loadSettings()
     state.cast.checkStuckGem       = Config.get('Spells', 'CheckStuckGem', '1') == '1'
     state.cast.castingInterruptOn  = tonumber(Config.get('Spells', 'CastingInterruptOn', '62')) or 62
     -- Misc gem: where spells that aren't memorized get memmed (mac:14637-14654).
@@ -61,6 +66,15 @@ function Cast.init(s, u)
     state.cast.loadSpellSet = lss
     state.cast.spellSetName = Config.get('Spells', 'SpellSetName', 'KissAssist') or 'KissAssist'
     if lss > 0 then Cast.loadSpellSet() end
+end
+
+-- Remember the spells in the misc gems, which castReMem puts back after a buff or
+-- heal used the gem. Not part of loadSettings: during a swap it would record that spell.
+function Cast.rememberMiscGems()
+    local c = state.cast
+    local miscGem, miscGemLW = c.miscGem or 0, c.miscGemLW or 0
+    if miscGem   > 0 then c.reMemMiscSpell   = mq.TLO.Me.Gem(miscGem).Name()   or '' end
+    if miscGemLW > 0 then c.reMemMiscSpellLW = mq.TLO.Me.Gem(miscGemLW).Name() or '' end
 end
 
 -- Wire Bard module after Bard.init; called from init.lua (Step 8.7).
@@ -2012,10 +2026,7 @@ function Cast.loadSpellSet()
         end
     end
 
-    local miscGem   = state.cast.miscGem   or 0
-    local miscGemLW = state.cast.miscGemLW or 0
-    if miscGem   > 0 then state.cast.reMemMiscSpell   = mq.TLO.Me.Gem(miscGem).Name()   or '' end
-    if miscGemLW > 0 then state.cast.reMemMiscSpellLW = mq.TLO.Me.Gem(miscGemLW).Name() or '' end
+    Cast.rememberMiscGems()
     utils.debug('cast', 'LoadSpellSet mode=%d done', mode)
 end
 

@@ -27,9 +27,13 @@ function Pet.init(state, utils, cast, buffs, movement)
     _cast     = cast
     _buffs    = buffs
     _movement = movement
+    _state.pet.toysGave = _state.pet.toysGave or ''
+    Pet.loadSettings()
+end
 
-    -- Load pet INI fields not already loaded by Buffs.init.
-    -- Buffs.init owns: on, shrinkOn, shrinkSpell, toysOn, toysArray.
+-- The [Pet] settings not loaded by Buffs.loadSettings, which owns: on, shrinkOn,
+-- shrinkSpell, toysOn, toysArray.
+function Pet.loadSettings()
     _state.pet.spell         = Config.get('Pet', 'PetSpell',        '') or ''
     _state.pet.focus         = Config.get('Pet', 'PetFocus',        '') or ''
     -- 0=off, 1=pending (send command once), 2=already sent this pet
@@ -37,13 +41,12 @@ function Pet.init(state, utils, cast, buffs, movement)
     _state.pet.holdOn        = tonumber(Config.get('Pet', 'PetHoldOn',  '1')) or 1
     _state.pet.suspend       = Config.get('Pet', 'PetSuspend',      '0') == '1'
     _state.pet.tauntOverride = Config.get('Pet', 'PetTauntOverride', '0') == '1'
-    _state.pet.toysGave      = _state.pet.toysGave or ''
     _state.pet.toysDone      = false
     _state.pet.petRampageOn  = Config.get('Pet', 'PetRampPullWait', '0') == '1'
     _state.pet.forceHealOnMed = Config.get('Pet', 'PetForceHealOnMed', '0') == '1'  -- mac:4141
     _state.pet.moveWhenHit    = (tonumber(Config.get('Pet', 'MoveWhenHit', '0')) or 0) ~= 0  -- mac:14826
 
-    _utils.debug('pet', 'Pet.init: spell=%s focusOn=%d holdOn=%d suspend=%s',
+    _utils.debug('pet', 'Pet.loadSettings: spell=%s focusOn=%d holdOn=%d suspend=%s',
         _state.pet.spell, _state.pet.focusOn,
         _state.pet.holdOn, tostring(_state.pet.suspend))
 end

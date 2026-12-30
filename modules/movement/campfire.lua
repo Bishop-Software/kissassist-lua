@@ -26,9 +26,15 @@ local NO_CAMPFIRE_ZONES = { [33506] = true }  -- mac:11843
 
 function Campfire.init(state, movement)
     _state, _movement = state, movement
-    state.misc.campfireOn     = tonumber(Config.get('General', 'CampfireOn', '0')) or 0
-    if state.misc.campfireOn > 0 then state.misc.campfireKit = state.misc.campfireOn end
-    state.afk.clickBacktoCamp = tonumber(Config.get('AFKTools', 'ClickBacktoCamp', '0')) or 0
+    Campfire.loadSettings()
+end
+
+-- CampfireOn and ClickBacktoCamp from the config into State.
+function Campfire.loadSettings()
+    local misc = _state.misc
+    misc.campfireOn = tonumber(Config.get('General', 'CampfireOn', '0')) or 0
+    if misc.campfireOn > 0 then misc.campfireKit = misc.campfireOn end
+    _state.afk.clickBacktoCamp = tonumber(Config.get('AFKTools', 'ClickBacktoCamp', '0')) or 0
 end
 
 -- ── Pure decisions (unit-tested) ─────────────────────────────────────────────

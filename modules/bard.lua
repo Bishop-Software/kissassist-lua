@@ -45,6 +45,31 @@ function Bard.init(state, utils, _cast)  -- cast: unused, kept for the init.lua 
     ---@diagnostic disable-next-line: undefined-field
     Medley = mq.TLO.Medley
 
+    -- Locate the MQ2 char INI, which holds the medley sets.
+    local mqIniPath, mqIniFile = Config.findMQCharIni()
+    _state.bard.mqIniPath = mqIniPath
+    _state.bard.mqIniFile = mqIniFile
+    if not mqIniPath then
+        printf('\ayKissAssist: \awMQ2 char INI not found - song set editor will be unavailable')
+    end
+
+    -- Read MQ2Medley quiet state from the MQ char INI ([MQ2Medley] Quiet=1).
+    if mqIniFile then
+        local quietVal = mq.TLO.Ini(mqIniFile, 'MQ2Medley', 'Quiet')()
+        _state.bard.medleyQuiet = (quietVal == '1' or quietVal == 'true')
+    end
+
+    -- Expose saveSongSet through State so ui.lua can call it without a direct import.
+    _state.bard.saveSongSet = Bard.saveSongSet
+
+    Bard.loadSettings()
+end
+
+-- The medley settings from the config into State, and the songs of the sets they
+-- name; bards only.
+function Bard.loadSettings()
+    if not _state.session.iAmABard then return end
+
     -- Medley on/off toggles (sections match config layout)
     _state.bard.twistOn      = Config.get('General', 'TwistOn',      '0') == '1'
     _state.bard.meleeTwistOn = tonumber(Config.get('Melee',   'MeleeTwistOn', '0')) or 0
@@ -58,11 +83,9 @@ function Bard.init(state, utils, _cast)  -- cast: unused, kept for the init.lua 
     _state.bard.gomMedley    = Config.get('General', 'GoMMedley',    'gomSong')
     _state.bard.medMedley    = Config.get('General', 'MedMedley',    'med')
 
-    -- Locate the MQ2 char INI and read the medley song lists into State.
-    local mqIniPath, mqIniFile = Config.findMQCharIni()
-    _state.bard.mqIniPath = mqIniPath
-    _state.bard.mqIniFile = mqIniFile
-    if mqIniPath then
+    -- Read the medley song lists into State.
+    local mqIniFile = _state.bard.mqIniFile
+    if _state.bard.mqIniPath then
         -- Reverse-lookup: find which condNNN slot holds this expression (or return '').
         local function exprToCondRef(expr)
             if not expr or expr == '' or expr == '1' then return '' end
@@ -95,20 +118,9 @@ function Bard.init(state, utils, _cast)  -- cast: unused, kept for the init.lua 
         _state.bard.burnSongs  = readSongs(_state.bard.burnMedley)
         _state.bard.gomSongs   = readSongs(_state.bard.gomMedley)
         _state.bard.medSongs   = readSongs(_state.bard.medMedley)
-    else
-        printf('\ayKissAssist: \awMQ2 char INI not found - song set editor will be unavailable')
     end
 
-    -- Read MQ2Medley quiet state from the MQ char INI ([MQ2Medley] Quiet=1).
-    if mqIniFile then
-        local quietVal = mq.TLO.Ini(mqIniFile, 'MQ2Medley', 'Quiet')()
-        _state.bard.medleyQuiet = (quietVal == '1' or quietVal == 'true')
-    end
-
-    -- Expose saveSongSet through State so ui.lua can call it without a direct import.
-    _state.bard.saveSongSet = Bard.saveSongSet
-
-    _utils.debug('bard', 'Bard.init: twistOn=%s meleeTwistOn=%d meleeMedley=%s',
+    _utils.debug('bard', 'Bard.loadSettings: twistOn=%s meleeTwistOn=%d meleeMedley=%s',
         tostring(_state.bard.twistOn), _state.bard.meleeTwistOn, _state.bard.meleeMedley)
 end
 

@@ -101,23 +101,7 @@ Cond.init(State, Utils)
 Cond.load()
 Startup.init(State, Cond)  -- early: the zone event sets the window title
 
--- Wire loot settings from INI into State
-State.loot.on       = tonumber(Config.get('General', 'LootOn',       '1')) or 1
-State.loot.radius   = tonumber(Config.get('General', 'CorpseRadius', '100')) or 100
-State.loot.spamInfo = tonumber(Config.get('General', 'SpamLootInfo', '1')) or 1
-
--- Wire cast gem settings from INI into State
-State.cast.miscGem      = tonumber(Config.get('Spells', 'MiscGem',      '0')) or 0
-State.cast.miscGemLW    = tonumber(Config.get('Spells', 'MiscGemLW',    '0')) or 0
-State.cast.miscGemRemem = tonumber(Config.get('Spells', 'MiscGemRemem', '0')) or 0
-State.cast.gemSlots     = mq.TLO.Me.NumGems() or (8 + (mq.TLO.Me.AltAbility('Mnemonic Retention').Rank() or 0))
--- Snapshot the spell currently occupying each misc gem slot (restored by CastReMem)
-if State.cast.miscGem > 0 then
-    State.cast.reMemMiscSpell = mq.TLO.Me.Gem(State.cast.miscGem).Name() or ''
-end
-if State.cast.miscGemLW > 0 then
-    State.cast.reMemMiscSpellLW = mq.TLO.Me.Gem(State.cast.miscGemLW).Name() or ''
-end
+State.cast.gemSlots = mq.TLO.Me.NumGems() or (8 + (mq.TLO.Me.AltAbility('Mnemonic Retention').Rank() or 0))
 
 if State.session.mainAssist ~= '' then
     printf('\awMain Assist: \at%s \awAssist At: \at%d%%', State.session.mainAssist, State.session.assistAt)
@@ -136,6 +120,7 @@ Config.scanIni('all')
 -- Register all game text events and in-game command binds
 Events.register(State, Utils, Movement, Charm, Comms)
 Cast.init(State, Utils)
+Cast.rememberMiscGems()
 Cast.setCond(Cond)
 Heal.init(State, Utils, Cast, Cond, Movement, Comms)
 Movement.init(State, Utils)
@@ -151,6 +136,7 @@ Bard.init(State, Utils, Cast)
 Cast.setBard(Bard)
 Pull.init(State, Utils, Cast, Movement, Combat, Pet, Bard, Heal, Comms)
 Loot.init(State, Config.get('General', 'LootWith', 'lootly'))
+Loot.loadSettings(Config)
 Mez.init(State, Utils, Cast, Bard, Comms)
 Debuff.init(State, Utils, Cast, Heal, Cond, Combat)
 Charm.init(State, Utils, Cast, Pet, Bard, Comms)

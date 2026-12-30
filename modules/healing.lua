@@ -110,8 +110,6 @@ function Heal.loadList(section)
     end
 end
 
--- Mirrors Bind_Settings heals/cures/general-med sections (kissassist.mac:14750).
--- Defaults match LoadIni defaults in the mac.
 function Heal.init(state, utils, cast, cond, movement, comms)
     _state    = state
     _utils    = utils
@@ -120,6 +118,18 @@ function Heal.init(state, utils, cast, cond, movement, comms)
     _movement = movement
     _comms    = comms
 
+    -- Derive medStat from class once (Mana for casters, Endurance for melee/hybrids without mana; mirrors DoWeMed mac:3852)
+    local MANA_CLASSES = {BST=true,BRD=true,CLR=true,DRU=true,ENC=true,MAG=true,NEC=true,PAL=true,RNG=true,SHM=true,SHD=true,WIZ=true}
+    local initClass = mq.TLO.Me.Class.ShortName() or ''
+    _state.heal.medStat = MANA_CLASSES[initClass] and 'Mana' or 'Endurance'
+
+    Heal.loadSettings()
+end
+
+-- The heal, cure and med settings from the config into State. Mirrors Bind_Settings
+-- heals/cures/general-med sections (kissassist.mac:14750). Defaults match LoadIni
+-- defaults in the mac.
+function Heal.loadSettings()
     -- [General] medding (GroupWatchOn/GroupWatchCheck are read by modules/pull/groupwatch.lua)
     _state.heal.medOn           = Config.get('General', 'MedOn',     '1') == '1'
     _state.heal.medStart        = tonumber(Config.get('General', 'MedStart',   '20'))  or 20
@@ -157,18 +167,13 @@ function Heal.init(state, utils, cast, cond, movement, comms)
     -- Wire session flag used by castMem guard (cast.lua:488)
     _state.session.heals = _state.heal.healsOn > 0
 
-    -- Derive medStat from class once (Mana for casters, Endurance for melee/hybrids without mana; mirrors DoWeMed mac:3852)
-    local MANA_CLASSES = {BST=true,BRD=true,CLR=true,DRU=true,ENC=true,MAG=true,NEC=true,PAL=true,RNG=true,SHM=true,SHD=true,WIZ=true}
-    local initClass = mq.TLO.Me.Class.ShortName() or ''
-    _state.heal.medStat = MANA_CLASSES[initClass] and 'Mana' or 'Endurance'
-
     -- [Cures]
     _state.heal.curesOn = tonumber(Config.get('Cures', 'CuresOn', '0')) or 0
 
     Heal.loadList('Cures')
 
     _utils.debug('heals', string.format(
-        'Heal.init done - healsOn=%d(%d spells) groupHeals=%d curesOn=%d(%d) autoRezOn=%d(%d) medOn=%s medStat=%s medStart=%d medStop=%d sHP=%d sHPma=%d sHPrange=%d',
+        'Heal.loadSettings done - healsOn=%d(%d spells) groupHeals=%d curesOn=%d(%d) autoRezOn=%d(%d) medOn=%s medStat=%s medStart=%d medStop=%d sHP=%d sHPma=%d sHPrange=%d',
         _state.heal.healsOn, #_state.heal.healsArray, #_state.heal.groupHealArray,
         _state.heal.curesOn, #_state.heal.curesArray,
         _state.heal.autoRezOn, #_state.heal.autoRezArray,

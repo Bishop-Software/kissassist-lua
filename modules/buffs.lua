@@ -1716,7 +1716,12 @@ function Buffs.init(state, utils, cast, heal, comms, cond)
     _heal  = heal
     _comms = comms  -- nil when Comms not yet init'd; writeBuffs guards with `if _comms`
     _cond  = cond
+    Buffs.loadSettings()
+end
 
+-- The [Buffs] settings, the [Pet] ones for buffs, shrink and toys, MountOn and
+-- DanNetOn from the config into State.
+function Buffs.loadSettings()
     -- DanNetOn comes from the config, as in the mac, and only counts when MQ2DanNet
     -- is loaded. It turns on the KissAssist_Buffs.ini write and /dgge relays for
     -- .mac characters; the actor buff broadcast runs either way.
@@ -1757,8 +1762,8 @@ function Buffs.init(state, utils, cast, heal, comms, cond)
     _state.pet.toysOn      = Config.get('Pet', 'PetToysOn',      '0') == '1'
     Buffs.loadList('PetToys')
 
-    utils.debug('buffs',
-        'Buffs.init: buffsOn=%s buffs#=%d petBuffsOn=%s petBuffs#=%d rebuffOn=%s checkBuffsTimer=%d mountOn=%s danNetOn=%s',
+    _utils.debug('buffs',
+        'Buffs.loadSettings: buffsOn=%s buffs#=%d petBuffsOn=%s petBuffs#=%d rebuffOn=%s checkBuffsTimer=%d mountOn=%s danNetOn=%s',
         tostring(_state.buffs.buffsOn),
         #_state.buffs.buffsArray,
         tostring(_state.buffs.petBuffsOn),
