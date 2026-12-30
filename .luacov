@@ -1,6 +1,6 @@
 -- LuaCov config, for the coverage job in .github/workflows/ci.yml (#473).
 return {
-    include = { "^init$", "^restart$", "^modules/" },
+    include = { "^init$", "^modules/" },
     -- List files that no test loads at 0%, instead of leaving them out
-    includeuntestedfiles = { "init.lua", "restart.lua", "modules" },
+    includeuntestedfiles = { "init.lua", "modules" },
 }

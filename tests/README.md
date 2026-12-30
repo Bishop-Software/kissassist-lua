@@ -1,6 +1,6 @@
 # KissAssist Lua — Test Suite
 
-**Unit tests** (pure Lua, no active character needed) cover almost everything. A short **live suite**, run in a kissassist session in-game, covers what the mock can't show.
+**Unit tests** (pure Lua, no active character needed) cover almost everything. A short **live suite**, run in-game next to kissassist, covers what the mock can't show.
 
 The tests are not in the release zip. Run them from a git checkout.
 
@@ -15,7 +15,7 @@ Unit tests run entirely inside MQ without needing combat or group members. They 
 Start any character in EverQuest, then:
 
 ```text
-/lua run kissassist-lua test
+/lua run kissassist-lua/tests/run_tests
 ```
 
 kissassist does **not** need to be running. The test runner is a standalone script.
@@ -162,27 +162,29 @@ The `coverage` job on each PR runs the unit tests with [LuaCov](https://github.c
 
 ## Live Suite
 
-`integration/test_live.lua` runs from **within a live kissassist session**. It issues slash commands via `mq.cmd()`, yields with `mq.delay()` to let the deferred bind execute, then asserts against the live `State` table. Run it before a release.
+`live.lua` is a script of its own that runs in-game **next to a running kissassist**. It sends `/kactl` commands and checks the results through `${KissAssist}`, the saved config and the INI files. It can't see kissassist's `State`, since each Lua script has its own. Run it before a release.
 
-Start kissassist normally and, out of combat (it pauses briefly), run:
+Start kissassist normally and, out of combat, run:
 
 ```text
-/kactl test live
+/lua run kissassist-lua/tests/live
 ```
 
-The run is queued and starts on the next main-loop pass. With `MacCommands` off (the default), the alias checks are skipped; turn it on and restart to run them.
+Run it on one character at a time: characters share `KissAssist_Info.ini`. It pauses kissassist while it runs and refuses to start in combat. A config chosen with the `ini` argument isn't found.
 
 It covers:
 
-- MacroQuest runs the `/kactl` commands, and its parser reads `${KissAssist}` and its `Paused`, `State`, `Hold`, `Target` and `Mode` members
+- MacroQuest runs the `/kactl` commands, and its parser reads `${KissAssist}` and its `Paused`, `State`, `Hold`, `Target`, `Mode` and `LastResult` members
 - `/kactl check` and `/kactl info` finish with live values
-- The mac aliases are in `MacroQuest.ini`; the delete list and KissTell ones are gone, `/ktdismount` is kept
+- The mac aliases are in `MacroQuest.ini`; the delete list is gone, `/ktdismount` is kept (skipped with `MacCommands` off, the default)
 - The window title is the parsed `WinTitleText`
-- CheckStuckGems leaves a normal client alone; the Origin AA and CastingWindow lookups resolve
-- The pet hold command follows the live Companion's Discipline rank; with a pet and PetHoldOn, the pet is really on hold
-- `/kactl list burn|ignore add` then `remove` of a made-up name updates `KissAssist_Info.ini` and the live list
+- The Origin AA, CastingWindow and Companion's Discipline lookups resolve
+- With a pet and PetHoldOn, the pet is really on hold
+- `/kactl list burn|ignore add` then `remove` of a made-up name updates `KissAssist_Info.ini`
 
-State it changes is put back, except that it sets the window title again and puts the pet on hold if PetHoldOn. The run prints its own totals; the count varies with class and surroundings.
+Unit tests cover the rest: `test_stuck_gems`, `test_startup`, `test_kactl`, `test_named_burn` and `test_utils`.
+
+Pause, hold and the forced target are put back, also after an error. The pet is left on hold if PetHoldOn. The count varies with class and surroundings.
 
 ---
 

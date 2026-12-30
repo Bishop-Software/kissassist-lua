@@ -37,7 +37,7 @@ local function newState()
         combat  = { meleeOn = true, manualTargetMode = false, myTargetID = 5, aggroTargetID = '',
                     namedWatchList = {}, assistAt = 95, burnOn = false, burnID = 0, calledTargetID = 0 },
         cast    = { castingInterruptOn = 0 },
-        misc    = { mountOn = false, pendingTest = '' },
+        misc    = { mountOn = false },
         charm   = { on = false, keep = false, petId = 0, petZone = '', immuneIds = '', aaImmune = false },
         bard    = { medleyQuiet = false },
         pull    = { mapSet = true, mobsToIgnoreByID = 'null', ranking = false },
@@ -337,24 +337,6 @@ function M.run(TH, MockMQ)
 
         package.loaded['modules.pull'] = savedPullMod
         state.session.infoFileName, state.session.zoneName = '', ''
-    end
-
-    -- ── test ────────────────────────────────────────────────────────────────
-    TH.assert_true(kactl('test', 'live'), 'test live')
-    TH.assert_eq(state.misc.pendingTest, 'live', 'test: queued for the main loop')
-    TH.assert_false(kactl('test', 'nosuite'), 'test: unknown suite fails')
-    TH.assert_false(kactl('test'), 'test: needs a suite')
-    do  -- an install from the release zip, which has no tests/ (#471)
-        local helpers = package.loaded['tests.test_helpers']
-        package.loaded['tests.test_helpers'] = nil
-        package.preload['tests.test_helpers'] = function() error('not found') end
-        state.misc.pendingTest = ''
-        local ok, why = kactl('test', 'live')
-        package.preload['tests.test_helpers'] = nil
-        package.loaded['tests.test_helpers'] = helpers
-        TH.assert_false(ok, 'test: refused when the tests are not installed')
-        TH.assert_true(why:find('git checkout', 1, true) ~= nil, 'test: says where to get them')
-        TH.assert_eq(state.misc.pendingTest, '', 'test: nothing queued without the tests')
     end
 
     -- ── 3b: replacements for the mac's commands ─────────────────────────────

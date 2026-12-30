@@ -14,14 +14,6 @@ local function bind(cmd, fn)
     BOUND[cmd] = true
 end
 
--- True if the port binds this command (any case). Used by /kactl test live.
-function Binds.isBound(name)
-    name = (name or ''):lower()
-    for cmd in pairs(BOUND) do
-        if cmd:lower() == name then return true end
-    end
-    return false
-end
 
 local state, _buffs, _cast, _combat, _config
 
@@ -1086,45 +1078,6 @@ local function onMyCmds(cmd, p1, p2, p3)
     mq.cmd(myCmd)
 end
 
--- ─── Integration test runner ──────────────────────────────────────────────────
-
-local INTEGRATION_TESTS = { 'live' }
-
--- Runs from the main loop (state.misc.pendingTest), not inside the /kactl bind,
--- since the suites send /kactl commands of their own.
-function Binds.runTests(testName)
-    local names = testName:lower() == 'all' and INTEGRATION_TESTS or { testName }
-    -- Single shared TH across all suites so the final summary covers everything.
-    package.loaded['tests.test_helpers'] = nil
-    local TH = require('tests.test_helpers')
-    for _, name in ipairs(names) do
-        local path = 'tests.integration.test_' .. name
-        package.loaded[path] = nil
-        local ok, err = pcall(function()
-            require(path).run(mq, state, TH)
-        end)
-        if not ok then
-            printf('\ar[ERROR]\ax /kactl test %s: %s', name, tostring(err))
-        end
-    end
-    TH.printSummary()
-end
-
--- /kactl test <suite>|all (was /katest): queue the run for the main loop.
-local function kactlTest(words)
-    local name = tostring(words[1] or ''):lower()
-    local known = name == 'all'
-    for _, n in ipairs(INTEGRATION_TESTS) do if n == name then known = true end end
-    if #words ~= 1 or not known then
-        return false, 'suites: ' .. table.concat(INTEGRATION_TESTS, ', ') .. ', all'
-    end
-    if not pcall(require, 'tests.test_helpers') then
-        return false, 'the tests are not in the release zip; run them from a git checkout'
-    end
-    state.misc.pendingTest = name
-    return true, 'running ' .. name
-end
-
 -- ─── Registration ─────────────────────────────────────────────────────────────
 
 -- ─── The mac's commands: deprecated, each with a /kactl replacement ───────────
@@ -1399,7 +1352,6 @@ function Binds.register(s, b, cast, combat, config, _comms)
     Control.verb('medley', 'medley quiet on|off|toggle', kactlMedley)
     Control.verb('list',   'list pull|ignore|burn|avoid|mezimmune|charmimmune add [name] | <list> remove <name>'
         .. ' | pull first <name> on|off | friend add | toobuff add|remove|clear|reset [<id>]', kactlList)
-    Control.verb('test',   'test <suite>|all', kactlTest)
     Control.verb('backoff', 'backoff on|off|toggle [wait]', kactlBackoff)
     Control.verb('evade',   'evade on [distance] | <id> [distance] | off', kactlEvade)
     Control.verb('burn',    'burn [<id>]', kactlBurn)

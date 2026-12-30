@@ -1,14 +1,4 @@
--- Route to the test runner when invoked as: /lua run kissassist-lua test
 local args = {...}
-if args[1] == 'test' then
-    local ok, err = pcall(require, 'tests.run_tests')
-    if not ok then
-        -- The release zip has no tests/ (#471); any other error is a real one
-        if not tostring(err):find("module 'tests.run_tests' not found", 1, true) then error(err, 0) end
-        printf('\ayThe tests are not in the release zip. Run them from a git checkout of kissassist-lua.')
-    end
-    return
-end
 
 local mq     = require('mq')
 local Helpers = require('modules.core.helpers')
@@ -174,10 +164,6 @@ if Pause.isPaused() then  -- started with the 'paused' argument (#353)
     printf('\ayKissAssist started paused.\aw Use \at/kactl pause off\aw to begin.')
 end
 
--- Expose live State globally so integration tests can access it via mq_eval:
---   require('tests.integration.test_live').run(mq, KAState, TH)
-_G.KAState = State
-
 local isPullerRole = require('modules.pull.util').isPullerRole
 if isPullerRole(State.session.role) then
     printf('\ayCamp not set - click \atCamp Here\ay or run \at/kactl mode camp here\ay before pulling.')
@@ -213,11 +199,6 @@ while not State.terminate do
     if State.cast.pendingLoadSpellSet then
         State.cast.pendingLoadSpellSet = false
         Cast.loadSpellSet()
-    end
-    if (State.misc.pendingTest or '') ~= '' then  -- /kactl test: run outside the bind
-        local name = State.misc.pendingTest
-        State.misc.pendingTest = ''
-        Binds.runTests(name)
     end
     -- After zoning: reload this zone's lists from KissAssist_Info.ini and reset
     -- combat, as the mac's Event_Zoned does (mac:11124-11130).
