@@ -4,6 +4,7 @@
 .gitattributes export-ignore
 .gitignore export-ignore
 .luacheckrc export-ignore
+.luacov export-ignore
 .luarc.json export-ignore
 REDGUIDES.md export-ignore
 

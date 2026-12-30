@@ -151,6 +151,10 @@ Counts change as tests are added; the runner prints the current total.
 [TEST] Suite complete: N passed, 0 failed (of N total)
 ```
 
+### Coverage
+
+The `coverage` job on each PR runs the unit tests with [LuaCov](https://github.com/lunarmodules/luacov) and shows the lines run per file in its summary, lowest first. The `coverage-report` download shows every file with the lines that never ran marked `***0`. It is for information only and has no minimum. A covered line ran; it doesn't mean that a test checked the result. The live suite isn't counted.
+
 ---
 
 ## Live Suite

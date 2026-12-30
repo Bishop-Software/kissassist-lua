@@ -8,6 +8,9 @@ Loot.ini
 # MacroQuest files
 *.log
 
+# Test coverage output (LuaCov)
+luacov.*.out
+
 # Visual Studio Code settings
 .vscode/
 
