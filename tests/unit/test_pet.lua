@@ -242,10 +242,12 @@ function M.run(TH, MockMQ)
             if change then change() end
         end
     end
+    local did  -- what petToys returned: whether it gave something
     local function got(list, change, name)
         setup('assist', toys(list, change))
         local ok, err = pcall(Pet.petToys, name or 'Gobaner')
         eq(ok and 'ended' or err, 'ended', 'pet toys end')
+        did = err
         return table.concat(given, ', ')
     end
     eq(got({ 'Weapons|Summoned: Axe|Summoned: Axe' }), 'Summoned: Axe, Summoned: Axe', 'toys from a bag: the ones listed, two of the same')
@@ -278,6 +280,12 @@ function M.run(TH, MockMQ)
     yes(find('Bread') and s.pet.toysOn, 'something on the cursor: kept, and toys stay on')
     eq(got({ 'Sword|Summoned: Sword' }, function() cursor, me.free = item('Bread', { norent = false }), 0 end), '', 'something on the cursor and no room')
     no(s.pet.toysOn, 'something on the cursor and no room: toys are turned off')
+    -- What it says about it, for pets that ask
+    got({ 'Weapons|Summoned: Axe' }, nil, 'Other'); eq(did, true, 'it gave something')
+    got({ 'Weapons' }, nil, 'Other'); eq(did, true, 'also when it gave a whole bag')
+    got({ 'Sword|Summoned: Sword' }, function() results = { 'CAST_INTERRUPTED' } end, 'Other'); eq(did, false, 'nothing: the spell failed')
+    got({ 'Weapons|Summoned: Axe', 'Sword|Summoned: Sword' }, function() makes.Sword = function() end end, 'Other'); eq(did, true, 'something, though the second spell made nothing')
+    got({ 'Sword|Summoned: Sword' }, function() makes.Sword = function() end end, 'Other'); eq(did, false, 'nothing: the spell made nothing')
     -- Auto-equipped toys from level 76
     book = {}; local function old() pet.level, book['Grant Muzzle'], makes['Grant Muzzle'] = 76, true, makes.Belt end
     eq(got({ 'Grant Muzzle|Summoned: Muzzle' }, old), '', 'level 76: muzzles come by themselves')

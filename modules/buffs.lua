@@ -1717,67 +1717,74 @@ function Buffs.checkPetBuffs()
     end
 end
 
--- Mirrors Sub CheckBegforPetBuffs (mac:13307): process cross-character pet toy requests.
--- Each entry in kaBegForPetList is a pet name or "group" (pipe-delimited).
-function Buffs.checkBegforPetBuffs()
-    if not _state.pet.toysOn then return end
-    if mq.TLO.Me.Invis() then return end
-    if _state.buffs.kaBegForPetList == '' then return end
+-- Other characters' pets I gave toys to, by name. A pet with |begfor asks again every
+-- 90 seconds for as long as it is out. Zoning gives a pet a new ID, so an ID that changed
+-- in the same zone means a new pet with the same name.
+local _toysGiven = {}
 
-    local PET_CLASSES = {shm=true, nec=true, mag=true, bst=true, dru=true, enc=true, shd=true}
-    local toySpell = _state.pet.toysArray[1] or ''
+local function hasToys(petID)
+    local rec = _toysGiven[mq.TLO.Spawn('id ' .. petID).CleanName() or '']
+    if not rec then return false end
+    local zone = mq.TLO.Zone.ID() or 0
+    if rec.zone ~= zone then rec.id, rec.zone = petID, zone end
+    return rec.id == petID
+end
+
+-- The pets of the others in my group, by name.
+local PET_CLASSES = {shm=true, nec=true, mag=true, bst=true, dru=true, enc=true, shd=true}
+local function groupPets()
+    local names = {}
+    for i = 1, 5 do
+        local m = mq.TLO.Group.Member(i)
+        if (m.ID() or 0) ~= 0 and (m.Pet.ID() or 0) ~= 0 and PET_CLASSES[(m.Class.ShortName() or ''):lower()] then
+            names[#names + 1] = m.Pet.Name()
+        end
+    end
+    return names
+end
+
+-- Mirrors Sub CheckBegforPetBuffs (mac:13307): pet toys other characters ask for. Each
+-- entry in kaBegForPetList is a pet name or "group" (pipe-delimited). One try each: a pet
+-- that got nothing asks again. Not in a fight or a pull, since giving takes a while.
+function Buffs.checkBegforPetBuffs()
+    local b = _state.buffs
+    -- Take entry idx off the list and put others at the end. Straight into the state,
+    -- since somebody else can ask while I'm giving.
+    local function take(idx, others)
+        local queue = {}
+        for name in b.kaBegForPetList:gmatch('[^|]+') do queue[#queue + 1] = name end
+        table.remove(queue, idx)
+        for _, name in ipairs(others or {}) do queue[#queue + 1] = name end
+        b.kaBegForPetList = table.concat(queue, '|')
+    end
 
     local idx = 1
     while true do
-        local entry = getListArg(_state.buffs.kaBegForPetList, idx)
-        if entry == '' or entry:lower() == 'null' then
-            if _state.buffs.kaBegForPetList == '' then _state.buffs.kaPetBegActive = false end
+        local name = getListArg(b.kaBegForPetList, idx)
+        if name == '' or not _state.pet.toysOn or mq.TLO.Me.Invis() or (mq.TLO.Me.Pet.ID() or 0) == 0
+           or _state.pull.pulling or _state.combat.combatStart
+           or (tonumber(_state.combat.aggroTargetID) or 0) ~= 0 then
             break
         end
-        if mq.TLO.Me.Invis() then break end
-
-        local result = 'CAST_FAILURE'
-
-        if entry == 'group' then
+        local pet   = mq.TLO.Spawn('pet ' .. name)
+        local petID = pet.ID() or 0
+        if name:lower() == 'group' then
             mq.cmd('/echo I am giving pet toys to every Pet in Group except mine.')
-            for i = 1, 5 do
-                local memberID = mq.TLO.Group.Member(i).ID() or 0
-                local petID    = mq.TLO.Group.Member(i).Pet.ID() or 0
-                local cls      = (mq.TLO.Group.Member(i).Class.ShortName() or ''):lower()
-                local petName  = mq.TLO.Group.Member(i).Pet.Name() or ''
-                if memberID ~= 0 and petID ~= 0 and PET_CLASSES[cls]
-                    and (mq.TLO.Spawn('pet ' .. petName).Type() or '') == 'Pet' then
-                    if mq.TLO.Me.Invis() then break end
-                    result = _cast.castWhat(toySpell, petID, 'Pet')
-                end
-            end
+            take(idx, groupPets())
+        elseif petID == 0 or petID == mq.TLO.Me.Pet.ID() or hasToys(petID) then
+            take(idx)
+        elseif (pet.Distance() or 999) > (_state.movement.campRadius or 100) then
+            idx = idx + 1  -- too far away to hand it anything: later
         else
-            local petID = mq.TLO.Spawn('pet ' .. entry).ID() or 0
-            if petID ~= 0 then
-                mq.cmd(string.format('/echo Giving pet toys to (%s).', entry))
-                result = _cast.castWhat(toySpell, petID, 'Pet')
+            take(idx)
+            mq.cmd(string.format('/echo Giving pet toys to (%s).', name))
+            local cleanName = pet.CleanName() or ''
+            if require('modules.pet').petToys(name) then
+                _toysGiven[cleanName] = { id = petID, zone = mq.TLO.Zone.ID() or 0 }
             end
-        end
-
-        if result == 'CAST_SUCCESS' then
-            local entries = {}
-            for e in (_state.buffs.kaBegForPetList .. '|'):gmatch('([^|]+)|') do
-                entries[#entries + 1] = e
-            end
-            for k = 1, #entries do
-                if entries[k] == entry then table.remove(entries, k) break end
-            end
-            _state.buffs.kaBegForPetList = table.concat(entries, '|')
-            if _state.buffs.kaBegForPetList == '' then
-                _state.buffs.kaPetBegActive = false
-                break
-            end
-        elseif result == 'CAST_CANCELLED' then
-            break
-        else
-            idx = idx + 1
         end
     end
+    b.kaPetBegActive = b.kaBegForPetList ~= ''
 end
 
 -- Mirrors Bind_Settings buff loading (kissassist.mac:14657-14671) and
