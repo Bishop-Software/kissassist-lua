@@ -99,7 +99,7 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Me.Class.ShortName', 'BRD')
         MockMQ.set('TLO.Me.Book', function() return function() return 1 end end)
         MockMQ.set('TLO.Me.AltAbility', function() return function() return nil end end)
-        MockMQ.set('TLO.Spell', function() return { Duration = setmetatable({ TotalSeconds = function() return 18 end }, { __call = function() return 3 end }) } end)
+        MockMQ.set('TLO.Spell', function() return { AERange = function() return 0 end, Duration = setmetatable({ TotalSeconds = function() return 18 end }, { __call = function() return 3 end }) } end)
         MockMQ.set('TLO.SpawnCount', function() return function() return #mobs end end)
         MockMQ.set('TLO.NearestSpawn', function(i)
             local m = mobs[i] or {}

@@ -22,9 +22,10 @@ function M.run(TH, MockMQ)
     -- The mobs a spawn search finds, closest first
     local function search(q)
         local radius = tonumber(q:match('radius (%d+)')) or 9999
+        local x = tonumber(q:match('loc (%-?[%d.]+) ')) or 0  -- the mobs stand in a row, I am at 0
         local found = {}
         for _, m in ipairs(mobs) do
-            if m.type == 'NPC' and m.dist <= radius and (m.hater or not q:find('xtarhater', 1, true))
+            if m.type == 'NPC' and math.abs(m.dist - x) <= radius and (m.hater or not q:find('xtarhater', 1, true))
                and (m.los or not q:find(' los', 1, true)) then found[#found + 1] = m end
         end
         table.sort(found, function(a, b) return a.dist < b.dist end)
@@ -33,7 +34,7 @@ function M.run(TH, MockMQ)
     local function spawn(m)
         m = m or {}
         return { ID = val(m.id or 0), Type = val(m.type), Level = val(m.level), CleanName = val(m.name), PctHPs = val(m.hp),
-                 Distance = val(m.dist), LineOfSight = val(m.los), Body = { Name = val(m.body or 'Humanoid') } }
+                 Distance = val(m.dist), X = val(m.dist), Y = val(0), LineOfSight = val(m.los), Body = { Name = val(m.body or 'Humanoid') } }
     end
     MockMQ.cmdf = function(...)
         realCmdf(...)
@@ -61,7 +62,7 @@ function M.run(TH, MockMQ)
         mobs[#mobs + 1] = { id = TANK, name = 'Tank', type = 'PC', hp = 100, dist = 10 }
         s = {
             session = { mainAssist = 'Tank', iAmABard = false, chaseAssist = false }, misc = { dmz = false },
-            combat  = { myTargetID = KILL, aggroTargetID = tostring(KILL), xTSlot = 1 }, timers = {}, arrays = { mezArray = {} },
+            combat  = { myTargetID = KILL, aggroTargetID = tostring(KILL), xTSlot = 1, xSlotTotal = 20 }, timers = {}, arrays = { mezArray = {} },
             mez     = { on = 2, radius = 50, minLevel = 1, maxLevel = 70, stopHPs = 80, spell = MEZ, singleCount = 2,
                         aeSpell = AEMEZ, aeCount = 3, immuneIDs = '', immuneList = '', immuneNotified = {}, mezCount = {}, petBreakSpell = 'Pet Nuke' },
         }
@@ -77,9 +78,9 @@ function M.run(TH, MockMQ)
         set('TLO.Me.Gem', function() return val(3) end)
         set('TLO.Me.GemTimer', function() return setmetatable({ TotalSeconds = val(me.gemTimer / 1000) }, { __call = val(me.gemTimer) }) end)
         set('TLO.Me.XTarget', function(slot)
-            local haters = {}
-            for _, m in ipairs(mobs) do if m.hater then haters[#haters + 1] = m end end
-            local id = slot == 1 and me.xtOther or haters[slot] and haters[slot].id or 0
+            local haters = { me.xtOther }
+            for _, m in ipairs(mobs) do if m.hater then haters[#haters + 1] = m.id end end
+            local id = haters[slot] or 0
             return { ID = val(id), TargetType = val(slot == 1 and me.xtOther and 'Specific PC' or 'Auto Hater'), Type = val('NPC') }
         end)
         set('TLO.SpawnCount', function(q) return val(#search(q)) end)
@@ -188,6 +189,22 @@ function M.run(TH, MockMQ)
         mobByID(A).dist = 60
         eq(check(), MEZ .. '@' .. B, 'and one that ran off')
 
+        -- One that isn't fighting us any more
+        for what, change in pairs({ ['charmed'] = { type = 'Pet' }, ['memory blurred'] = { hater = false } }) do
+            setup(); me.mana = 0; check(); me.mana = 1000
+            for k, v in pairs(change) do mobByID(A)[k] = v end
+            eq(check(), MEZ .. '@' .. B, 'a listed add that was ' .. what .. ' is not mezzed')
+            no(inList(A), 'and off the list: ' .. what)
+        end
+        -- A new add in the place of a mezzed one
+        for what, change in pairs({
+            ['died'] = function() mobByID(A).type = 'Corpse' end, ['is the kill target now'] = function() s.combat.myTargetID = A; mobByID(KILL).type = 'Corpse' end,
+        }) do
+            setup(); check(); check(); change()
+            check(); mobs[#mobs + 1] = mob(C)
+            eq(check(), MEZ .. '@' .. C, 'a new add is mezzed right away after a mezzed one ' .. what)
+        end
+
         -- Immune mobs
         setup(nil, function() s.mez.immuneList = 'a rock' end); mobByID(A).name = 'a rock'
         eq(check(), MEZ .. '@' .. B, 'a mob on the MezImmune list')
@@ -245,6 +262,15 @@ function M.run(TH, MockMQ)
         eq(ae({ mob(KILL, { level = 99 }), mob(A), mob(B), mob(C) }), AEMEZ .. '@' .. A, 'and are not the target')
         eq(ae(nil, function() s.mez.aeSpell = 'No Such Mez' end), '', 'an AE spell I do not have')
         eq(told('Invalid AEMezSpell'), 1, 'is reported')
+        local bystander = mob(150, { hater = false, dist = 45 })
+        eq(ae({ mob(KILL), mob(A), mob(B), mob(C), bystander }), '', 'no AE mez with a mob in its range that is not fighting us')
+        bystander.dist = 51
+        eq(check(), AE, 'out of its range is fine')
+        eq(ae({ mob(KILL), mob(A), mob(B), mob(C), mob(150, { hater = false, dist = 45 }) }, function() me.xtOther = 150 end), AE, 'one in my own XTarget slot is ours')
+        setup({ mob(KILL), mob(A), mob(B), mob(C), bystander }); bystander.dist, s.mez.on, me.class, s.session.iAmABard = 45, 1, 'BRD', true
+        eq(check(), FIRST, 'a bard mezzes one by one then')
+        setup({ mob(KILL), mob(A), mob(B), mob(C), bystander, mob(151, { dist = 75 }) }); bystander.dist, s.mez.on, me.class, s.session.iAmABard, target = 51, 3, 'BRD', true, 151
+        eq(check(), '', 'and it is the target the bard has that counts')
         for _, r in ipairs({ 'CAST_RESISTED', 'CAST_IMMUNE' }) do
             eq(ae(nil, function() results = { r } end), AE, r .. ' on one mob')
             now = now + 1
@@ -254,6 +280,10 @@ function M.run(TH, MockMQ)
         eq(told('AE MEZ ' .. AEMEZ .. ' Failed -> CAST_FIZZLE'), 1, 'a fizzle is announced')
         now = now + 1
         eq(check(), AE, 'and the AE mez is tried again')
+        ae(nil, function() results, me.gemTimer = { 'CAST_FIZZLE' }, 2250 end)
+        now = now + 2249
+        eq(check(), '', 'after a fizzle it waits for the gem'); now = now + 2
+        eq(check(), AE, 'and no longer')
         eq(ae(nil, function() me.ready[AEMEZ] = false end), '', 'not ready within 5 seconds')
         me.ready[AEMEZ] = true
         eq(check(), '', 'waits a moment'); now = now + 2001
@@ -276,10 +306,13 @@ function M.run(TH, MockMQ)
         -- Mez.aeCheck: the same gate for the AE part of a fight, for mobs in sight
         local function aeCheck(list, change) setup(list or FOUR(), function() s.mez.on = 1; if change then change() end end); Mez.aeCheck(); return table.concat(casts, ' ') end
         eq(aeCheck(), AE, 'aeCheck: enough mobs')
+        eq(aeCheck(nil, function() s.mez.on = 3 end), AE, 'aeCheck: also with AE mez only')
         eq(aeCheck({ mob(KILL), mob(A), mob(B, { los = false }) }), '', 'aeCheck: mobs out of sight do not count')
         eq(aeCheck({ mob(KILL, { level = 99 }), mob(A), mob(B), mob(C) }), AEMEZ .. '@' .. A, 'aeCheck: nor do mobs it does not work on')
         for what, change in pairs({
             ['mez off']         = function() s.mez.on = 0 end,
+            ['single mez only'] = function() s.mez.on = 2 end,
+            ['a bystander']     = function() mobs[#mobs + 1] = mob(150, { hater = false, dist = 45 }) end,
             ['no aggro']        = function() s.combat.aggroTargetID = '' end,
             ['a corpse target'] = function() mobByID(KILL).type = 'Corpse' end,
             ['no AE spell']     = function() s.mez.aeSpell = '' end,
