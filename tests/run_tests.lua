@@ -218,6 +218,18 @@ local unitTests = {
         clearModules = { 'modules.combat', 'modules.combat.util', 'modules.movement.avoid' },
     },
     {
+        name         = 'test_pull_approach',
+        path         = 'tests.unit.test_pull_approach',
+        useMock      = true,
+        clearModules = { 'modules.pull.util', 'modules.pull.execute', 'modules.movement.avoid' },
+    },
+    {
+        name         = 'test_chase',
+        path         = 'tests.unit.test_chase',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.movement', 'modules.movement.avoid' },
+    },
+    {
         name         = 'test_buff_requests',
         path         = 'tests.unit.test_buff_requests',
         useMock      = true,
