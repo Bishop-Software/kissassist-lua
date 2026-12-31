@@ -28,7 +28,7 @@ function M.run(TH, MockMQ)
     }
     local casts = {}
     local cast  = {
-        castWhat = function(_, id) casts[#casts + 1] = id; state.cast.castReturn = 'CAST_SUCCESS' end,
+        castWhat = function(_, id) casts[#casts + 1] = id; casts.healAt = state.heal.castHealPct; state.cast.castReturn = 'CAST_SUCCESS' end,
     }
     Heal.init(state, { debug = function() end }, cast, {}, {}, {})
     local h = state.heal
@@ -98,6 +98,8 @@ function M.run(TH, MockMQ)
 
     xt = { [3] = { id = 50, pct = 40, dist = 50, type = 'PC' } }
     TH.assert_eq(scan(2, { 3 }), 50, 'XTarget only: hurt XTarget PC healed')
+    TH.assert_eq(casts.healAt, 90, 'the cast knows the HP% of the entry, to stop above it')
+    TH.assert_eq(h.castHealPct, 0, 'only during the cast')
     TH.assert_eq(scan(1, { 3 }), 50, 'group + XTarget, no group: XTarget PC healed')
     TH.assert_nil(scan(0, { 3 }), 'XTarHeal off: XTarget PC not healed')
     TH.assert_nil(scan(2, {}), 'no slots: nobody healed')

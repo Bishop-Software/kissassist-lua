@@ -288,6 +288,7 @@ local State = {
         corpseRezCheck      = 'null',
         oocRezTimers        = {},            -- [corpseID] = os.clock() expiry
         groupWatchPct       = 20,
+        castHealPct         = 0,      -- HP% of the heal entry being cast, 0 = none
         healAgain           = false,
         healRemChk1         = 'Divine Barrier',
         healRemChk2         = 'Touch of the Divine',

@@ -715,6 +715,12 @@ local function massGroupBuff(spellName, targetType)
 end
 
 -- The main assist's ID (0 if not in the zone), and whether they're in my group.
+-- A dead player who hasn't released still has a spawn: no buffs for that one.
+local function isDead(id)
+    local spawn = mq.TLO.Spawn(id)
+    return spawn.Dead() or spawn.Hovering() or false
+end
+
 local function findMainAssist()
     local name = _state.session.mainAssist or ''
     local id   = name ~= '' and mq.TLO.Spawn('=' .. name).ID() or 0
@@ -1169,7 +1175,7 @@ function Buffs.checkBuffs(forceGroup)
             local onMe   = maID == mq.TLO.Me.ID() and ((mq.TLO.Me.Buff(buffToCheck).ID() or 0) ~= 0
                                                        or (mq.TLO.Me.Song(buffToCheck).ID() or 0) ~= 0)
             if (timers_i[MA_TIMER] or 0) > os.clock() or (theirs[buffToCheck] or 0) > os.clock() or onMe
-               or (mq.TLO.Spawn(maID).Distance() or 999) > spellRange then
+               or (mq.TLO.Spawn(maID).Distance() or 999) > spellRange or isDead(maID) then
                 goto continue
             end
             local result = _cast.castWhat(spellToCast, maID, 'buffs-nomem')
@@ -1271,7 +1277,7 @@ function Buffs.checkBuffs(forceGroup)
                     if memberID == 0 then goto jcontinue end
 
                     local memberDist = mq.TLO.Spawn(memberID).Distance() or 999
-                    if memberDist >= spellRange then goto jcontinue end
+                    if memberDist >= spellRange or isDead(memberID) then goto jcontinue end
 
                     if (timers_i[j] or 0) > os.clock() then goto jcontinue end
 
