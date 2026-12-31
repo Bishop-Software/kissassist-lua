@@ -11,6 +11,7 @@ function M.run(TH, MockMQ)
     local Pull = require('modules.pull')
 
     local ME, TANK = 1, 2
+    local mobs
     local state = {
         session  = { role = 'puller', infoFileName = '', zoneName = '', mainAssist = 'Tank' },
         pull     = {}, timers = {}, heal = { medOn = false }, pet = {}, dps = {}, misc = {}, cast = {},
@@ -18,12 +19,12 @@ function M.run(TH, MockMQ)
         movement = { campX = 0, campY = 0, campRadius = 30 },
     }
     Pull.init(state, { debug = function() end, zoneIniGet = function() return nil end },
-        nil, nil, { isSpawnNamed = function() return false end })
+        nil, nil, { isSpawnNamed = function(id) return mobs[id].named or false end })
     Pull.rangeSet      = function() end
     local chainBusy    = false
     Pull.chainPullBusy = function() return chainBusy end
 
-    local mobs, targetID, xt, pcsNear, buffs
+    local targetID, xt, pcsNear, buffs
     local p = state.pull
 
     -- A puller at camp. mobs: id -> { name, dist (from camp and you), and what differs from a
@@ -51,7 +52,7 @@ function M.run(TH, MockMQ)
                 t.CleanName, t.Level = function() return m.name end, function() return m.level or 50 end
                 t.X, t.Y = function() return m.dist end, function() return 0 end
                 t.Distance, t.PctHPs = function() return m.dist end, function() return m.hp or 100 end
-                t.LineOfSight, t.Named = function() return not m.hidden end, function() return m.named or false end
+                t.LineOfSight, t.Named = function() return not m.hidden end, function() return false end
                 t.Type = function() return 'NPC' end
             else
                 t.Distance, t.Type, t.CleanName = function() end, function() end, function() end
@@ -141,12 +142,15 @@ function M.run(TH, MockMQ)
     -- hurt mobs: someone else is fighting it, unless the server only reports it late (mac:9548)
     eq(valid(gnoll({ hp = 60, dist = 20 })), true, 'hurt, but already in melee range')
     eq(valid(gnoll({ hp = 60 })), false, 'hurt')
+    eq(p.ignore1, '|10|', 'and not targeted again: it goes on the pull ignore list (mac:9554)')
     eq(valid(gnoll({ hp = 60, realHP = 100 })), true, 'at 100% once targeted')
+    eq(p.ignore1, 'null', 'and not ignored')
     eq(valid(gnoll({ hp = 60, realHP = 100, dist = 361 }), function() p.maxRadius = 1000 end), false, 'too far to target')
     eq(#MockMQ.calls(), 0, 'and it is not targeted from there')
     eq(valid(gnoll({ hp = 60, realHP = 100 }), nil, 0), false, 'no check while only looking ahead')
 
-    -- named mobs: not on top of a fight in camp (mac:9560)
+    -- named mobs: not on top of a fight in camp (mac:9560). Combat.isSpawnNamed decides what is
+    -- named, so UseSpawnMaster counts; Spawn.Named is always false here.
     eq(valid(gnoll({ named = true })), true, 'named, camp empty')
     eq(valid(gnoll({ named = true }), function() state.combat.mobCount, xt[1] = 1, 99 end), false, 'named, mobs in camp')
     eq(valid(gnoll({ named = true }), function() xt[1] = 99 end), true, 'named, a mob on XTarget but none in camp')
@@ -182,6 +186,9 @@ function M.run(TH, MockMQ)
     eq(pick(mixed(), function() p.mobsToPullFirst = 'a bear' end), 10, 'no priority mob up: the nearest')
     eq(pick({ [10] = gnoll({ dist = 60 }), [20] = gnoll({ name = 'an orc', dist = 200, level = 99 }) },
         function() p.mobsToPullFirst, p.max = 'an orc', 60 end), 10, 'a priority mob above PullLevel is not pulled')
+    eq(pick({ [10] = gnoll({ dist = 60 }), [20] = gnoll({ name = 'an orc', dist = 200, level = 99 }),
+              [21] = gnoll({ name = 'an orc', dist = 250 }) },
+        function() p.mobsToPullFirst, p.max = 'an orc', 60 end), 21, 'but the next one of that name is')
 
     -- Crowded zone (more than PullMaxCount): searched from the camp outwards, same answer
     local crowd = {}
@@ -192,6 +199,8 @@ function M.run(TH, MockMQ)
     -- Looking ahead during a chain pull (readyFlag 0)
     local function chain() p.chainPull = 1 end
     eq(pick({ [10] = gnoll({ dist = 10 }), [11] = gnoll({ dist = 90 }), [12] = gnoll({ dist = 120 }) }, chain, 0), 11, 'looking ahead: not the mob in camp')
+    eq(pick({ [10] = gnoll({ dist = 10 }), [11] = gnoll({ dist = 90 }) }, chain, 0), 11, 'looking ahead: the only other mob')
+    eq(pick({ [10] = gnoll({ dist = 10 }) }, chain, 0), 0, 'looking ahead: no other mob')
     eq(pick(near(), function() chain(); p.lastMobPullID = 10 end, 0), 0, 'looking ahead: wait while the last pull is still coming')
 
     -- ── FindMobToPull: when it doesn't look ──────────────────────────────────
