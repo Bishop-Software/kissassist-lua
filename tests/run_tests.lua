@@ -218,6 +218,12 @@ local unitTests = {
         clearModules = { 'modules.combat', 'modules.combat.util', 'modules.movement.avoid' },
     },
     {
+        name         = 'test_buff_requests',
+        path         = 'tests.unit.test_buff_requests',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.buffs' },
+    },
+    {
         name         = 'test_casting',
         path         = 'tests.unit.test_casting',
         useMock      = true,
