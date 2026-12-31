@@ -212,6 +212,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.cc.mezlist', 'modules.cc.mez' },
     },
     {
+        name         = 'test_adds_and_start',
+        path         = 'tests.unit.test_adds_and_start',
+        useMock      = true,
+        clearModules = { 'modules.combat', 'modules.combat.util', 'modules.movement.avoid' },
+    },
+    {
         name         = 'test_casting',
         path         = 'tests.unit.test_casting',
         useMock      = true,
