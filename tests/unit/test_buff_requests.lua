@@ -4,7 +4,7 @@
 -- others which buffs are up (writeBuffs, writeBuffsPet and writeBuffsMerc).
 local M = {}
 
-local ANN, BOB, PET = 11, 12, 21
+local ANN, BOB, PET, REX = 11, 12, 21, 22
 local FILE = 'KissAssist_Buffs.ini'
 
 function M.run(TH, MockMQ)
@@ -25,9 +25,9 @@ function M.run(TH, MockMQ)
         now, casts, sent = 1000, {}, {}
         w = {
             book = { Haste = 'Single', ['Group Haste'] = 'Group v1' }, aa = {}, results = {},
-            spawns = { ['PC Ann'] = ANN, ['PC Bob'] = BOB, ['pet Rex'] = PET }, group = {},
+            spawns = { ['PC Ann'] = ANN, ['PC Bob'] = BOB, ['pet Rex'] = REX, ['pet Max'] = 23 }, group = {},
             mana = 40, hp = 90, endurance = 0, class = 'SHM', buffs = {}, shorts = {}, blocked = {}, petBuffs = {}, petBlocked = {},
-            mercBuffs = {}, ini = {}, game = 'INGAME', petID = PET, mercState = 'Active',
+            mercBuffs = {}, ini = {}, game = 'INGAME', petID = PET, far = {}, gives = true, zone = 77, mercState = 'Active',
         }
         MockMQ.set('TLO.Plugin', function() return { IsLoaded = val(false) } end)
         MockMQ.set('TLO.Me.Invis', function() return w.invis == true end)
@@ -52,7 +52,10 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Spell', function(n)
             return { TargetType = val(w.book[n]), Skill = val(w.skill or 'Conjuration'), Duration = { TotalSeconds = val(60) } }
         end)
-        MockMQ.set('TLO.Spawn', function(q) return { ID = val(w.spawns[q] or 0), Type = val(w.spawns[q] and (q:find('^pet') and 'Pet' or 'PC')) } end)
+        MockMQ.set('TLO.Spawn', function(q)
+            for name, id in pairs(w.spawns) do if q == 'id ' .. id then return { CleanName = val(name:match('%a+$')) } end end
+            return { ID = val(w.spawns[q] or 0), CleanName = val(q:match('%a+$')), Distance = val(w.far[q] or 10), Type = val(w.spawns[q] and (q:find('^pet') and 'Pet' or 'PC')) }
+        end)
         MockMQ.set('TLO.Group.Member', function(i)
             local m = w.group[i] or {}
             return { ID = val(m.id or 0), Class = { ShortName = val(m.class) }, Pet = { ID = val(m.pet or 0), Name = val(m.petName) } }
@@ -61,7 +64,7 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Mercenary.ID', val(31))
         MockMQ.set('TLO.Mercenary.Buff', function(n) return { Name = val(w.mercBuffs[n]) } end)
         MockMQ.set('TLO.EverQuest.GameState', function() return w.game end)
-        MockMQ.set('TLO.Zone.ID', val(77))
+        MockMQ.set('TLO.Zone.ID', function() return w.zone end)
         MockMQ.set('TLO.Ini', function(_, section, key)
             if section then return val((w.ini[section] or {})[key]) end
             local names = {}
@@ -73,6 +76,7 @@ function M.run(TH, MockMQ)
             session = { role = 'assist', mainAssist = 'Tank' }, combat = { aggroTargetID = '' }, pull = {}, pet = {}, misc = {},
             timers = { justZoned = 0, writeBuffs = 0, writeBuffsPet = 0, writeBuffsMerc = 0, cleanBuffs = 0 },
             buffs = { kaBegForList = '', kaBegForPetList = '', memberBuffs = {}, memberBuffsExpiry = {}, slotTimers = {}, blockedBuffsCount = 3 },
+            movement = { campRadius = 30 },
         }
         Buffs.init(s, { debug = noop, resolveSpellRank = function(n) return n end, bookSlot = function(n) return w.book[n] ~= nil and 1 or nil end },
             { castWhat = function(spell, id, from, condNo)
@@ -82,7 +86,7 @@ function M.run(TH, MockMQ)
                 return type(r) == 'function' and r() or r
             end }, {},
             { broadcast = function(kind, data) sent[#sent + 1] = kind; w.data = data end, broadcastBuffState = function() sent[#sent + 1] = 'STATE' end })
-        s.misc.redguides, s.pet.toysOn, s.pet.toysArray = true, true, { 'Summon Toys' }
+        s.misc.redguides, s.pet.toysOn = true, true
         if change then change() end
     end
     rawset(os, 'clock', function() return now end)
@@ -147,20 +151,62 @@ function M.run(TH, MockMQ)
         eq(beg(ANN1, has(1100, 1000)), 'Haste@11', 'what we know is too old')
 
         -- ── Requested pet toys ─────────────────────────────────────────────────
+        -- Handing them over is a stand-in (test_pet has the real one)
+        local gave
+        package.loaded['modules.pet'] = { petToys = function(name)
+            gave[#gave + 1] = name
+            if w.during then w.during() end
+            return w.gives
+        end }
+        local fresh = 0
+        local function ask(list) s.buffs.kaBegForPetList, s.buffs.kaPetBegActive = list, true; gave = {}; Buffs.checkBegforPetBuffs(); return table.concat(gave, ' ') end
+        -- A pet that already got toys is remembered, so every check gets new pets
         local function toys(list, change)
+            fresh = fresh + 100
             setup(function()
-                s.buffs.kaBegForPetList, s.buffs.kaPetBegActive = list, true
+                w.spawns['pet Rex'], w.spawns['pet Max'] = REX + fresh, 23 + fresh
                 if change then change() end
             end)
-            Buffs.checkBegforPetBuffs()
-            return cast()
+            return ask(list)
         end
+        local function petsLeft() return s.buffs.kaBegForPetList .. ' ' .. tostring(s.buffs.kaPetBegActive) end
+        eq(toys('Rex'), 'Rex', 'a pet gets the toys asked for')
+        eq(petsLeft(), ' false', 'and is off the list')
+        eq(toys('Rex|Max'), 'Rex Max', 'one after the other')
+        eq(toys(''), '', 'nobody asked'); eq(petsLeft(), ' false', 'nothing left to do')
+        eq(toys('Gone|Rex'), 'Rex', 'a pet that is not here does not hold up the next'); eq(petsLeft(), ' false', 'and is off the list')
+        eq(toys('Rex', function() w.petID = REX + fresh end), '', 'my own pet gets its toys by itself'); eq(petsLeft(), ' false', 'and is off the list too')
         for what, f in pairs({
-            ['toys off']  = function() s.pet.toysOn = false end,
-            ['invisible'] = function() w.invis = true end,
-        }) do eq(toys('Rex', f), '', 'no toys: ' .. what); eq(s.buffs.kaBegForPetList, 'Rex', 'still asked for: ' .. what) end
-        eq(toys(''), '', 'nobody asked')
-        eq(toys('Gone'), '', 'a pet that is not here gets none')
+            ['toys off']       = function() s.pet.toysOn = false end,
+            ['invisible']      = function() w.invis = true end,
+            ['no pet of mine'] = function() w.petID = 0 end,
+            ['pulling']        = function() s.pull.pulling = true end,
+            ['in a fight']     = function() s.combat.combatStart = true end,
+            ['under attack']   = function() s.combat.aggroTargetID = '100' end,
+            ['too far away']   = function() w.far['pet Rex'] = 31 end,
+        }) do eq(toys('Rex', f), '', 'no toys: ' .. what); eq(petsLeft(), 'Rex true', 'still asked for: ' .. what) end
+        eq(toys('Rex', function() w.far['pet Rex'] = 30 end), 'Rex', 'just close enough')
+        eq(toys('Rex|Max', function() w.far['pet Rex'] = 31 end), 'Max', 'one far away does not hold up the next'); eq(petsLeft(), 'Rex true', 'and waits')
+        eq(toys('Rex|Max', function() w.during = function() s.combat.aggroTargetID = '100' end end), 'Rex', 'attacked in between'); eq(petsLeft(), 'Max true', 'the next one waits')
+        eq(toys('Rex', function() w.during = function() if #gave == 1 then s.buffs.kaBegForPetList = 'Max' end end end), 'Rex Max', 'somebody asks while I am giving')
+
+        -- The whole group
+        local function group() for i, n in ipairs({ 'Kim', 'Tom', 'Zed' }) do w.spawns['pet ' .. n] = fresh + 30 + i end; w.group = {
+            { id = ANN, pet = 5, petName = 'Rex', class = 'MAG' }, { id = BOB, pet = 6, petName = 'Max', class = 'BST' },
+            { id = 13, petName = 'Kim', class = 'NEC' }, { id = 14, pet = 7, petName = 'Tom', class = 'WAR' }, { pet = 8, petName = 'Zed', class = 'MAG' },
+        } end
+        eq(toys('group', group), 'Rex Max', 'every pet in the group'); eq(petsLeft(), ' false', 'done')
+        eq(toys('GROUP', group), 'Rex Max', 'however it is written')
+        eq(toys('group|Rex', group), 'Rex Max', 'each only once')
+        eq(toys('group'), '', 'a group without pets'); eq(petsLeft(), ' false', 'is done as well')
+        eq(table.concat(MockMQ.calls(), '; '), '/echo I am giving pet toys to every Pet in Group except mine.', 'and said once')
+
+        toys('Rex', function() w.gives = false end); eq(petsLeft(), ' false', 'nothing could be given: off the list')
+        w.gives = true; eq(ask('Rex'), 'Rex', 'and it gets them when it asks again')
+        -- A pet keeps asking for as long as it is out
+        toys('Rex'); eq(ask('Rex'), '', 'a pet that has its toys does not get them again'); eq(petsLeft(), ' false', 'and is off the list')
+        w.zone, w.spawns['pet Rex'] = 78, 9001; eq(ask('Rex'), '', 'nor after zoning, which gives it a new ID'); eq(ask('Rex'), '', 'nor after that')
+        w.spawns['pet Rex'] = 9002; eq(ask('Rex'), 'Rex', 'a new pet with the same name does'); eq(ask('Rex'), '', 'once')
 
         -- ── Casting for mana ───────────────────────────────────────────────────
         local function mana(entry, change)
@@ -290,7 +336,7 @@ function M.run(TH, MockMQ)
     end)
 
     rawset(os, 'clock', realClock); rawset(os, 'date', realDate); rawset(_G, 'printf', realPrintf)
-    package.loaded['modules.core.config'], package.loaded['modules.buffs'] = nil, nil
+    package.loaded['modules.core.config'], package.loaded['modules.buffs'], package.loaded['modules.pet'] = nil, nil, nil
     if not ok then error(err, 0) end
 end
 
