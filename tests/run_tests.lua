@@ -206,6 +206,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.core.cond', 'modules.pet' },
     },
     {
+        name         = 'test_casting',
+        path         = 'tests.unit.test_casting',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.control.events', 'modules.movement.avoid', 'modules.cast' },
+    },
+    {
         name         = 'test_window',
         path         = 'tests.unit.test_window',
         useMock      = true,
