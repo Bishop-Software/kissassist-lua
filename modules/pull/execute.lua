@@ -276,8 +276,9 @@ function Execute.swapRangedBack()
     end
 end
 
--- Mirrors Sub PullWithRanged RSwitch==1 path (kissassist.mac:10083).
-local function pullWithRanged(mobID)
+-- Mirrors Sub PullWithRanged RSwitch==1 path (kissassist.mac:10083). Returns a shorter
+-- pull distance (80%) when the game says the mob is out of reach (mac:10139-10150).
+local function pullWithRanged(mobID, pullDist)
     local s = _state
     if mq.TLO.Me.Combat() then
         mq.cmd('/attack off')
@@ -294,6 +295,11 @@ local function pullWithRanged(mobID)
         mq.doevents()
         if halted() then return end  -- paused or holding
         if hasAggro() then s.pull.pulled = true; return end
+        if s.movement.toClose then return end  -- the next try is melee (mac:10135)
+        if s.pull.tooFar or s.movement.cantHit then
+            s.pull.tooFar, s.movement.cantHit = false, false
+            return math.floor(pullDist * 8 / 10)
+        end
         -- "You cannot see your target.": face it, wait a second and try again (mac:10113-10118)
         if s.movement.cantSee then
             if mq.TLO.Target.ID() then
@@ -325,6 +331,8 @@ local function pullWithPet(mobID)
     -- Re-send the pet each 2s window it isn't moving; give up after 6 idle windows (mac:10323-10346)
     local petMoving    = false
     local triedSending = 0
+    -- Not in the mac: a pet that keeps moving but never gets aggro would go on forever
+    local deadline = math.max(s.timers.pullTimer or 0, os.clock() + 30)
     while not hasAggro() do
         if halted() then break end  -- paused or holding
         if not petMoving then mq.cmd('/pet attack') end
@@ -339,7 +347,7 @@ local function pullWithPet(mobID)
         end
         local sp = mq.TLO.Spawn('id ' .. mobID)
         if not sp() or (sp.Type() or ''):lower() == 'corpse' then break end
-        if triedSending > 5 then break end
+        if triedSending > 5 or os.clock() > deadline then break end
     end
     if hasAggro() then s.pull.pulled = true end
     mq.cmd('/pet back off')
@@ -357,6 +365,7 @@ local function pullWithCast(mobID, pullDist)
         mq.cmd('/look 0')
     end
     local tries = 0
+    local deadline = os.clock() + 5  -- for standing still
     while tries < 5 do
         mq.doevents()
         if halted() then return end  -- paused or holding
@@ -381,6 +390,8 @@ local function pullWithCast(mobID, pullDist)
                 mq.delay(1000, function() return hasAggro() end)
                 break
             end
+        elseif os.clock() > deadline then
+            break
         else
             mq.delay(100)
         end
@@ -398,6 +409,22 @@ end
 -- ---------------------------------------------------------------------------
 local DONE = 'done'
 
+-- Aggro without a pull: that mob is the target now (mac:9658). It is the one in the
+-- first Auto Hater slot, or in the second when the first still holds the mob that was
+-- there before this pull (chain pulling).
+local function takeAggro()
+    local s = _state
+    local aggroID = xtSlotID(s.combat.xTSlot)
+    if s.pull.chainPull ~= 0 and tostring(aggroID) == s.pull.beginMobID then
+        aggroID = xtSlotID(s.combat.xTSlot2)
+    end
+    if aggroID == 0 then aggroID = s.combat.myTargetID end
+    s.pull.pulled         = true
+    s.combat.myTargetID   = aggroID
+    s.combat.myTargetName = mq.TLO.Spawn('id ' .. aggroID).CleanName() or '?'
+    stopMoving()
+end
+
 -- Events, own corpse, early aggro, mobs already in camp (mac:9645-9671).
 local function preMoveChecks(r)
     local s = _state
@@ -412,15 +439,8 @@ local function preMoveChecks(r)
     -- GrabCorpse: own corpse within MaxRadius during pull (mac:9645)
     if grabOwnCorpse(s.pull.maxRadius, 1) then r.returnStat = 'btcr'; return DONE end
 
-    -- Something already has aggro on us (mac:9658). The .mac retargets
-    -- AggroTargetID, i.e. the mob in the first Auto Hater XTarget slot.
     if hasAggro() then
-        local aggroID = mq.TLO.Me.XTarget(s.combat.xTSlot).ID() or 0
-        if aggroID == 0 then aggroID = s.combat.myTargetID end
-        s.pull.pulled         = true
-        s.combat.myTargetID   = aggroID
-        s.combat.myTargetName = mq.TLO.Spawn('id ' .. aggroID).CleanName() or '?'
-        stopMoving()
+        takeAggro()
         _utils.debug('pull', 'executePull: early aggro detected')
         return DONE
     end
@@ -569,7 +589,8 @@ end
 -- or when the mob is out of sight (out of pet range for a pet pull).
 local function btcrCheck(r)
     local s, sp = _state, r.sp
-    if s.pull.pulled or hasAggro() then return DONE end
+    if s.pull.pulled then return DONE end
+    if hasAggro() then takeAggro(); return DONE end
     if r.returnStat == 'btcr' then
         if r.flag == 4 then return DONE end
         if r.withAlt ~= 'Pet' then
@@ -590,6 +611,7 @@ local function dispatch(r)
     local myDist3D = sp.Distance3D() or 999
     if not (myDist3D < s.pull.range or
             (withAlt == 'Melee' and myDist3D < s.pull.range * 2)) then
+        if r.flag == 5 then return DONE end  -- at the edge of MaxRadius: no closer (mac:9917)
         return
     end
     stopMoving()
@@ -616,12 +638,18 @@ local function dispatch(r)
         end
     end
 
+    -- Too close for a bow: melee (mac:9876, 9891). Hunters too; the mac has nothing for them.
+    if withAlt == 'Ranged' and not petSent and (myDist3D < 30 or s.movement.toClose) then
+        printf('\awMob too close for Ranged. Switching to Melee.')
+        withAlt = 'Melee'
+    end
+
     if petSent then
         s.pull.pulled = true
     elseif withAlt == 'Melee' then
         pullWithMelee(mobID)
-    elseif withAlt == 'Ranged' and not s.movement.toClose then
-        pullWithRanged(mobID)
+    elseif withAlt == 'Ranged' then
+        r.pullDist = pullWithRanged(mobID, r.pullDist) or r.pullDist
     elseif withAlt == 'Pet' then
         pullWithPet(mobID)
     else
@@ -647,16 +675,16 @@ end
 local function finishPull(r)
     local s = _state
     mq.cmd('/moveto dist 10')
-    if not s.pull.pulled and hasAggro() then
-        s.pull.pulled = true
-        r.returnStat  = ''
-    end
+    if not s.pull.pulled and hasAggro() then takeAggro() end
+    -- A pull that landed isn't given up, also when it was from the edge of MaxRadius
+    if s.pull.pulled then r.returnStat = '' end
     if r.withAlt == 'Ranged' then Execute.swapRangedBack() end  -- mac:9931
     s.pull.pulling = false
     -- Paused or holding mid-pull: not a failed pull, so no ignore list, no walk back
     if halted() then return end
 
     if r.returnStat == 'btcr' then
+        stopMoving()
         -- Don't keep retrying a mob we couldn't pull (mac:9936-9942).
         if s.combat.myTargetID ~= 0 then
             Pull.ignoreAdd(s.combat.myTargetID, 'pull2')
@@ -708,6 +736,8 @@ function Execute.executePull(mobID)
 
     s.pull.pulled  = false
     s.pull.tooFar  = false
+    s.movement.toClose = false  -- mac:9621-9622
+    s.movement.cantHit = false
     -- Pull attempt deadline (~25 s), extended while actively moving.
     s.timers.pullTimer = os.clock() + 25
 

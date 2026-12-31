@@ -145,6 +145,12 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_fight.lua` | #488: the fight loop (when it starts and ends, the first engage, each round), CombatPet and AggroCheck |
 | `unit/test_check_buffs.lua` | #488: `Buffs.checkBuffs`: when a pass runs, what each kind of `[Buffs]` entry casts and on whom, and the wait before it is cast again |
 | `unit/test_pet.lua` | #488: `Pet.doPetStuff` (summoning, focus item, suspended pets, stance, hold and taunt) and `Pet.petToys` with bags, a cursor and a trade window |
+| `unit/test_mez_check.lua` | #505: `Mez.check`: which mob is mezzed and when (limits, immune mobs, the main assist, failed casts), the AE mez, `Mez.aeCheck` and `Mez.breakMez` |
+| `unit/test_adds_and_start.lua` | #505: `Combat.checkForCombat`: when a fight starts, the waits for the main assist and for the mob, an offtank taking over, getting into line of sight; `Combat.checkForAdds` |
+| `unit/test_pull_approach.lua` | #505: carrying out a pull (`Execute.executePull`): when the puller stops, gives up or tries again on the way, pulling with a spell, melee, bow or pet, and waiting in camp for the mob |
+| `unit/test_chase.lua` | #505: `Movement.doWeChase`: when to follow, with and without a mesh, the leash, mobs about, and when to stop |
+| `unit/test_buff_requests.lua` | #505: buffs and pet toys other characters ask for, casting for mana, and telling the others which buffs are up (`Buffs.writeBuffs` and the pet and mercenary versions) |
+| `unit/test_casting.lua` | #505: `Cast.castWhat` and what it calls: which kind of ability, readiness, target, invisible / sitting / moving, retries, cutting a cast short, pulls, AAs and items, memorizing into the misc gems and back, the buff stacking check, bards |
 | `unit/test_window.lua` | #488: the KissAssist window. Draws every tab with a strict stand-in ImGui, then uses every control once with the real Control and config: no errors, commands accepted, settings kept after the config is loaded again |
 | `unit/test_weave.lua` | `\|weave` DPS entries (#296) |
 | `unit/test_configio.lua` | `/kactl import` (#198): sources, section choice, merge, the condition check, missing abilities, backup, waiting for the main loop's next pass, a fight or a changed setting in between, the old config back after an error, undo |

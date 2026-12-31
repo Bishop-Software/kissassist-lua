@@ -110,7 +110,8 @@ function M.run(TH, MockMQ)
             end
             local m = pc(id)
             if id == 50 then m = { id = 50, dist = me.mobDist } end
-            return { ID = val(m and m.id or 0), Distance = val(m and m.dist), CleanName = val(m and m.name), Type = val('PC') }
+            return { ID = val(m and m.id or 0), Distance = val(m and m.dist), CleanName = val(m and m.name), Type = val('PC'),
+                     Dead = val(m and m.dead), Hovering = val(m and m.hovering) }
         end)
         local log = function(name) return function() casts[#casts + 1] = name end end
         Buffs.init(s, { debug = function() end, resolveSpellRank = function(n) return spells[n .. ' Rk. II'] and n .. ' Rk. II' or n end }, {
@@ -290,6 +291,11 @@ function M.run(TH, MockMQ)
     eq(buffs('Hazy Symbiosis', nil, pet(symbiosis)), 'Hazy Symbiosis@7', 'Symbiosis: cast on the pet')
     eq(buffs('Hazy Symbiosis', nil, pet(function() symbiosis(); on['Hazy Symbiosis'] = true end)), '', 'Symbiosis: I have the buff')
     eq(buffs('Pact', nil, pet(function() spells.Pact.book = 'Pact' end)), '', 'other pet spells from the book belong in PetBuffs')
+    -- A dead group member who hasn't released
+    for _, how in ipairs({ 'dead', 'hovering' }) do
+        eq(buffs('Haste', GROUP, function() group[1][how] = true; spells.Haste.range = 100 end):find('@101', 1, true), nil, 'no buff for a member who is ' .. how)
+        yes(buffs('Haste', GROUP, function() group[1][how] = true; spells.Haste.range = 100 end):find('@102', 1, true), 'the others get it: ' .. how)
+    end
     -- |MA with the main assist outside the group (mac:4408)
     local function away(dist) return function() s.outsider = { id = 200, name = 'Tank', dist = dist or 10 }; spells.Haste.range = 100 end end
     for _, entry in ipairs({ 'Haste|MA', 'Haste|Dual|Speed|MA', 'Unity|MA' }) do
@@ -297,6 +303,7 @@ function M.run(TH, MockMQ)
         eq(buffs(entry, GROUP, away()), want, entry .. ': outside the group')
         eq(pass(), '', entry .. ': outside the group, then waits')
         eq(buffs(entry, nil, away()), want, entry .. ': I have no group')
+        eq(buffs(entry, GROUP, function() away()(); s.outsider.dead = true end), '', entry .. ': not when they are dead')
     end
     eq(buffs('Haste|MA', GROUP, away(150)), '', '|MA outside the group: too far away')
     eq(buffs('Haste|!MA', GROUP, away()), 'Haste@102 Haste@101 Haste@1', '|!MA: only my group')

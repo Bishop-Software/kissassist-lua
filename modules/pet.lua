@@ -590,7 +590,7 @@ local function giveTo(gItem, gTarget, giveNow)
 end
 
 -- Main pet toy orchestration. Casts or retrieves each toy and gives it to the pet.
--- Mirrors Sub PetToys (kissassist.mac:5586-5830).
+-- Mirrors Sub PetToys (kissassist.mac:5586-5830). Returns true when it gave something.
 function Pet.petToys(petName)
     if (mq.TLO.Me.Pet.ID() or 0) == 0 then return end
 
@@ -618,6 +618,7 @@ function Pet.petToys(petName)
 
     local isMyPet  = (mq.TLO.Me.Pet.CleanName() or '') == petName
     local toysTemp = s.pet.toysGave
+    local gave     = false
     local toDo     = {}  -- condition number of each toy to try again, 0 for a failed cast
 
     if isMyPet then
@@ -698,7 +699,7 @@ function Pet.petToys(petName)
                     goto continue
                 end
                 mq.delay(15000, function() return (mq.TLO.Cursor.ID() or 0) > 0 end)
-                if (mq.TLO.Cursor.ID() or 0) == 0 then return end
+                if (mq.TLO.Cursor.ID() or 0) == 0 then return gave end
             end
 
             -- Handle summoned container on cursor (mac:5695-5741)
@@ -760,6 +761,7 @@ function Pet.petToys(petName)
                 mq.delay(1000)
 
                 -- Record this item as given
+                gave = true
                 if toysTemp:find(':' .. secondPart .. '1', 1, true) then
                     toysTemp = toysTemp .. string.format('|%s:%s2', petToySpell, secondPart)
                 else
@@ -822,6 +824,7 @@ function Pet.petToys(petName)
                     if (jItem.ID() or 0) > 0 and (jItem.Name() or '') ~= '' then
                         secondPart = jItem.Name() or ''
                         giveTo(secondPart, petID, false)
+                        gave = true
                     end
                     mq.delay(1000)
                     ::next_j::
@@ -866,6 +869,7 @@ function Pet.petToys(petName)
     end
 
     _utils.debug('pet', 'Pet.petToys: done (petName=%s)', petName)
+    return gave
 end
 
 -- ---------------------------------------------------------------------------

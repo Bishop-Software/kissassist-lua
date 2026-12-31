@@ -111,7 +111,7 @@ function M.run(TH, MockMQ)
     }
     Cast.init(cs, { debug = function() end })
     local maHP = 50
-    MockMQ.set('TLO.Spawn', function() return { PctHPs = function() return maHP end } end)
+    MockMQ.set('TLO.Spawn', function() return { PctHPs = function() return maHP end, Dead = function() end, Hovering = function() end } end)
 
     TH.assert_true(Cast.maNeedsHeal(), 'MA at 50% and I have a heal: cancel DPS')
     maHP = 75

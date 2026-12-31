@@ -206,6 +206,42 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.core.cond', 'modules.pet' },
     },
     {
+        name         = 'test_mez_check',
+        path         = 'tests.unit.test_mez_check',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.cc.mezlist', 'modules.cc.mez' },
+    },
+    {
+        name         = 'test_adds_and_start',
+        path         = 'tests.unit.test_adds_and_start',
+        useMock      = true,
+        clearModules = { 'modules.combat', 'modules.combat.util', 'modules.movement.avoid' },
+    },
+    {
+        name         = 'test_pull_approach',
+        path         = 'tests.unit.test_pull_approach',
+        useMock      = true,
+        clearModules = { 'modules.pull.util', 'modules.pull.execute', 'modules.movement.avoid' },
+    },
+    {
+        name         = 'test_chase',
+        path         = 'tests.unit.test_chase',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.movement', 'modules.movement.avoid' },
+    },
+    {
+        name         = 'test_buff_requests',
+        path         = 'tests.unit.test_buff_requests',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.buffs' },
+    },
+    {
+        name         = 'test_casting',
+        path         = 'tests.unit.test_casting',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.control.events', 'modules.movement.avoid', 'modules.cast' },
+    },
+    {
         name         = 'test_window',
         path         = 'tests.unit.test_window',
         useMock      = true,

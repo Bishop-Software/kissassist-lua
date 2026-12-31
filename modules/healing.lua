@@ -295,7 +295,9 @@ local function singleHeal(name, targetID, hpPct, sentFrom)
         end
 
         _utils.debug('heals', string.format('singleHeal: %s (%d%%) -> %s', name, hpPct, spell))
+        _state.heal.castHealPct = threshold  -- castSpell stops the heal above it (mac SHealPct)
         _cast.castWhat(spell, targetID, sentFrom)
+        _state.heal.castHealPct = 0
         if _state.cast.castReturn == 'CAST_SUCCESS' then
             printf('\ag** %s on >> %s <<', spell, name or '')
             -- Check health again right away, except after healing a berserker (mac:6716)
