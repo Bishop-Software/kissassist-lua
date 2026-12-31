@@ -226,8 +226,10 @@ local function mezRadar()
                     end
                     if not found then
                         -- Add to first empty slot
-                        for _, entry in ipairs(arr) do
+                        for slot, entry in ipairs(arr) do
                             if entry[1] == 'NULL' then
+                                -- not the timer of the mob that had this slot (mac:7250)
+                                _state.timers['mezTimer' .. slot] = 0
                                 entry[1] = tostring(id)  -- compared as strings elsewhere
                                 entry[2] = sp.Level() or 0
                                 entry[3] = sp.CleanName() or ''
@@ -247,6 +249,36 @@ local function mezRadar()
 
     _utils.debug('mez', 'mezRadar: mobCount=%d mobAECount=%d aeClosest=%d',
         mobCount, mobAECount, _state.mez.aeClosest)
+end
+
+-- The mob the AE mez is cast on: a bard sings it on the target it has (mac:7450).
+local function aeTarget(closestID)
+    local tid = mq.TLO.Target.ID() or 0
+    return (_state.session.iAmABard and tid ~= 0) and tid or closestID
+end
+
+-- True when the AE mez would also hit mobs that aren't fighting us, and pull them
+-- (mac:7294-7297). A mob in an XTSlot that isn't Auto Hater is one of ours too.
+local function aeHitsBystanders(closestID)
+    local sp    = mq.TLO.Spawn('id ' .. aeTarget(closestID))
+    local range = mq.TLO.Spell(_state.mez.aeSpell).AERange() or 0
+    if range <= 0 then return false end
+    local around = string.format('loc %.2f %.2f radius %d', sp.X() or 0, sp.Y() or 0, range)
+    local all    = mq.TLO.SpawnCount('npc ' .. around)() or 0
+    local ours   = mq.TLO.SpawnCount('npc xtarhater ' .. around)() or 0
+    local xt     = mq.TLO.Me.XTarget(_state.combat.xTSlot or 0)
+    if (xt.ID() or 0) > 0 and xt.TargetType() ~= 'Auto Hater' and xt.Type() ~= 'PC' then ours = ours + 1 end
+    if ours >= all then return false end
+    _utils.debug('mez', 'AE mez held: %d of %d mobs in range are not fighting us', all - ours, all)
+    return true
+end
+
+-- True while the mob is in the extended target window.
+local function onXTarget(mobID)
+    for n = 1, _state.combat.xSlotTotal or 20 do
+        if (mq.TLO.Me.XTarget(n).ID() or 0) == mobID then return true end
+    end
+    return false
 end
 
 -- AE mez cast dispatch. Port of Sub MezMobsAE (kissassist.mac:7440).
@@ -270,7 +302,7 @@ local function mezMobsAE(aeTargetID)
     end
 
     if isBard then
-        local tid = (mq.TLO.Target.ID() or 0) ~= 0 and mq.TLO.Target.ID() or aeTargetID
+        local tid = aeTarget(aeTargetID)
         if _state.terminate then return end
         _cast.castWhat(spell, tid, 'Mez', 0, 0)
         if _state.terminate then return end
@@ -318,8 +350,7 @@ local function mezMobsAE(aeTargetID)
             announce('g', 'AE MEZ Complete-> %s', spell)  -- mac:7477
         else
             announce('y', 'AE MEZ %s Failed -> %s', spell, tostring(result))  -- mac:7479
-            local gemT = mq.TLO.Me.GemTimer(spell)() or 0
-            _state.timers.mezAE = mq.gettime() + (gemT * 1000)
+            _state.timers.mezAE = mq.gettime() + (mq.TLO.Me.GemTimer(spell)() or 0)  -- ms
         end
         if wasChasing then _state.session.chaseAssist = true end
     end
@@ -515,7 +546,8 @@ function Mez.check(sentFrom)
        and _state.mez.aeCount > 0
        and _state.mez.mobAECount >= _state.mez.aeCount
        and (_state.timers.mezAE or 0) < mq.gettime()
-       and _state.mez.aeClosest > 0 then
+       and _state.mez.aeClosest > 0
+       and not aeHitsBystanders(_state.mez.aeClosest) then
         mezMobsAE(_state.mez.aeClosest)
         -- Bard AE mez covers all targets; skip single-mez this pass.
         -- Single mez handles stragglers on the next tick via onMezBroke + per-slot timers.
@@ -545,6 +577,13 @@ function Mez.check(sentFrom)
 
         -- Dead or despawned (mac:7320-7323)
         if not mob or (mob.ID() or 0) == 0 or (mob.Type() or ''):lower() == 'corpse' then
+            entry[1] = 'NULL'; entry[2] = 'NULL'; entry[3] = 'NULL'
+            goto continue_mez
+        end
+
+        -- Not fighting us any more (charmed, memory blurred): a mez would wake up a fight
+        -- with it (mac:7402)
+        if mob.Type() == 'Pet' or not onXTarget(mob.ID()) then
             entry[1] = 'NULL'; entry[2] = 'NULL'; entry[3] = 'NULL'
             goto continue_mez
         end
@@ -635,7 +674,7 @@ end
 
 -- Port of Sub AECheck (kissassist.mac:12473) — simplified for mez AE threshold gate.
 function Mez.aeCheck()
-    if _state.mez.on == 0 then return end
+    if _state.mez.on ~= 1 and _state.mez.on ~= 3 then return end  -- 2 = single mez only
     if (mq.TLO.Target.Type() or ''):lower() == 'corpse' then return end
     if (tonumber(_state.combat.aggroTargetID) or 0) == 0 then return end
 
@@ -653,7 +692,7 @@ function Mez.aeCheck()
             if closest == 0 then closest = id end
         end
     end
-    if count >= _state.mez.aeCount then mezMobsAE(closest) end
+    if count >= _state.mez.aeCount and not aeHitsBystanders(closest) then mezMobsAE(closest) end
 end
 
 -- Port of Sub BreakMez (kissassist.mac:2123) — pettank roles only.
