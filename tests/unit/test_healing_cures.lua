@@ -135,6 +135,9 @@ function M.run(TH, MockMQ)
     setup({ 'A' }); ini[PAL], ini[OUTSIDER] = '9|9|0|0|0|0', '9|9|0|0|0|0'
     state.heal.curesOn = 3
     eq(run(), 'A@20:Cure', 'CuresOn=3: only the group')
+    setup({ 'A' }); mine.Poisoned = 9; group = {}
+    state.heal.curesOn = 3
+    eq(run(), 'A@10:Cure', 'CuresOn=3 without a group: yourself')
     setup({ 'A' }); ini[PAL], mine.Poisoned = '9|9|0|0|0|0', 9
     state.heal.curesOn = 2
     eq(run(), 'A@10:Cure', 'CuresOn=2: only yourself')

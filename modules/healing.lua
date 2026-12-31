@@ -910,8 +910,8 @@ function Heal.checkCures()
         local dist = spawn.Distance() or 9999
         if dist > 100 then goto next_target end
 
-        -- CuresOn=3: skip targets not in our group (mac:12657)
-        if curesOnVal == 3 then
+        -- CuresOn=3: skip targets not in our group, if there is one (mac:12657)
+        if curesOnVal == 3 and (mq.TLO.Group.Members() or 0) > 0 then
             local inGroup = false
             for gi = 0, (mq.TLO.Group.Members() or 0) do
                 local gm = mq.TLO.Group.Member(gi)
@@ -1373,6 +1373,7 @@ function Heal.recoverCorpses(rc_flag, rc_dist)
 
     while true do
         coffins = mq.TLO.FindItemCount('Tiny Jade Inlaid Coffin')() or 0
+        if coffins < 2 then break end  -- the last ones went on the previous corpse (mac:15386)
 
         -- Find a candidate: own corpse beyond threshold first (mac:15357)
         local summonID    = 0
