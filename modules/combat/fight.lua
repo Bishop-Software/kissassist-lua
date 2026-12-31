@@ -292,6 +292,8 @@ local function tickPreamble(myID, fromWhere)
     -- next fight() engages again.
     if Avoid.tick() or Avoid.takeRestart() then return BREAK end
 
+    Util.checkAggroOff()
+
     -- Event_GotHit's response, which the mac runs inside the /doevents above (mac:11054)
     require('modules.movement.gothit').respond()
     -- Event_CantSee: move back into line of sight and re-stick (mac:10820)
@@ -394,21 +396,23 @@ local function dpsPass(myID, role, fromWhere, chainPath)
         return BREAK, myID
     end
 
+    -- DoDebuffStuff: apply debuff-all DPS slots to target + nearby haters (mac:1179).
+    -- Doesn't need DPSOn.
+    if (_state.debuff.on or 0) > 0 and _debuff then
+        _debuff.check(_state.combat.myTargetID)
+        myID = _state.combat.myTargetID
+        if myID == 0 then
+            Combat.combatReset(0, fromWhere .. '_afterDebuff')
+            return BREAK, myID
+        end
+    end
+
     if _state.combat.dpsOn then
         -- Make visible if pure caster with no aggro timer (mac:1190)
         if not _state.combat.meleeOn
            and (_state.timers.aggroOff or 0) == 0
            and mq.TLO.Me.Invis() then
             mq.cmd('/makemevisible')
-        end
-        -- DoDebuffStuff: apply debuff-all DPS slots to target + nearby haters (mac:1179)
-        if (_state.debuff.on or 0) > 0 and _debuff then
-            _debuff.check(_state.combat.myTargetID)
-            myID = _state.combat.myTargetID
-            if myID == 0 then
-                Combat.combatReset(0, fromWhere .. '_afterDebuff')
-                return BREAK, myID
-            end
         end
         -- CombatCast (mac:1191)
         if _cast.combatCast then

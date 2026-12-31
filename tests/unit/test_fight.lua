@@ -244,6 +244,9 @@ function M.run(TH, MockMQ)
     fight('assist', function() s.dpsResult = function() s.combat.myTargetID = 0 end end)
     eq(s.resetFrom, 'test_afterCast', 'no mob left after a cast: over')
     fight('assist', function() s.debuff.on = 1 end); eq(did('debuff') > 0, true, 'DebuffOn: debuffs')
+    fight('assist', function() s.debuff.on = 1; s.combat.dpsOn = false end)
+    eq(did('debuff') > 0, true, 'DebuffOn: with DPSOn off too')
+    fight('assist'); eq(did('debuff'), 0, 'DebuffOn 0: none')
     -- Leaving early
     local function during(change) return function() onTick = function(t) if t == 3 then change() end end end end
     for label, case in pairs({
@@ -339,6 +342,29 @@ function M.run(TH, MockMQ)
     eq(aggro('Jolt|80|>|Pet', 90), '', 'aggro: on the pet, without one')
     eq(aggro('Taunts|100|<|INC', 90), '', 'aggro INC: not in melee range')
     eq(aggro('Taunts|100|<|INC', 90, 0, function() mobs[MOB].dist = 40 end), 'Taunts 10', 'aggro INC: on the way in')
+    -- Feigning to drop aggro: stand up again after 2 seconds (mac Event_Timer)
+    local function fade(how)
+        return function()
+            s.combat.aggroOn, s.combat.meleeOn, s.ready = true, false, { Fade = true }
+            s.combat.aggroArray = { { name = 'Fade|80|>' } }
+            MockMQ.set('TLO.Me.PctAggro', 100)
+            s.onCast = function() s[how or 'feign'] = true; s.fadedAt = now; s.combat.aggroArray = {} end
+        end
+    end
+    local realStand = MockMQ.cmd
+    MockMQ.cmd = function(cmd) if cmd == '/stand' then s.stoodAt = now end; realStand(cmd) end
+    fight('assist', fade(), 60)
+    yes(called('/stand'), 'feign: stands up')
+    eq(s.stoodAt - s.fadedAt >= 2 and s.stoodAt - s.fadedAt < 2.6, true, 'feign: after 2 seconds')
+    eq(s.timers.aggroOff, 0, 'feign: the timer is cleared for the next one')
+    eq(did('dps') > 2, true, 'feign: and fights on')
+    fight('assist', fade('invis'), 60)
+    yes(called('/makemevisible'), 'invisible: made visible')
+    fight('assist', function() fade()(); onTick = function(t) if s.feign and t > 5 then s.session.paused = true end end end)
+    no(called('/stand'), 'feign: paused by the user: stays down')
+    fight('assist', function() s.timers.aggroOff, s.invis, s.combat.meleeOn = 50, true, false end)
+    yes(called('/makemevisible'), 'an old timer does not keep a caster invisible')
+    MockMQ.cmd = realStand
     eq(aggro({ 'Jolt|80|>', 'Fade|80|>' }, 90), 'Jolt 10', 'aggro: one cast at a time')
     eq(aggro({ 'Jolt|80|>', 'Fade|80|>' }, 90, 0, function() castResult = 'CAST_RESIST' end), 'Jolt 10,Fade 10',
         'aggro: a failed cast goes on to the next')
