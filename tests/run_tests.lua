@@ -222,6 +222,24 @@ local unitTests = {
         clearModules = { 'modules.healing', 'modules.core.config' },
     },
     {
+        name         = 'test_healing_cures',
+        path         = 'tests.unit.test_healing_cures',
+        useMock      = true,
+        clearModules = { 'modules.healing', 'modules.core.config' },
+    },
+    {
+        name         = 'test_healing_group_rez',
+        path         = 'tests.unit.test_healing_group_rez',
+        useMock      = true,
+        clearModules = { 'modules.healing', 'modules.core.config' },
+    },
+    {
+        name         = 'test_healing_corpses',
+        path         = 'tests.unit.test_healing_corpses',
+        useMock      = true,
+        clearModules = { 'modules.healing', 'modules.core.config' },
+    },
+    {
         name         = 'test_pull_ranged_swap',
         path         = 'tests.unit.test_pull_ranged_swap',
         useMock      = true,
