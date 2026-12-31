@@ -163,6 +163,11 @@ function M.run(TH, MockMQ)
     eq(valid({ type = 'Pet', master = 'NPC' }), true, "valid: a mob's pet")
     eq(valid({ charmed = true }), false, 'valid: not a charmed mob')
     eq(valid({ name = 'Eye of Tank' }), false, "valid: not a player's Eye of Zomm")
+    local function ignored() s.pull.mobsToIgnore = 'a rat,A Mob' end
+    eq(valid({}, ignored), false, 'valid: not one on MobsToIgnore')
+    eq(valid({ slot = 3 }, ignored), true, 'valid: unless it is on XTarget')
+    eq(valid({ slot = 3, slotType = 'Group Assist Target' }, ignored), true, 'valid: in any kind of slot')
+    eq(valid({ name = 'a mob guard' }, ignored), true, 'valid: only the full name counts')
     eq(valid({}, function() s.pull.mobsToIgnoreByID = '|10|' end), false, 'valid: not one ignored by ID')
     eq(valid({}, function() s.pull.ignore1 = '|10|' end), true, 'valid: the pull ignore list only counts...')
     eq(valid({}, function() s.pull.ignore1, s.pull.pulling = '|10|', true end), false, '...while pulling (mac:994)')
@@ -195,6 +200,10 @@ function M.run(TH, MockMQ)
     eq(pick({ [10] = { x = 20, slot = 1, named = true }, [11] = { x = 10, slot = 2 } }), 10, 'pick: a named first')
     eq(pick({ [10] = { x = 20, slot = 1, immune = true }, [11] = { x = 10, slot = 2 } }, function() alerts = 1 end), 10,
         'pick: then a mez-immune one')
+    eq(pick({ [10] = { x = 20, slot = 1 }, [11] = { x = 10, slot = 2 }, [12] = { x = 90, immune = true } },
+        function() alerts = 3 end), 11, 'pick: a mez-immune mob elsewhere in the zone changes nothing')
+    eq(pick({ [10] = { x = 20, slot = 1 }, [11] = { x = 30, slot = 2, immune = true, type = 'Corpse' }, [12] = { x = 25, slot = 3 } },
+        function() alerts = 1 end), 10, 'pick: nor does a mez-immune corpse')
     eq(pick({ [10] = { x = 20, slot = 1, hp = 40 }, [11] = { x = 10, slot = 2 } }), 10, 'pick: the most hurt before the closest')
     eq(pick({ [10] = { x = 60, slot = 1, hp = 40 }, [11] = { x = 10, slot = 2 }, [12] = { x = 15, slot = 3 } }), 11,
         'pick: unless it is out of melee range')

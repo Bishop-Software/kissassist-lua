@@ -212,20 +212,17 @@ local function getCombatTarget()
            and aggroID ~= 0 then
         -- Multiple mobs — priority: named > alert-4 > closest/hurt/level
         local namedID = mq.TLO.Spawn('xtarhater named').ID() or 0
+        -- Alert 4 holds the zone's mez-immune mobs, which may not be in this fight (mac:855)
+        local immuneID = 0
+        if (mq.TLO.Alert(4).Size() or 0) > 0 then
+            local immune = mq.TLO.NearestSpawn(1, 'xtarhater alert 4')
+            if (immune.Type() or 'Corpse') ~= 'Corpse' then immuneID = immune.ID() or 0 end
+        end
         if namedID ~= 0 then
             targetAndWait(namedID)
 
-        elseif (mq.TLO.Alert(4).Size() or 0) > 0 then
-            local a4sp   = mq.TLO.Spawn('xtarhater alert 4')
-            local a4id   = a4sp and a4sp.ID() or 0
-            local a4type = a4id ~= 0 and (mq.TLO.Spawn('id ' .. a4id).Type() or '') or ''
-            if a4id ~= 0 and a4type:lower() ~= 'corpse' then
-                local nearA4 = mq.TLO.NearestSpawn(1, 'xtarhater alert 4')
-                local nearID = nearA4 and nearA4.ID() or 0
-                if nearID ~= 0 then
-                    targetAndWait(nearID)
-                end
-            end
+        elseif immuneID ~= 0 then
+            targetAndWait(immuneID)
 
         else
             -- Iterate all xtarhater spawns; find closest, highest level, most hurt

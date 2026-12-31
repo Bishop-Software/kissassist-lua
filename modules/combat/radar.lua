@@ -5,6 +5,7 @@
 local mq     = require('mq')
 local Config = require('modules.core.config')
 local Util   = require('modules.combat.util')
+local inNameList = require('modules.pull.util').inNameList
 
 local Radar = {}
 local _state, _utils
@@ -16,6 +17,14 @@ local getMASpawn   = Util.getMASpawn
 function Radar.init(state, utils)
     _state = state
     _utils = utils
+end
+
+-- On any of our XTarget slots (mac XTCHECK)
+local function onXTarget(mobID)
+    for slot = 1, 10 do
+        if mq.TLO.Me.XTarget(slot).ID() == mobID then return true end
+    end
+    return false
 end
 
 -- Returns true if valid. Sets state.combat.validTarget as a side-effect.
@@ -45,6 +54,8 @@ local function validateTarget(spawnID)
     }
     if badTypes[mobType] or badTypes[mobType:upper()] then return false end
 
+    -- MobsToIgnore: leave it alone unless it's on XTarget (mac:972)
+    if inNameList(_state.pull.mobsToIgnore, mobName) and not onXTarget(mobID) then return false end
     -- Ignore-by-ID list ("|id|id|", see Pull.ignoreAdd)
     local ignByID = _state.pull.mobsToIgnoreByID or 'null'
     if ignByID ~= 'null' and ignByID:find('|' .. mobID .. '|', 1, true) then return false end
