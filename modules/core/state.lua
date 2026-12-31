@@ -106,6 +106,7 @@ local State = {
         meleeDistance      = 75,
         meleeOn            = false,
         namedCheck         = false,
+        namedID            = 0,     -- the named that burn was for
         namedWatchList     = {},
         burnListRaw        = 'null',   -- this zone's MobsToBurn as written in KissAssist_Info.ini (UI)
         petTargetSwitch    = false,    -- set from INI [General] PetTargetSwitch

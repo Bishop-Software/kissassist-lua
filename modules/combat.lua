@@ -8,7 +8,7 @@ local Fight     = require('modules.combat.fight')
 local Avoid     = require('modules.movement.avoid')
 
 local Combat = {}
-local _state, _utils, _heal, _movement, _bard, _mez, _debuff, _comms, _charm, _buffs
+local _state, _utils, _cast, _heal, _movement, _bard, _mez, _debuff, _comms, _charm, _buffs
 
 local isDeadOrGone  = Util.isDeadOrGone
 local distFromCamp  = Util.distFromCamp
@@ -53,6 +53,7 @@ end
 function Combat.init(state, utils, cast, heal, movement, bard, cond, mez, debuff, buffs, comms, merc, charm)
     _state    = state
     _utils    = utils
+    _cast     = cast
     _heal     = heal
     _movement = movement
     _bard     = bard
@@ -237,13 +238,21 @@ function Combat.checkForAdds(calledFrom)
     if _state.pull.pulling then return end
     if not _state.combat.dpsOn and not _state.combat.meleeOn then return end
 
+    -- From camp, or from me when there is none (the mac measures from me, mac:2346)
+    local mv      = _state.movement
+    local hasCamp = mv.campX ~= 0 or mv.campY ~= 0
+    local function mobDist(sp)
+        if not hasCamp then return sp.Distance() or 999 end
+        return distFromCamp(sp.Y() or 0, sp.X() or 0)
+    end
+    local function myDist()
+        return hasCamp and distFromCamp(mq.TLO.Me.Y() or 0, mq.TLO.Me.X() or 0) or 0
+    end
+
     local role     = _state.session.role
     local isPuller = role == 'puller' or role == 'pullertank' or role == 'pullerpettank'
 
-    if isPuller then
-        local campDist = distFromCamp(mq.TLO.Me.Y() or 0, mq.TLO.Me.X() or 0)
-        if campDist >= _state.movement.campRadius then return end
-    end
+    if isPuller and myDist() >= mv.campRadius then return end
 
     if _state.session.iAmDead then return end
     if _state.pull.chainPull == 2 or _state.dps.paused then return end
@@ -260,8 +269,7 @@ function Combat.checkForAdds(calledFrom)
     if (mq.TLO.Target.ID() or 0) == 0 and myID ~= 0 and not _state.combat.manualTargetMode then
         local sp = mq.TLO.Spawn('id ' .. myID)
         if sp and (sp.ID() or 0) ~= 0 then
-            local spDist = distFromCamp(sp.Y() or 0, sp.X() or 0)
-            if spDist < _state.movement.campRadius then
+            if mobDist(sp) < mv.campRadius then
                 mq.cmd('/squelch /target id ' .. myID)
                 return
             end
@@ -270,12 +278,8 @@ function Combat.checkForAdds(calledFrom)
 
     -- Add spam popup + optional broadcast (mac:2351–2356)
     if aggroID ~= 0 and myID == 0 then
-        local aggrSp   = mq.TLO.Spawn('id ' .. aggroID)
-        local aggrY    = aggrSp and aggrSp.Y() or 0
-        local aggrX    = aggrSp and aggrSp.X() or 0
-        local aggrDist = distFromCamp(aggrY, aggrX)
         local addExpiry = _state.timers.addSpam or 0
-        if aggrDist <= _state.movement.campRadius and os.clock() >= addExpiry then
+        if mobDist(mq.TLO.Spawn('id ' .. aggroID)) <= mv.campRadius and os.clock() >= addExpiry then
             mq.cmd('/popup Add(s) in camp detected')
             local isTank = role == 'tank' or role == 'pullertank'
                         or role == 'pettank' or role == 'pullerpettank'
@@ -294,10 +298,7 @@ function Combat.checkForAdds(calledFrom)
     end
 
     -- Puller still returning toward camp — don't stall (mac:2358)
-    if isPuller and _state.pull.pulled then
-        local campDist = distFromCamp(mq.TLO.Me.Y() or 0, mq.TLO.Me.X() or 0)
-        if campDist >= 15 then return end
-    end
+    if isPuller and _state.pull.pulled and myDist() >= 15 then return end
 
     -- Tank roles acquire aggroTargetID if no target (mac:2359)
     local isTankRole = role == 'tank'    or role == 'pullertank'
@@ -411,6 +412,32 @@ local function clearDead()
     if sick or corpses == 0 then _state.session.iAmDead = false end
 end
 
+-- True when a wait for a target has to end: paused, dead or running from a mob.
+-- Commands run during a delay, game events only in doevents.
+local function stopWaiting()
+    mq.doevents()
+    return _state.terminate or _state.session.paused or mq.TLO.Me.Hovering() or Avoid.tick()
+end
+
+-- With DPS and melee off no fight() runs a called burn (mac:554) and no combatReset ends
+-- it or gets ready for the next named.
+local function burnWithoutFight()
+    local c = _state.combat
+    if c.burnActive or c.namedCheck then
+        local over = (mq.TLO.SpawnCount('xtarhater')() or 0) == 0
+        if over then c.burnActive = false end
+        if over or isDeadOrGone(c.namedID) then c.namedCheck = false end
+    end
+    if c.burnOn and c.burnID ~= 0 then
+        if not isDeadOrGone(c.burnID) then
+            c.myTargetID = c.burnID
+            _cast.doBurn()
+            c.myTargetID = 0
+        end
+        c.burnID = 0
+    end
+end
+
 -- Mirrors Sub CheckForCombat (kissassist.mac:484).
 -- Called from the main loop each tick when dpsOn or meleeOn.
 -- skipCombat: 0=full combat path, 1=healer/no-DPS mode (cures/heals only, no melee)
@@ -487,6 +514,7 @@ function Combat.checkForCombat(skipCombat, fromWhere, waitTime)
                     break
                 end
                 mq.delay(50)
+                if stopWaiting() then return end
             end
             -- Reposition to LOS before engaging (mac:516)
             if _state.combat.losBeforeCombat then
@@ -529,6 +557,10 @@ function Combat.checkForCombat(skipCombat, fromWhere, waitTime)
 
                         if cnt > 0 or os.clock() >= engageDeadline then break end
                         mq.delay(50)
+                        if stopWaiting() then return end
+                        -- Ends the wait above when nothing is on me any more (mac:523)
+                        Combat.mobRadar('los', md)
+                        aID = tonumber(_state.combat.aggroTargetID) or 0
                     end
                 end
             end
@@ -536,10 +568,13 @@ function Combat.checkForCombat(skipCombat, fromWhere, waitTime)
             Combat.getCombatTarget()
         end
 
+        if _state.session.paused then return end  -- paused while picking a target
+
         -- Engage combat for the acquired target (Step 4.5)
         if _state.combat.myTargetID ~= 0 then
             Combat.fight(fromWhere)
         end
+        if _state.session.paused then return end
 
         -- FeignAggroCheck: if we FD'd to drop aggro, wait before standing (mac:538)
         if mq.TLO.Me.Feigning() or mq.TLO.Me.Invis() then
@@ -557,6 +592,7 @@ function Combat.checkForCombat(skipCombat, fromWhere, waitTime)
     if skipCombat == 1 and _heal then
         _heal.checkCures()
         _heal.checkHealth('SkipCombat')
+        burnWithoutFight()
         -- NamedWatch IgnoreTarget=true: scan xtarhater for nearby named (mac:576)
         if not _state.combat.namedCheck then namedWatch(true) end
     end

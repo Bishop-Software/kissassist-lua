@@ -215,6 +215,7 @@ local function namedWatch(ignoreTarget)
             mq.cmd('/echo *** Mob:('  .. sp.CleanName() .. ') is a NAMED!')
             if _cast.doBurn then _cast.doBurn() end
             _state.combat.namedCheck = true
+            _state.combat.namedID    = myID
         end
     else
         -- Healer/caster path: scan xtarhater for a nearby named (mac:12915)
@@ -252,6 +253,7 @@ local function namedWatch(ignoreTarget)
         mq.cmd('/echo *** Mob:('  .. tName .. ') is a NAMED!')
         if _cast.doBurn then _cast.doBurn() end
         _state.combat.namedCheck = true
+        _state.combat.namedID    = foundID
         _state.combat.myTargetID = 0   -- reset after burn (mac:12945)
     end
 end
