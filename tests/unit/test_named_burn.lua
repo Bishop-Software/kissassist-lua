@@ -40,11 +40,19 @@ function M.run(TH, MockMQ)
     tick(100)
     tick(100)
     TH.assert_eq(burns, 1, 'first named: one burn, not one every tick')
+    TH.assert_eq(s.combat.namedID, 100, 'and it knows which named that was')
     Combat.combatReset(0, 'test')
     TH.assert_eq(s.combat.namedCheck, false, 'combat reset: ready for the next named')
     tick(200)
     tick(200)
     TH.assert_eq(burns, 2, 'second named: its own burn')
+
+    -- With DPS and melee off any named on XTarget counts, targeted or not
+    MockMQ.set('TLO.SpawnCount', function() return function() return 1 end end)
+    s.combat.namedID, s.combat.myTargetID = 0, 0
+    Abilities.namedWatch(true)
+    TH.assert_eq(burns, 3, 'DPS and melee off: a named on XTarget gets a burn')
+    TH.assert_eq(s.combat.namedID .. ' ' .. s.combat.myTargetID, '100 0', 'it knows which one, and leaves no target behind')
 
     for _, m in ipairs(STUBBED) do package.loaded[m] = nil end
 end

@@ -8,6 +8,7 @@ local M = {}
 local CLEAR = { 'modules.combat', 'modules.combat.util', 'modules.combat.settings', 'modules.combat.abilities',
     'modules.combat.radar', 'modules.combat.targeting', 'modules.combat.fight', 'modules.movement.avoid' }
 local MOB, ADD, MA = 100, 101, 50
+local CAMP = 1000  -- X of the camp; every x below is the distance from it
 
 function M.run(TH, MockMQ)
     TH.setSuite('test_adds_and_start')
@@ -42,7 +43,7 @@ function M.run(TH, MockMQ)
     }
     local Combat = require('modules.combat')
 
-    -- One mob; dist is from me, x from the camp at 0,0 when there is one
+    -- One mob; dist is from me, x from the camp
     local function mob(o)
         o = o or {}
         return { type = o.type or 'NPC', x = o.x or 10, dist = o.dist or 10, los = o.los ~= false, reach = o.reach or 14 }
@@ -56,10 +57,10 @@ function M.run(TH, MockMQ)
         s = {
             session = { role = 'assist', iAmMA = false, mainAssist = 'Tank', chaseAssist = false },
             combat  = { dpsOn = true, meleeOn = true, meleeDistance = 75, myTargetID = 0, mobCount = 0, aggroTargetID = '',
-                        forcedTargetID = 0, namedCheck = false },
+                        forcedTargetID = 0, namedCheck = false, namedID = 0, burnOn = true, burnID = 0, burnActive = false },
             misc = {}, mez = { mobFlag = false }, dps = {}, buffs = {}, timers = {},
             pull = { chainPull = 0, moveUse = 'nav' },
-            movement = { campRadius = 30, campX = 0, campY = 0, whoToChase = 'Tank' },
+            movement = { campRadius = 30, campX = CAMP, campY = 0, whoToChase = 'Tank' },
         }
         local none = { ID = val(0), Type = val(nil), X = val(nil), Y = val(nil), Distance3D = val(nil), LineOfSight = val(false), MaxRangeTo = val(nil) }
         local function spawn(q)
@@ -67,7 +68,7 @@ function M.run(TH, MockMQ)
             local m = w.spawns[tonumber(tostring(q):match('^id (%d+)$')) or -1]
             if not m then return none end
             local id = tonumber(q:match('%d+'))
-            return { ID = val(id), Type = val(m.type), X = val(m.x), Y = val(0), Distance = val(m.dist), Distance3D = val(m.dist),
+            return { ID = val(id), Type = val(m.type), X = val(CAMP + m.x), Y = val(0), Distance = val(m.dist), Distance3D = val(m.dist),
                      LineOfSight = val(m.los), MaxRangeTo = val(m.reach) }
         end
         MockMQ.set('TLO.Spawn', spawn)
@@ -75,13 +76,14 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Target.Type', function() return (w.spawns[w.target] or {}).type or w.targetType end)
         MockMQ.set('TLO.Me.CleanName', val('Me'))
         MockMQ.set('TLO.Me.Y', val(0))
-        MockMQ.set('TLO.Me.X', function() return w.x end)
+        MockMQ.set('TLO.Me.X', function() return CAMP + w.x end)
         for k, f in pairs({ Moving = 'moving', Hovering = 'hovering', Feigning = 'feigning', Invis = 'invis', InInstance = 'instance' }) do
             MockMQ.set('TLO.Me.' .. k, function() return w[f] == true end)
         end
         MockMQ.set('TLO.Me.Buff', function() return { ID = val(nil) } end)
         MockMQ.set('TLO.SpawnCount', function(q)
             if q:find('^pccorpse') then return val(1) end
+            if q == 'xtarhater' then return val(w.haters or 0) end
             w.counted = q
             return val(w.near and w.near() or 0)
         end)
@@ -90,7 +92,7 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Navigation.Active', function() return w.nav end)
         MockMQ.set('TLO.MoveTo.Moving', function() return w.walking == true end)
         if change then change() end
-        Combat.init(s, { debug = noop }, {},
+        Combat.init(s, { debug = noop }, { doBurn = function() log[#log + 1] = 'burn:' .. s.combat.myTargetID end },
             { checkHealth = function(from) log[#log + 1] = 'health:' .. from end, checkCures = note('cures') },
             { doWeChase = note('chase'), doWeMove = note('camp') }, nil, nil,
             { check = note('mez'), aeCheck = note('aemez') }, nil, nil,
@@ -196,11 +198,11 @@ function M.run(TH, MockMQ)
         got = pass(function() arrives(2)(); w.count = 0 end, 0, 200)
         yes(now > 1001.9 and now < 1002.2 and got == 'chase pick fight' .. REST, 'it picks a target when the mob is in camp')
         eq(s.combat.mobCount, 1, 'and counts it')
-        eq(w.counted, 'xtarhater loc 0 0 radius 75 zradius 50', 'counted around the camp')
-        pass(function() arrives(0)(); w.x, s.movement.campX, s.movement.campY = 200, 5, 7 end, 0, 200)
+        eq(w.counted, 'xtarhater loc 1000 0 radius 75 zradius 50', 'counted around the camp')
+        pass(function() arrives(0)(); w.x = 200 end, 0, 200)
         eq(w.counted, 'xtarhater radius 75 zradius 50', 'or around itself when it is away from camp')
-        pass(function() arrives(0)(); s.movement.campX, s.movement.campY = 5, 7 end, 0, 200)
-        eq(w.counted, 'xtarhater loc 5 7 radius 75 zradius 50', 'the camp is given as X Y')
+        pass(function() arrives(0)(); s.movement.campX, s.movement.campY = CAMP + 5, 7 end, 0, 200)
+        eq(w.counted, 'xtarhater loc 1005 7 radius 75 zradius 50', 'the camp is given as X Y')
         pass(arrives(99), 0, 200)
         yes(now > 1009.9 and now < 1010.2, 'it stops waiting after 10 seconds')
         pass(arrives(99)); eq(now, 1000, 'no wait on the first pass')
@@ -211,6 +213,30 @@ function M.run(TH, MockMQ)
         for _, role in ipairs({ 'pullertank', 'pullerpettank', 'hunter', 'hunterpettank' }) do
             pass(function() arrives(99)(); s.session.role = role end, 0, 200); eq(now, 1000, 'no wait for a ' .. role)
         end
+
+        got = pass(function() arrives(99)(); w.tick = function(t) if t > 1 then w.count, w.aggro = 0, 0 end end end, 0, 200)
+        yes(now < 1001.2 and got == 'chase pick fight' .. REST, 'it stops waiting when nothing is on it any more')
+        pass(function() arrives(99)(); w.tick = function(t) if t > 1 then w.aggro = ADD; w.spawns[MOB] = nil end end end, 0, 200)
+        yes(now > 1009.9, 'but not while something else is')
+        local events, realEvents = 0, MockMQ.doevents
+        MockMQ.doevents = function() events = events + 1 end
+        pass(arrives(99), 0, 200)
+        yes(events > 100, 'game events are handled during the wait'); MockMQ.doevents = realEvents
+
+        -- Something else comes first during either wait
+        for what, f in pairs({
+            ['paused']             = function() s.session.paused = true end,
+            ['dead']               = function() w.hovering = true end,
+            ['running from a mob'] = function() w.running = true end,
+        }) do
+            local function at1(t) if t > 1 then f() end end
+            got = pass(function() w.assist = function() if now >= 1002 then engage() end end; w.tick = at1 end, 0, 200)
+            yes(now < 1001.2 and not got:find('fight', 1, true) and not got:find('adds', 1, true), 'an assist stops waiting: ' .. what)
+            got = pass(function() arrives(2)(); w.tick = at1 end, 0, 200)
+            yes(now < 1001.2 and got == 'chase', 'the main assist stops waiting: ' .. what)
+        end
+        eq(pass(function() ma(); w.pick = function() engage(); s.session.paused = true end end), 'chase pick', 'paused while picking a target: no fight')
+        eq(pass(function() ma(); w.fight = function() s.session.paused = true end end), 'chase pick fight', 'paused during the fight: nothing after it')
 
         -- ── After the fight ────────────────────────────────────────────────────
         for _, k in ipairs({ 'feigning', 'invis' }) do
@@ -223,14 +249,27 @@ function M.run(TH, MockMQ)
             FOUGHT .. ' reset:test_targetDead', 'and so does one that is gone')
         eq(pass(function() ma(); w.fight = function() w.spawns[MOB] = nil end end), 'chase pick fight' .. REST, 'a tank picks the next one itself')
         for role, camp in pairs({ tank = true, pullertank = true, pettank = false }) do
-            got = pass(function() ma(role); s.movement.returnToCamp, w.x, s.movement.campY = true, 40, 1; w.pick = function() w.count, s.combat.mobCount = 0, 0 end end)
+            got = pass(function() ma(role); s.movement.returnToCamp, w.x = true, 40; w.pick = function() w.count, s.combat.mobCount = 0, 0 end end)
             eq(got:find('camp', 1, true) ~= nil, camp, 'back to camp between fights: ' .. role)
         end
 
         -- DPS and melee off
         eq(pass(nil, 1), 'mez aemez cures health:SkipCombat namedAny adds', 'DPS and melee off: mez, cures, heals and a look for a named')
-        eq(pass(function() s.combat.namedCheck = true end, 1), 'mez aemez cures health:SkipCombat adds', 'no second burn on the same named')
+        eq(pass(function() s.combat.namedCheck, s.combat.namedID, w.haters = true, MOB, 1 end, 1), 'mez aemez cures health:SkipCombat adds', 'no second burn on the same named')
         eq(pass(function() s.session.role = 'manual' end, 1), '', 'nothing in manual')
+        local NAMED = 'mez aemez cures health:SkipCombat namedAny adds'
+        eq(pass(function() s.combat.namedCheck, s.combat.namedID, w.haters = true, 999, 1 end, 1), NAMED, 'the next named gets a burn when the first one died')
+        eq(pass(function() s.combat.namedCheck, s.combat.namedID = true, MOB end, 1), NAMED, 'and when the fight is over')
+        for haters, want in pairs({ [0] = false, [1] = true }) do
+            pass(function() s.combat.burnActive, w.haters = true, haters end, 1)
+            eq(s.combat.burnActive, want, 'a burn lasts until the fight is over, haters: ' .. haters)
+        end
+        eq(pass(function() s.combat.burnID = ADD end, 1), 'mez aemez cures health:SkipCombat burn:101 namedAny adds', 'a called burn runs on its mob')
+        eq(s.combat.burnID .. ' ' .. s.combat.myTargetID, '0 0', 'once, and it leaves no target behind')
+        eq(pass(function() s.combat.burnID = 999 end, 1), NAMED, 'not on a mob that is gone')
+        eq(s.combat.burnID, 0, 'and that one is forgotten')
+        eq(pass(function() s.combat.burnID, s.combat.burnOn = ADD, false end, 1), NAMED, 'not with Burn off')
+        eq(pass(function() s.combat.burnID, w.assist = ADD, engage end), FOUGHT, 'in a fight the fight itself burns')
 
         -- ── Into line of sight ─────────────────────────────────────────────────
         local function hidden() w.assist = engage; s.combat.losBeforeCombat = true; w.spawns[MOB].los = false; w.spawns[MOB].dist = 40 end
@@ -330,6 +369,21 @@ function M.run(TH, MockMQ)
         eq(adds('tank', function() w.spawns[MOB].x = 31 end), '', 'a mob outside the camp radius is not an add')
         eq(adds('tank', function() w.spawns[MOB].x = 30 end), ANN, 'one on the edge is')
         eq(adds('tank', function() w.aggro = 0 end), '', 'nothing on me: no adds')
+        eq(adds('tank', function() w.aggro, s.movement.campX = 0, 1 end), '', 'also with a camp near 0,0')
+
+        -- Without a camp it is the distance from me that counts
+        local function noCamp(near, mine) return function()
+            s.movement.campX, w.spawns[MOB].dist, w.spawns[ADD].dist = 0, near, near
+            if mine then s.combat.myTargetID = ADD end
+        end end
+        eq(adds('tank', noCamp(30)), ANN, 'no camp: a mob near me is an add')
+        eq(adds('tank', noCamp(31)), '', 'no camp: one further away is not')
+        eq(adds('pullertank', noCamp(10)), ANN, 'no camp: for a puller too')
+        yes(MockMQ.cmdCalled('/squelch /target id 100'), 'and it targets it')
+        adds('pullertank', function() noCamp(10)(); s.pull.pulled, s.timers.addSpam = true, 9999 end)
+        eq(cmds(), '/squelch /target id 100', 'no camp: there is no way back to finish first')
+        adds('assist', noCamp(29, true)); eq(cmds(), '/squelch /target id 101', 'no camp: its own mob near me is targeted again')
+        adds('assist', noCamp(30, true)); eq(cmds(), '/squelch /target clear', 'no camp: not one further away')
 
         -- A target already
         adds('assist', function() s.combat.myTargetID = ADD end)
