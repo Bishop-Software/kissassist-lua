@@ -2,6 +2,52 @@
 
 Each release has a `## x.y.z` section here. It becomes the release notes on GitHub.
 
+## 0.9.3
+
+More fixes for the beta, in casting, mez, burns, buff requests, pulling and chasing. If you have a healer, please update: in 0.9.2 a cast that should go on, such as a rez or a mez, can be cancelled because someone needs a heal.
+
+To update, stop the script on every character, extract `kissassist-lua-0.9.3.zip` into MacroQuest's `lua` folder over the old version, and start it again. Your settings are kept.
+
+### Casting
+
+- Rez, group escape, mez, charm, pull and corpse summon casts are no longer cancelled when someone needs a heal. A dead player who hasn't released doesn't count as needing one.
+- New with Casting Interrupt (on by default): a heal stops when its target no longer needs it, and a buff stops when a mob attacks or its target dies or goes out of range. Healers will cancel more heals than before.
+- A cancelled rez is no longer announced as done, and is tried again.
+- A heal in your list that you don't have no longer keeps the next one from being tried.
+- Waiting for a buff to memorize ends when a mob attacks you.
+
+### Mez
+
+- A new add in the place of a mezzed mob is mezzed right away.
+- After a failed AE mez, the next try comes when the gem is ready, not half an hour later.
+- Mobs that no longer fight you are not mezzed. `MezOn` 2 never casts the AE mez.
+- The AE mez is held while NPCs that aren't fighting you stand within its range, so in crowded camps it is cast less often.
+
+### Fights and burns
+
+- Pausing while waiting for a target or for a mob to arrive no longer ends in an attack.
+- With DPS and melee off, `/kactl burn` works and every named gets its own burn. Healers with a Burn list will now use it; turn `BurnOn` off if you don't want that.
+- Adds are announced without a camp too.
+
+### Buffs and pet toys for others
+
+- A buff request ends when the other character already has the buff or has left the zone, and is no longer lost while the spell recovers.
+- `|Mana|` entries follow their condition, and a health limit of 0 means no limit.
+- Other characters' pets get all the pet toys in your list. Each pet gets them once, until you restart KissAssist.
+
+### Pulling
+
+- A mob pulled from the edge of `MaxRadius` is brought home like any other. One that's out of range from there is given up at once.
+- Bow pulls move closer when the mob is too far away, and switch to melee when it's within 30.
+- A mob that attacks on the way becomes the target.
+- A pet pull that never gets aggro is given up after about 30 seconds.
+
+### Chasing
+
+- Chasing stays on when the leader is out of sight, and goes on when they can be reached again.
+- A rooted or stuck character goes on healing and buffing after 5 seconds.
+- Following a pet or mercenary no longer changes your target.
+
 ## 0.9.2
 
 More fixes for the beta. If you have a bard, please update before you change songs in the window: 0.9.0 and 0.9.1 can erase song conditions you wrote yourself.
