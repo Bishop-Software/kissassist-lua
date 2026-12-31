@@ -52,6 +52,29 @@ local function getMASpawn()
     return mq.TLO.Spawn('=' .. (_state.session.mainAssist or ''))
 end
 
+-- When the wait after an aggro drop is over, stand up or become visible again
+-- (mac Event_Timer, AggroOffTimer).
+local function checkAggroOff()
+    local expiry = _state.timers.aggroOff or 0
+    if expiry == 0 or os.clock() < expiry then return end
+    _state.timers.aggroOff = 0
+    if mq.TLO.Me.Feigning() then mq.cmd('/stand') end
+    if mq.TLO.Me.Invis() then mq.cmd('/makemevisible') end
+end
+
+-- Stay feigned or invisible until that wait is over. Ends early on pause or death.
+local function waitAggroOff()
+    checkAggroOff()
+    while (_state.timers.aggroOff or 0) ~= 0 and (mq.TLO.Me.Feigning() or mq.TLO.Me.Invis()) do
+        if _state.terminate or _state.session.paused or _state.session.iAmDead then return end
+        mq.doevents()
+        mq.delay(100)
+        checkAggroOff()
+    end
+end
+
+Util.checkAggroOff = checkAggroOff
+Util.waitAggroOff  = waitAggroOff
 Util.dist2D        = dist2D
 Util.spawnGone     = spawnGone
 Util.isDeadOrGone  = isDeadOrGone

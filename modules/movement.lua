@@ -1,6 +1,7 @@
 local mq     = require('mq')
 local Config = require('modules.core.config')
 local Avoid  = require('modules.movement.avoid')
+local Util   = require('modules.combat.util')
 
 local Movement = {}
 local _state
@@ -192,7 +193,7 @@ local function walkToCamp(forceFlag)
     -- Stand up from feign when safe to do so
     if mq.TLO.Me.Feigning() then
         if _state.timers.aggroOff > os.clock() then
-            while mq.TLO.Me.Feigning() do mq.doevents(); mq.delay(50) end
+            Util.waitAggroOff()
         else
             mq.doevents(); mq.delay(100)
             if mq.TLO.Me.Feigning() then mq.cmd('/stand') end
