@@ -103,6 +103,8 @@ function M.run(TH, MockMQ)
     eq((run()), 'Summon Remains@10:summoncorpse-nomem', 'the AA is used first')
     setup(); corpses.Me, spells['Summon Remains'], coffins = 400, true, 3
     eq((run()), "Death's Proclamation@10:summoncorpse-nomem", 'the AA needs more than 3 coffins')
+    setup(); corpses.Me, corpses.Pal, coffins = 400, 400, 2
+    eq((run()), "Death's Proclamation@10:summoncorpse-nomem", 'out of coffins: no try at the next corpse')
 
     -- 3. Group members who can't be helped now
     for label, change in pairs({ ['in another zone'] = { otherZone = true }, ['dead'] = { dead = true },
