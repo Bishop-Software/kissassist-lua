@@ -110,6 +110,9 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_groupwatch.lua` | GroupWatch and CheckStats: who holds pulls, and until when |
 | `unit/test_healing_med.lua` | DoWeMed (mac:3836): a puller below MedStart meds, and the medding flag that holds pulls clears when a mob gets on us (mac:4042-4053) or MedOn goes off |
 | `unit/test_healing_ooc_rez.lua` | #335 part 2: the out-of-combat rez pass in Sub RezCheck (mac:6976-7018) |
+| `unit/test_healing_cures.lua` | #488: Sub CheckCures (mac:12596-12785) and WriteDebuffs: who is cured, with which spell |
+| `unit/test_healing_group_rez.lua` | #488: Sub RezCheck (mac:6834-6973), main assist, self and group: order, spell choice, retry timers |
+| `unit/test_healing_corpses.lua` | #488: Sub RecoverCorpses and GrabCorpse (mac:15331): summoning and dragging corpses |
 | `unit/test_healing_pet.lua` | #278 parts 2 and 3: DoPetHealStuff (mac:6777-6795) heals my own pet from the heal list's 'pet' entries, and HealAgain (mac:6383-6385) re-runs the heal pass straight after a heal lands or a cast is cancelled |
 | `unit/test_healing_pet_med.lua` | #335 part 1: DoPetMedStuff (end of Sub DoWeMed, mac:4141-4163) |
 | `unit/test_healing_xtar.lua` | #278 part 1: XTarHeal - heal the people in chosen XTarget slots |
