@@ -194,6 +194,12 @@ local unitTests = {
                          'modules.combat.fight' },
     },
     {
+        name         = 'test_check_buffs',
+        path         = 'tests.unit.test_check_buffs',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.buffs' },
+    },
+    {
         name         = 'test_group_pet_buffs',
         path         = 'tests.unit.test_group_pet_buffs',
         useMock      = true,
