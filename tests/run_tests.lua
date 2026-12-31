@@ -180,6 +180,13 @@ local unitTests = {
                          'modules.combat.radar', 'modules.combat.targeting', 'modules.combat.fight' },
     },
     {
+        name         = 'test_targeting',
+        path         = 'tests.unit.test_targeting',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.combat.util', 'modules.combat.radar',
+                         'modules.combat.targeting' },
+    },
+    {
         name         = 'test_group_pet_buffs',
         path         = 'tests.unit.test_group_pet_buffs',
         useMock      = true,
