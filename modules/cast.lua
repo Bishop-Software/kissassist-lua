@@ -44,6 +44,18 @@ local BARD_DIRECT_CAST = {
     CharmMobs=true,
 }
 
+-- sentFrom values (lowercase) that shouldInterrupt never stops. The mac stops only DPS
+-- for a heal (mac:3266); the port also stops buffs and the like, but not these.
+local NEVER_INTERRUPT = {
+    singleheal=true, groupheal=true, heal=true, cure=true,
+    mez=true, mezmobs=true, breakmez=true, charmmobs=true, charmmezdebuff=true, mezdebuff=true,
+    rezcheck=true, rezchecka=true, rezcheckg=true, rezcheckx=true, ['summoncorpse-nomem']=true,
+    groupescape=true, pull=true,
+}
+
+-- sentFrom values (lowercase) cancelled when the mob dies or the MA needs a heal (mac:2872).
+local DPS_SENTFROM = { dps=true, burn=true, gom=true }
+
 function Cast.init(s, u)
     state = s
     utils = u
@@ -174,6 +186,12 @@ local function haveHeals()
     return false
 end
 
+-- True for a living spawn below healAt percent. A dead player who hasn't released still
+-- has a spawn, at 0%: that one needs a rez, not a heal.
+local function needsHeal(spawn, healAt)
+    return (spawn.PctHPs() or 100) < healAt and not spawn.Dead() and not spawn.Hovering()
+end
+
 -- True when a DPS/burn cast should stop because the MA needs a heal (mac:3267).
 -- Never when I'm the MA: a tank would cancel its own life taps while hurt.
 function Cast.maNeedsHeal()
@@ -183,7 +201,7 @@ function Cast.maNeedsHeal()
     local maName = state.session.mainAssist or ''
     if maName == '' then return false end
     local healAt = math.min(state.heal.singleHealPointMA or 70, 70)
-    return (mq.TLO.Spawn('=' .. maName).PctHPs() or 100) < healAt
+    return needsHeal(mq.TLO.Spawn('=' .. maName), healAt)
 end
 
 -- ─── CastingInterruptOn ───────────────────────────────────────────────────────
@@ -196,24 +214,20 @@ end
 local function shouldInterrupt(sentFrom)
     local cio = state.cast.castingInterruptOn or 0
     if cio == 0 then return false end
-    -- Highest-priority contexts are never interrupted
-    if sentFrom == 'SingleHeal' or sentFrom == 'GroupHeal'
-            or sentFrom == 'Cure' or sentFrom == 'MezMobs' then
-        return false
-    end
+    if NEVER_INTERRUPT[(sentFrom or ''):lower()] then return false end
     -- Heal needed (bit value 4)
     if bit32.band(cio, 4) ~= 0 and haveHeals() then
         local cls = (mq.TLO.Me.Class.ShortName() or ''):lower()
         if cls ~= 'nec' and cls ~= 'mag' then
             local maName   = state.session.mainAssist or ''
             local healFloor = math.min(state.heal.singleHealPointMA or 70, 70)
-            if maName ~= '' and (mq.TLO.Spawn('=' .. maName).PctHPs() or 100) < healFloor then
+            if maName ~= '' and needsHeal(mq.TLO.Spawn('=' .. maName), healFloor) then
                 return true
             end
             local watchPct = state.heal.groupWatchPct or 20
             for i = 0, (mq.TLO.Group.Members() or 0) do
                 local m = mq.TLO.Group.Member(i)
-                if m and (m.PctHPs() or 100) < watchPct then return true end
+                if m and needsHeal(m, watchPct) then return true end
             end
         end
     end
@@ -359,7 +373,8 @@ local function castSpell(spellName, sentFrom)
                 return 'CAST_SUCCESS'
             end
             -- Abort DPS/burn cast if target is dead or MA needs a heal (mac:3255)
-            if sentFrom == 'dps' or sentFrom == 'burn' then
+            -- not on a player, e.g. a |Me or GoM entry (mac:3259)
+            if DPS_SENTFROM[(sentFrom or ''):lower()] and mq.TLO.Target.Type() ~= 'PC' then
                 local tgt = mq.TLO.Target
                 if (tgt.ID() or 0) == 0 or (tgt.PctHPs() or 100) < 1
                         or (tgt.Type() or '') == 'corpse' then
@@ -497,12 +512,13 @@ local function castAA(whatAA, sentFrom)
         if pullHasAggro(sentFrom) then
             return 'CAST_SUCCESS'
         end
-        -- CastingInterruptOn: interrupt for higher-priority cast (mac:2895)
-        if shouldInterrupt(sentFrom) then
+        local casting = (mq.TLO.Me.Casting.ID() or 0) ~= 0
+        -- CastingInterruptOn: interrupt for higher-priority cast (mac:2895). Only during
+        -- the cast: an instant AA has already gone off.
+        if casting and shouldInterrupt(sentFrom) then
             mq.cmd('/stopcast')
             return 'CAST_CANCELLED'
         end
-        local casting = (mq.TLO.Me.Casting.ID() or 0) ~= 0
         local aaReady = mq.TLO.Me.AltAbilityReady(whatAA)()
         -- AA consumed and cast window clear → success
         if not aaReady and not casting then
@@ -875,6 +891,8 @@ local function castMem(whatMemSpell, sentFrom)
             state.movement.dontMoveMe = true
             castMemSpell(whatMemSpell, miscGemLW, 0)
             state.movement.dontMoveMe = false
+            -- Not memorized (item on the cursor, not in the book): don't keep the gem waiting.
+            if not mq.TLO.Me.Gem(whatMemSpell)() then state.cast.reMemWaitLong = 'null' end
         else
             printf('\aw Still Waiting on Long Wait Spell %s', state.cast.reMemWaitLong)
         end
@@ -901,7 +919,7 @@ local function castMem(whatMemSpell, sentFrom)
                 return false
             end
             -- Cancel if aggro closes in while memming during buff context
-            if BUFF_SENTFROM[sentFrom] and state.combat.aggroTargetID ~= '' then
+            if BUFF_SENTFROM[(sentFrom or ''):lower()] and state.combat.aggroTargetID ~= '' then
                 local dist = mq.TLO.Spawn(tonumber(state.combat.aggroTargetID) or 0).Distance() or 999
                 if dist < 200 then
                     state.cast.castResult = 'CAST_CANCELLED'
@@ -924,7 +942,7 @@ end
 -- forceReMem is true and out of combat, restores the displaced spell.
 local function castReMem(whatMemSpell, forceReMem, sentFrom)
     -- Flag which slot needs restoring
-    if state.cast.castReturn == 'CAST_SUCCESS' then
+    if state.cast.castResult == 'CAST_SUCCESS' then
         if whatMemSpell == state.cast.reMemWaitShort then
             state.cast.reMemCast   = true
         elseif whatMemSpell == state.cast.reMemWaitLong then
@@ -1139,7 +1157,7 @@ end
 
 -- ignoreSelfBuff: skip the "already on me" check below (a forced group-buff
 -- recast, /buffgroup and Buff Now: mac:4466 ForceGroup, mac:2525 checks only others).
-function Cast.castWhat(castWhat, whatID, sentFrom, condNumber, ignoreSelfBuff)
+local function castWhatInner(castWhat, whatID, sentFrom, condNumber, ignoreSelfBuff)
     -- Non-bard: bail immediately if already casting with the window open
     if not state.session.iAmABard then
         if (mq.TLO.Me.Casting.ID() or 0) ~= 0
@@ -1351,7 +1369,10 @@ function Cast.castWhat(castWhat, whatID, sentFrom, condNumber, ignoreSelfBuff)
     end
 
     -- CastReMem: restore displaced spell out of combat after misc-gem cast
-    if (state.cast.miscGemRemem or 0) ~= 0 then
+    -- Not after a song that is only queued: it still needs the gem. The next buff pass
+    -- puts the old spell back then.
+    local onlyQueued = isBard and not BARD_DIRECT_CAST[sentFrom] and not BARD_URGENT[sentFrom]
+    if (state.cast.miscGemRemem or 0) ~= 0 and not onlyQueued then
         if rtc == 7 and memReturn ~= 'notready' then
             castReMem(castWhat, false, sentFrom)
         elseif rtc == 5 and memReturn ~= 'CAST_NO_RESULT' then
@@ -1369,6 +1390,15 @@ function Cast.castWhat(castWhat, whatID, sentFrom, condNumber, ignoreSelfBuff)
 
     utils.debug('cast', 'CastWhat leave: %s -> %s', castWhat, castResult)
     return castResult
+end
+
+-- castReturn is what the chat events saw. The callers that read it (heals, cures, rezzes)
+-- want the result, as the mac's use CastWhat's return value: a cancelled rez left it at
+-- CAST_SUCCESS, and a bard's queued heal at CAST_NO_RESULT.
+function Cast.castWhat(...)
+    local result = castWhatInner(...)
+    state.cast.castReturn, state.cast.castResult = result, result
+    return result
 end
 
 -- ─── DPS Stacking Check ───────────────────────────────────────────────────────
