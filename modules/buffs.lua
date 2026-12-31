@@ -611,7 +611,6 @@ function Buffs.castMana()
     for i, slot in ipairs(_state.buffs.buffsArray) do
         if not slot then goto mncontinue end
         local entry = slot.name or ''
-        if entry:find('|0', 1, true) then goto mncontinue end
 
         local parts = {}
         for part in (entry .. '|'):gmatch('([^|]*)|') do parts[#parts + 1] = part end
@@ -626,9 +625,11 @@ function Buffs.castMana()
         local pctHPs     = tonumber(mq.TLO.Me.PctHPs())  or 100
         if pctMana > manaThresh or pctHPs <= hpFloor then goto mncontinue end
 
-        -- Bard: skip Dichotomic Psalm when endurance is sufficient (mac:13916)
-        if spellName:find('Dichotomic Psalm', 1, true) then
-            if (tonumber(mq.TLO.Me.CurrentEndurance()) or 0) >= 6600 then goto mncontinue end
+        -- Dichotomic Psalm: never as a bard, who can't gain from it, and only with
+        -- enough endurance (mac:13917)
+        if spellName:find('Dichotomic Psalm', 1, true)
+           and (_state.session.iAmABard or (tonumber(mq.TLO.Me.CurrentEndurance()) or 0) < 6600) then
+            goto mncontinue
         end
 
         -- Per-slot cooldown: skip if Druid Growth timer still active (mac:13919 BufXGM0 check)
@@ -636,7 +637,7 @@ function Buffs.castMana()
             goto mncontinue
         end
 
-        local result = _cast.castWhat(spellName, mq.TLO.Me.ID(), 'CastMana')
+        local result = _cast.castWhat(spellName, mq.TLO.Me.ID(), 'CastMana', slot.condNo)
         if result == 'CAST_SUCCESS' then
             -- Druid Growth: set per-slot cooldown to spell duration + 5s (mac:13926)
             if mq.TLO.Me.Class.ShortName() == 'DRU'
@@ -1581,25 +1582,31 @@ function Buffs.checkBegforBuffs()
                 local aaSpell = mq.TLO.Me.AltAbility(buffToCast).Spell
                 spellType = (aaSpell and aaSpell.TargetType() or 'self')
             end
+            spellType = spellType:lower()
         end
 
         if spellType ~= 'self' then
             local targetID = mq.TLO.Spawn('PC ' .. part2).ID() or 0
 
+            -- Not in the zone any more: they can ask again
+            if targetID == 0 then
+                removeFromBegList(entry, spellType)
+                goto begcontinue
+            end
+
             -- memberBuffs check: skip cast if requester already has the buff (replaces INI read)
-            if targetID ~= 0 then
-                local received = _state.buffs.memberBuffs[targetID]
-                local bsExpiry = _state.buffs.memberBuffsExpiry[targetID] or 0
-                if received and bsExpiry > os.clock() then
-                    if (received[buffToCast] or 0) > os.clock() then
-                        removeFromBegList(entry, spellType)
-                        goto begcontinue
-                    end
+            local received = _state.buffs.memberBuffs[targetID]
+            local bsExpiry = _state.buffs.memberBuffsExpiry[targetID] or 0
+            if received and bsExpiry > os.clock() then
+                if (received[buffToCast] or 0) > os.clock() then
+                    removeFromBegList(entry, spellType)
+                    goto begcontinue
                 end
             end
 
             local result   = _cast.castWhat(buffToCast, targetID, 'Buffs')
-            if result == 'CAST_SUCCESS' or result == 'CAST_RECOVER' then
+            -- Still recovering (CAST_RECOVER) stays on the list for the next pass; the mac drops it
+            if result == 'CAST_SUCCESS' or result == 'CAST_HASBUFF' then
                 removeFromBegList(entry, spellType)
             elseif result == 'CAST_CANCELLED' then
                 break
