@@ -417,6 +417,8 @@ function Movement.doWeMove(forceFlag, _sentFrom)  -- sentFrom: caller tag, unuse
     _state.movement.walkingToCamp = false
 end
 
+local _chaseFailSaid = -math.huge  -- when "Chase failed" was last printed
+
 -- Port of DoWeChase (kissassist.mac:3663-3813).
 -- Follows WhoToChase using nav mesh (if loaded) or moveto/stick.
 function Movement.doWeChase()
@@ -436,6 +438,10 @@ function Movement.doWeChase()
        and mq.TLO.Me.Pet.Stance() ~= 'FOLLOW' then
         mq.cmd('/pet follow')
     end
+
+    -- Not getting anywhere (rooted, stuck) for this long: back to the main loop (DWCTimer,
+    -- mac:3719). Starts again whenever we have moved.
+    local giveUp = os.clock() + 5
 
     while _state.session.chaseAssist do
         -- Stop chasing during combat if non-puller and not MA and target nearby
@@ -477,7 +483,6 @@ function Movement.doWeChase()
             -- Target is farther than chaseDistance — move toward them
             if not mq.TLO.Me.Mount.ID() and mq.TLO.Me.Sitting() then mq.cmd('/stand') end
             local chaseFailed = 0
-            local loopExp     = os.clock() + 50
 
             while true do
                 if moveBlocked() then break end
@@ -501,15 +506,18 @@ function Movement.doWeChase()
                     end
                 end
 
-                if os.clock() > loopExp then break end
+                if os.clock() > giveUp then return end
                 if chaseFailed > 0 then
-                    if chaseFailed == 2 then
-                        printf('\ayChase failed: %s not in LOS and no nav mesh. Exiting chase.', mv.whoToChase)
-                    else
-                        printf('\ayChase failed: no nav path to %s. Exiting chase.', mv.whoToChase)
+                    -- Chasing stays on: the next pass of the main loop tries again (mac:3737-3748)
+                    if os.clock() - _chaseFailSaid > 30 then
+                        _chaseFailSaid = os.clock()
+                        if chaseFailed == 2 then
+                            printf('\ayChase failed: %s not in LOS and no nav mesh. Trying again.', mv.whoToChase)
+                        else
+                            printf('\ayChase failed: no nav path to %s. Trying again.', mv.whoToChase)
+                        end
                     end
-                    _state.session.chaseAssist = false
-                    break
+                    return
                 end
 
                 mq.delay(50)
@@ -517,7 +525,10 @@ function Movement.doWeChase()
                     local d = chaseSpawn.Distance() or 999
                     if d <= chaseDistance then break end
                 end
-                while mq.TLO.Me.Moving() and not moveBlocked() do mq.delay(50) end
+                while mq.TLO.Me.Moving() and not moveBlocked() do
+                    mq.delay(50)
+                    giveUp = os.clock() + 5
+                end
                 if moveBlocked() then break end
                 local d2 = chaseSpawn.Distance() or 999
                 if d2 > chaseDistance and chaseSpawn.LineOfSight() then
@@ -533,23 +544,16 @@ function Movement.doWeChase()
             local spawnType = chaseSpawn.Type() or ''
             local stickID   = spawnID
 
-            -- For pets/mercs, resolve to the controlling PC's ID
+            -- For pets/mercs, resolve to the controlling PC's ID. The mac targets them
+            -- first; /stick id doesn't need that.
             if spawnType == 'Pet' then
                 local masterName = chaseSpawn.Master() or ''
                 local master = mq.TLO.Spawn('=' .. masterName)
-                if (master.ID() or 0) > 0 then
-                    mq.cmdf('/squelch /target id %d', master.ID())
-                    mq.delay(100)
-                    stickID = mq.TLO.Target.ID() or stickID
-                end
+                if (master.ID() or 0) > 0 then stickID = master.ID() end
             elseif spawnType == 'Mercenary' then
                 local ownerName = chaseSpawn.Owner() or ''
                 local owner = mq.TLO.Spawn('=' .. ownerName)
-                if (owner.ID() or 0) > 0 then
-                    mq.cmdf('/squelch /target id %d', owner.ID())
-                    mq.delay(100)
-                    stickID = mq.TLO.Target.ID() or stickID
-                end
+                if (owner.ID() or 0) > 0 then stickID = owner.ID() end
             end
             mq.cmdf('/squelch /stick %d id %d loose%s', chaseDistance, stickID, uwFlag)
             mq.delay(100)

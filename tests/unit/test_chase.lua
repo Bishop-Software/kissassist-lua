@@ -15,6 +15,7 @@ function M.run(TH, MockMQ)
 
     for _, m in ipairs(CLEAR) do package.loaded[m] = nil end
     local s, w, now, said, steps
+    local start = 1000  -- the clock at the start of a chase; each one is 100 seconds later
     package.loaded['modules.core.config'] = { get = function(_, _, d) return d end }
     package.loaded['modules.combat.util'] = {}
     package.loaded['modules.movement.avoid'] = { noMove = function() return w.noMove or false end }
@@ -39,12 +40,13 @@ function M.run(TH, MockMQ)
         if (w.nav or w.walk) and not w.held then
             if w.dist > w.stop then w.dist, w.moving = w.dist - 50 * dt, true else w.nav, w.walk = false, false end
         end
-        if w.tick then w.tick(now - 1000) end
+        if w.tick then w.tick(now - start) end
     end
 
     local function setup(change)
         MockMQ.reset()
-        now, said, steps = 1000, {}, 0
+        start = start + 100
+        now, said, steps = start, {}, 0
         w = { dist = 100, distZ = 0, los = true, mesh = true, path = true, id = LEADER, haters = 0, type = 'PC', pet = 0 }
         s = {
             session  = { chaseAssist = true, role = 'assist' },
@@ -94,7 +96,7 @@ function M.run(TH, MockMQ)
         Movement.doWeChase()
         return table.concat(MockMQ.calls(), '; ', first + 1)
     end
-    local function took() return now - 1000 end
+    local function took() return now - start end
     local function near(a, b, slack, msg) yes(math.abs(a - b) <= slack, msg .. ' (got ' .. tostring(a) .. ')') end
     local NAV    = '/squelch /nav id 50 dist=25 log=off'
     local MOVETO = '/squelch /moveto id 50 uw mdist 25'
@@ -130,10 +132,31 @@ function M.run(TH, MockMQ)
         eq(chase(function() w.los, w.path, w.tick = false, false, nil end), '', 'no path and out of sight: no step')
         yes(table.concat(said):find('no nav path to Tank', 1, true), 'and it says so')
         yes(took() < 1, 'at once')
+        yes(s.session.chaseAssist, 'chasing stays on')
+        said, w.los = {}, false
+        for _ = 1, 20 do now = now + 1; Movement.doWeChase() end
+        eq(#said, 0, 'said once, not on every pass')
+        for _ = 1, 20 do now = now + 1; Movement.doWeChase() end
+        eq(#said, 1, 'and again after half a minute')
+        w.los, now = true, now + 1
+        Movement.doWeChase()
+        yes(w.dist <= 25, 'in sight again: it follows')
+        chase(function() w.los, w.path, w.runs = false, false, 30 end)
+        yes(took() < 1, 'also when the leader is running')
 
         -- Something in the way for a moment: starts again by itself
         chase(function() w.runs = 30; w.tick = function(t) w.held = t > 0.5 and t < 1.5 end end)
         yes(w.dist <= 25, 'held up on the way: goes on and catches up')
+
+        -- Rooted: the rest of the script gets its turn
+        for _, how in ipairs({ 'nav', 'los' }) do for _, runs in ipairs({ 0, 20 }) do
+            chase(function() s.pull.moveUse, w.held, w.runs = how, true, runs end)
+            near(took(), 5, 0.5, how .. ': rooted, leader at ' .. runs .. ': stops trying')
+            yes(s.session.chaseAssist, how .. ': chasing stays on')
+        end end
+        chase(function() w.held, w.los, w.runs = true, false, 20 end); near(took(), 5, 0.5, 'nav: rooted and out of sight')
+        chase(function() w.dist, w.runs = 600, 25; w.tick = function(t) w.held = t > 8 and t < 9 end end)
+        yes(took() > 10 and w.dist <= 25, 'a long walk is not cut short')
 
         -- ── Without ────────────────────────────────────────────────────────────
         eq(chase(los), MOVETO, 'los: walks up')
@@ -141,6 +164,7 @@ function M.run(TH, MockMQ)
         eq(chase(function() w.mesh = false end), MOVETO, 'nav wanted, no mesh in this zone: the same')
         eq(chase(function() los(); w.los = false end), '', 'los: out of sight: no step')
         yes(table.concat(said):find('not in LOS', 1, true), 'los: and it says so')
+        yes(s.session.chaseAssist, 'los: chasing stays on')
         eq(chase(function() los(); w.dist = 10 end), STICK, 'los: close already: sticks loosely')
         eq(chase(function() los(); w.dist, w.stick = 10, true end), '', 'los: once')
         eq(chase(function() los(); w.dist, w.wet = 10, true end), STICK .. ' uw', 'los: also in water')
@@ -158,12 +182,12 @@ function M.run(TH, MockMQ)
         chase(function() los(); w.distZ = 101 end); no(s.session.chaseAssist, 'too far up or down: the same')
         chase(function() los(); w.distZ = 100 end); yes(s.session.chaseAssist, '100 is fine')
         eq(chase(function() los(); w.dist, w.leash = 900, 0 end), MOVETO, 'no limit set: no leash')
-        eq(chase(function() los(); w.dist, s.timers.justZoned = 900, 1005 end), MOVETO, 'just zoned: no leash yet')
+        eq(chase(function() los(); w.dist, s.timers.justZoned = 900, now + 5 end), MOVETO, 'just zoned: no leash yet')
 
         -- Following a pet or a mercenary sticks to the one it belongs to
         for _, t in ipairs({ 'Pet', 'Mercenary' }) do
             local got = chase(function() los(); w.dist, w.type = 10, t end)
-            yes(got:find('/squelch /stick 25 id 60 loose', 1, true), t .. ': sticks to its owner')
+            eq(got, '/squelch /stick 25 id 60 loose', t .. ': sticks to its owner, whatever is targeted')
             eq(chase(function() los(); w.dist, w.type, w.noBoss = 10, t, true end), STICK, t .. ': owner not here, sticks to itself')
         end
 
