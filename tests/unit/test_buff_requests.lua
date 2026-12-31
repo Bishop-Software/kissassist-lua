@@ -75,9 +75,9 @@ function M.run(TH, MockMQ)
             buffs = { kaBegForList = '', kaBegForPetList = '', memberBuffs = {}, memberBuffsExpiry = {}, slotTimers = {}, blockedBuffsCount = 3 },
         }
         Buffs.init(s, { debug = noop, resolveSpellRank = function(n) return n end, bookSlot = function(n) return w.book[n] ~= nil and 1 or nil end },
-            { castWhat = function(spell, id, from)
+            { castWhat = function(spell, id, from, condNo)
                 casts[#casts + 1] = spell .. '@' .. tostring(id)
-                w.from = from
+                w.from, w.condNo = from, condNo
                 local r = w.results[#casts] or w.results[spell] or 'CAST_SUCCESS'
                 return type(r) == 'function' and r() or r
             end }, {},
@@ -126,6 +126,17 @@ function M.run(TH, MockMQ)
         eq(left(), ANN1, 'and stays on the list')
         eq(beg(ANN1 .. '|' .. BOB1, function() w.results[1] = 'CAST_CANCELLED' end), 'Haste@11', 'a cancelled one stops')
         eq(left(), ANN1 .. '|' .. BOB1, 'with nothing done')
+
+        eq(beg(ANN1 .. '|' .. BOB1, function() w.results[2] = 'CAST_RECOVER' end), 'Haste@11 Haste@12', 'the spell is not ready again for the second one')
+        eq(left(), BOB1, 'who stays on the list'); Buffs.checkBegforBuffs()
+        eq(cast() .. left(), 'Haste@11 Haste@12 Haste@12', 'and gets it on the next pass')
+        eq(beg(ANN1 .. '|' .. BOB1, function() w.results[1] = 'CAST_HASBUFF' end), 'Haste@11 Haste@12', 'somebody who has it already')
+        eq(left() .. tostring(s.buffs.kaBegActive), 'false', 'is not tried again')
+        eq(beg(ANN1 .. '|' .. BOB1, function() w.spawns['PC Ann'] = nil end), 'Haste@12', 'nothing is cast for somebody who left')
+        eq(left(), '', 'and they are off the list')
+        eq(beg(ANN1 .. '|' .. BOB1 .. '|' .. ANN2, function() w.book.Haste = 'Self' end), 'Group Haste@11', 'a buff that only works on me is not cast for others')
+        eq(left(), '', 'and is off the list')
+        eq(beg('BEGFORBUFFS:Ann:3', function() w.aa.Growing = 'Self' end), '', 'nor such an AA')
 
         -- Lua characters tell us which buffs they have
         local function has(ends, fresh) return function()
@@ -176,6 +187,12 @@ function M.run(TH, MockMQ)
         eq(mana('Canni|End|50'), '', 'nor one for endurance')
         eq(mana('Canni|0'), '', 'nor one that is turned off')
         eq(mana('|Mana|50'), '', 'nor an empty name')
+        eq(mana('Canni|Mana|50|0'), 'Canni@1', 'a health limit of 0 is no limit')
+        mana({ { name = CANNI, condNo = 3 } }); eq(w.condNo, 3, 'the condition of the entry goes along')
+        local PSALM = 'Dichotomic Psalm|Mana|50'
+        eq(mana(PSALM, function() w.endurance = 6600 end), 'Dichotomic Psalm@1', 'Dichotomic Psalm with enough endurance')
+        eq(mana(PSALM, function() w.endurance = 6599 end), '', 'not with less')
+        eq(mana(PSALM, function() w.endurance, s.session.iAmABard = 9000, true end), '', 'and never as a bard')
         eq(mana({ false, { name = CANNI } }), 'Canni@1', 'an empty row is skipped')
         local TWO = { { name = CANNI }, { name = 'Harvest|Mana|50' } }
         eq(mana(TWO), 'Canni@1 Harvest@1', 'every entry in turn')
