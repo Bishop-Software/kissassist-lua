@@ -100,7 +100,7 @@ function CombatUI.drawMelee()
         if changed and mode ~= s.combat.mq2MeleeMode then set('Melee', 'UseMQ2Melee', mode) end
     end
 
-    checkbox('AutoFire', (s.combat.autoFireOn or 0) ~= 0, function(v) set('Melee', 'AutoFireOn', v) end)
+    checkbox('AutoFire', s.combat.autoFireOn == 1 or s.combat.autoFireOn == 2, function(v) set('Melee', 'AutoFireOn', v) end)
 
     checkbox('LOS Check', s.combat.losBeforeCombat, function(v) set('General', 'LOSBeforeCombat', v) end)
 

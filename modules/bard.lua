@@ -86,14 +86,15 @@ function Bard.loadSettings()
     -- Read the medley song lists into State.
     local mqIniFile = _state.bard.mqIniFile
     if _state.bard.mqIniPath then
-        -- Reverse-lookup: find which condNNN slot holds this expression (or return '').
+        -- Reverse-lookup: find which condNNN slot holds this expression (or return ''), and
+        -- the expression itself when it's in none, so saving the set keeps it.
         local function exprToCondRef(expr)
             if not expr or expr == '' or expr == '1' then return '' end
             local exprs = _state.cond and _state.cond.expressions or {}
             for n, e in ipairs(exprs) do
                 if e == expr then return string.format('cond%d', n) end
             end
-            return ''  -- unknown expression: treat as no-condition in UI
+            return '', expr
         end
 
         local function readSongs(setName)
@@ -105,7 +106,8 @@ function Bard.loadSettings()
                 -- Parse name^duration^condition (all three parts optional)
                 local name, dur, cond = raw:match('^([^^]*)%^([^^]*)%^(.-)$')
                 if name then
-                    songs[i] = { name = name, dur = dur, cond = exprToCondRef(cond) }
+                    local ref, own = exprToCondRef(cond)
+                    songs[i] = { name = name, dur = dur, cond = ref, ownCond = own }
                 else
                     songs[i] = { name = raw, dur = '', cond = '' }
                 end
@@ -456,7 +458,7 @@ function Bard.saveSongSet(setName, songs)
     local function serializeSong(song)
         local name = type(song) == 'table' and (song.name or '') or tostring(song or '')
         local dur  = type(song) == 'table' and (song.dur  or '') or ''
-        local cond = resolveCondRef(type(song) == 'table' and (song.cond or '') or '')
+        local cond = type(song) == 'table' and (song.ownCond or resolveCondRef(song.cond)) or ''
         if dur == '' and cond == '' then return name end
         return string.format('%s^%s^%s', name, dur, cond)
     end
