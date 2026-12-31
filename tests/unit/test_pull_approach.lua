@@ -82,7 +82,7 @@ function M.run(TH, MockMQ)
         local nobody = setmetatable({ ID = val(0), CleanName = val(nil), Type = val(nil) }, { __call = val(false) })
         MockMQ.set('TLO.Spawn', function(q)
             if q == 'id ' .. MOB then return there() and mob or nobody end
-            if q == 'id ' .. ADD then return { CleanName = val('an add'), ID = val(ADD) } end
+            if q == 'id ' .. ADD then return setmetatable({ CleanName = val('an add'), ID = val(ADD), X = val(CAMP), Y = val(0) }, { __call = val(true) }) end
             if q == '=Tank' then
                 return setmetatable({ X = val(CAMP), Y = val(0) }, { __call = function() return not w.noMA end })
             end
@@ -124,7 +124,11 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Target.MaxRangeTo', 14)
         MockMQ.set('TLO.Target.AggroHolder.ID', function() return w.holder end)
 
-        local utils = { debug = noop, pullAggroID = function() return w.xt end }
+        local utils = { debug = noop, pullAggroID = function()
+            -- Chain pulling: the mob from before doesn't count
+            if s.pull.chainPull ~= 0 and tostring(w.xt) == s.pull.beginMobID and w.xt2 == 0 then return 0 end
+            return w.xt
+        end }
         local Pull = {
             ignoreAdd = function(id, from) note('ignore:' .. id .. ':' .. from) end,
             roleToggle = function(on, id) note('role:' .. (on and 'on:' .. id or 'off')) end,
@@ -214,6 +218,26 @@ function M.run(TH, MockMQ)
         eq(s.combat.myTargetName, 'an add', 'with its name')
         eq(pull(function() w.xt = ADD; s.combat.xTSlot, s.combat.aggroTargetID = 9, '101' end), START .. LANDED, 'not in the slot any more')
         eq(s.combat.myTargetID, MOB, 'then the target stays')
+
+        eq(pull(function() w.tick = function(t) if t > 1 then w.xt = ADD end end end), START .. LANDED, 'aggro while walking')
+        eq(s.combat.myTargetID, ADD, 'the mob that came is the target, not the one we were going for')
+        no(w.nav, 'and we stand still')
+        -- Chain pulling: the first slot still holds the last mob
+        pull(function() s.pull.chainPull, w.xt, s.movement.returnToCamp = 1, OTHER, false; w.tick = function(t) if t > 1 then w.xt2 = ADD end end end)
+        eq(s.combat.myTargetID, ADD, 'chain pulling: the new one in the second slot, not the one from before')
+        pull(function() s.pull.chainPull = 1; w.tick = function(t) if t > 1 then w.xt = ADD end end end)
+        eq(s.combat.myTargetID, ADD, 'chain pulling: nothing from before: the first slot')
+
+        -- ── At the edge of the radius ──────────────────────────────────────────
+        eq(pull(function() w.x, w.mob.x = 370, 475 end), GAVEUP, 'in sight but out of range at the edge: given up')
+        yes(took() < 1, 'at once, no step beyond it')
+        eq(pull(function() w.x, w.mob.x = 385, 440 end), START .. ' cast:Snare:100@55' .. LANDED, 'pulled from the edge: a pull like any other')
+        eq(s.combat.myTargetID, MOB, 'the mob stays the target')
+        eq(pull(function() w.x, w.mob.x, s.pull.pullOnReturn = 385, 440, true end), START .. ' cast:Snare:100@55' .. LANDED, 'also with PullOnReturn')
+        eq(ret, nil, 'no other mob on the way back')
+        pull(function() w.x, w.mob.x, s.pull.pullOnReturn = 370, 475, true end)
+        eq(ret, 'oor', 'PullOnReturn at the edge: looks for another')
+        no(w.nav, 'and does not walk on to this one')
 
         -- ── Mobs in camp ───────────────────────────────────────────────────────
         local function busy() s.combat.aggroTargetID = '101' end
@@ -366,6 +390,9 @@ function M.run(TH, MockMQ)
         r = pull(function() w.mob.x = 70; w.valid = true; w.event = function() if w.target == MOB and not w.hid then w.hid, w.mob.los = true, false end end; w.tick = function() if w.hid and mobDist() < 57 then w.mob.los = true end end end)
         yes((tonumber(r:match('@(%d+)')) or 99) < 57, 'out of sight at the last moment: walks closer first')
 
+        eq(pull(function() w.mob.x = 60; w.tick = function() if w.target == MOB then w.moving = true end end end), GAVEUP, 'never stands still: given up')
+        yes(took() < 32, 'in time')
+
         -- ── Pulling with melee ─────────────────────────────────────────────────
         local function melee(f)
             return function()
@@ -458,6 +485,37 @@ function M.run(TH, MockMQ)
         eq(w.shots, nil, 'bow: aggro before the first arrow: no shot')
         pull(bow(function() s.movement.cantSee = true end)); yes(took() < 4, 'bow: an old "cannot see" is forgotten')
 
+        local function hit() if w.attacking and mobDist() <= 16 then w.xt = MOB end end
+        eq(pull(bow(function() w.mob.x, w.tick = 29, hit end)), BOW .. BACK .. LANDED, 'bow: mob too close: melee')
+        eq(w.shots, nil, 'bow: no arrow')
+        yes(saying('Switching to Melee'), 'bow: and it says so')
+        pull(bow(function() w.mob.x = 30 end)); eq(w.shots, 1, 'bow: at 30 it shoots')
+        eq(pull(bow(function()
+            w.mob.x, w.need, w.tick = 35, 99, hit
+            w.event = function() if w.shots == 1 and not w.near then w.near, s.movement.toClose = true, true end end
+        end)), BOW .. BACK .. LANDED, 'bow: "too close": melee')
+        eq(w.shots, 1, 'bow: after one arrow')
+        no(s.movement.toClose, 'bow: and that is over')
+        pull(bow(function() s.movement.toClose = true end)); eq(w.shots, 1, 'bow: an old "too close" is forgotten')
+        for _, why in ipairs({ 'tooFar', 'cantHit' }) do
+            local at
+            local got = pull(bow(function()
+                w.need = 99
+                w.on = function(c) if c == '/range' then if mobDist() <= 55 then w.xt, at = MOB, mobDist() else w.miss = true end end end
+                w.event = function() if w.miss then w.miss = false; (why == 'tooFar' and s.pull or s.movement)[why] = true end end
+            end))
+            yes(got:find(LANDED, 1, true), 'bow: ' .. why .. ': moves closer and gets it')
+            yes((at or 0) > 40, 'bow: ' .. why .. ': a step at a time')
+            pull(bow(function()
+                s.pull.tooFar, s.movement.cantHit, w.need = true, true, 2
+                w.tick = function() if w.shots and not w.at then w.at = mobDist() end end
+            end))
+            yes(w.at > 70, 'bow: an old one is forgotten: shoots from where it can')
+            no(s.pull.tooFar or s.movement.cantHit, 'bow: both')
+        end
+        pull(bow(function() s.session.role, w.pet, w.mob.x, s.movement.returnToCamp = 'hunterpettank', 7, 20, false end))
+        no(saying('Melee'), 'bow: the pet went, so no word about melee')
+
         -- ── Pulling with the pet ───────────────────────────────────────────────
         local function pet(f)
             return function()
@@ -475,10 +533,13 @@ function M.run(TH, MockMQ)
         pull(pet(function() w.stance = 'GUARD' end)); eq(sent('/pet follow'), 1, 'pet: guarding, so follow first')
         pull(pet(function() w.petMoving = false end)); yes(w.sent > 1, 'pet: not moving, so it is told again')
         -- Walks, stands, walks: never six times idle in a row, so it is one long pull
-        pull(pet(function() w.tick = function() if w.sentAt then w.petMoving = (now - w.sentAt) % 4 < 2.1; if now > w.sentAt + 30 then w.xt = MOB end end end end))
+        pull(pet(function() w.tick = function() if w.sentAt then w.petMoving = (now - w.sentAt) % 4 < 2.1; if now > w.sentAt + 25 then w.xt = MOB end end end end))
         eq(sent('/pet back off'), 1, 'pet: one that stops now and then is not called back')
         yes(w.sent > 4, 'pet: but sent on each time')
         eq(pull(pet(function() w.petMoving, w.tick = false, noop end)), GAVEUP, 'pet: never goes')
+        eq(pull(pet(function() w.tick = noop end)), GAVEUP, 'pet: runs and runs without aggro')
+        yes(took() < 40 and took() > 30, 'pet: called back after 30 seconds')
+        pull(pet(function() w.petMoving, w.tick = false, noop end))
         yes(took() < 50, 'pet: given up (' .. took() .. ')')
         pull(pet(function() w.tick = function() if w.sentAt and now > w.sentAt + 3 then w.mob.type = 'Corpse' end end; w.petMoving = true end))
         yes(sent('/pet back off') >= 1, 'pet: the mob died')
