@@ -206,6 +206,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.core.cond', 'modules.pet' },
     },
     {
+        name         = 'test_window',
+        path         = 'tests.unit.test_window',
+        useMock      = true,
+        clearModules = {},  -- loads its own copy of every module and puts the old ones back
+    },
+    {
         name         = 'test_group_pet_buffs',
         path         = 'tests.unit.test_group_pet_buffs',
         useMock      = true,
