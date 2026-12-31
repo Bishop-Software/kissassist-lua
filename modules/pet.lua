@@ -16,6 +16,8 @@ local _bagNum     = 0   -- working bag slot index (0 = not found yet)
 local _bagNumLast = 0   -- last used slot (persists; 99 = inventory full)
 local _itemsGiven = 0   -- items currently pending in GiveWnd trade window
 local _toyItems   = {}  -- {name, slot, slot2} entries for return-on-reject tracking
+local _toysToDo    = {}  -- toys my pet didn't get (see toysStillToDo)
+local _toysRetryAt = 0
 
 -- ---------------------------------------------------------------------------
 -- Step 8.1: Pet.init — scaffold + INI wiring
@@ -76,6 +78,16 @@ local function petStateCheck()
     end
 end
 
+-- True when a toy my pet didn't get can be tried again: its cast failed, or its condition was
+-- false and is true now. At most once a minute.
+local function toysStillToDo()
+    if mq.gettime() < _toysRetryAt then return false end
+    for _, condNo in ipairs(_toysToDo) do
+        if condNo == 0 or require('modules.core.cond').eval(condNo) then return true end
+    end
+    return false
+end
+
 -- Summon, focus-swap, stance, hold/focus setup for the pet.
 -- Mirrors Sub DoPetStuff (kissassist.mac:5210-5398).
 function Pet.doPetStuff()
@@ -120,6 +132,12 @@ function Pet.doPetStuff()
 
     local hasPet  = (mq.TLO.Me.Pet.ID() or 0) > 0
     local petMana = mq.TLO.Spell(petSpell).Mana() or 999999
+    -- PetSpell can also be an item like the mage epic, or an AA (mac:5267): clicked once a
+    -- pass, when it's ready
+    local inBook  = _utils.bookSlot(petSpell) ~= nil
+    local clicky  = not inBook and ((mq.TLO.Me.ItemReady('=' .. petSpell)() or false)
+                                    or (mq.TLO.Me.AltAbilityReady(petSpell)() or false))
+    if clicky then petMana = 0 end
     local myMana  = mq.TLO.Me.CurrentMana() or 0
 
     -- Charm-pet guard: if the charm system's tracked pet IS our current pet,
@@ -166,9 +184,8 @@ function Pet.doPetStuff()
                 printf('\awI have a suspended pet, summoning it now!')
                 petStateCheck()
             end
-            local inBook = _utils.bookSlot(petSpell) ~= nil
             if s.pet.totCount < 2 and not s.pet.suspendState and not s.pet.activeState
-               and inBook and petMana <= myMana then
+               and (inBook or clicky) and petMana <= myMana then
                 local deadline = mq.gettime() + 60000
                 while mq.gettime() < deadline do
                     printf('\awARISE %s', petSpell)
@@ -185,17 +202,17 @@ function Pet.doPetStuff()
                         if s.pet.toysOn then
                             Pet.petToys(mq.TLO.Me.Pet.CleanName() or '')
                         end
-                    end
-                    petStateCheck()
-                    if s.pet.totCount == 2 or not s.pet.suspend or mq.gettime() >= deadline then
+                        petStateCheck()
+                        if s.pet.totCount == 2 or not s.pet.suspend then break end
+                    elseif clicky then
                         break
                     end
+                    -- No pet: summon again before using the suspend AA (mac:5293)
                 end
             end
         else
             -- Normal summon (mac:5307-5328)
-            local inBook = _utils.bookSlot(petSpell) ~= nil
-            if inBook and petMana <= myMana then
+            if (inBook or clicky) and petMana <= myMana then
                 local deadline = mq.gettime() + 60000
                 while mq.gettime() < deadline do
                     printf('\awARISE %s', petSpell)
@@ -205,7 +222,7 @@ function Pet.doPetStuff()
                         return
                     end
                     mq.delay(1000, function() return (mq.TLO.Me.Pet.ID() or 0) > 0 end)
-                    if mq.gettime() >= deadline or (mq.TLO.Me.Pet.ID() or 0) > 0 then break end
+                    if clicky or mq.gettime() >= deadline or (mq.TLO.Me.Pet.ID() or 0) > 0 then break end
                 end
                 if (mq.TLO.Me.Pet.ID() or 0) > 0 then
                     printf('\awMy pet is now: %s from %s', mq.TLO.Me.Pet.CleanName() or '', petSpell)
@@ -285,13 +302,11 @@ function Pet.doPetStuff()
     -- checkPetBuffs (mac:5383)
     _buffs.checkPetBuffs()
 
-    -- PetToys: give if pet present and not already given to this pet (mac:5386-5389)
+    -- PetToys: once per pet, and again for the toys that are still to do (mac:5386-5389)
     if (mq.TLO.Me.Pet.ID() or 0) > 0 and s.pet.toysOn then
         local curName = mq.TLO.Me.Pet.CleanName() or ''
-        if not s.pet.toysGave:find(curName, 1, true)
-           and not s.pet.toysGave:find('Summoned', 1, true) then
+        if not s.pet.toysGave:find(curName, 1, true) or toysStillToDo() then
             Pet.petToys(curName)
-            s.pet.toysGave = curName
         end
     end
 
@@ -394,7 +409,12 @@ end
 -- Mirrors Sub OpenInvSlot (kissassist.mac:5836-5879).
 local function openInvSlot()
     if _bagNum ~= 0 then return end
-    -- Cursor must be clear or we cannot place a bag
+    -- Cursor must be clear or we cannot place a bag: put away what's on it (mac:5844)
+    for _ = 1, 5 do
+        if (mq.TLO.Cursor.ID() or 0) == 0 or (mq.TLO.Me.FreeInventory() or 0) == 0 then break end
+        mq.cmd('/autoinventory')
+        mq.delay(1000, function() return (mq.TLO.Cursor.ID() or 0) == 0 end)
+    end
     if (mq.TLO.Cursor.ID() or 0) > 0 then
         _bagNumLast = 99
         return
@@ -598,8 +618,11 @@ function Pet.petToys(petName)
 
     local isMyPet  = (mq.TLO.Me.Pet.CleanName() or '') == petName
     local toysTemp = s.pet.toysGave
+    local toDo     = {}  -- condition number of each toy to try again, 0 for a failed cast
 
     if isMyPet then
+        _toysToDo    = toDo
+        _toysRetryAt = mq.gettime() + 60000
         if not toysTemp:find(petName, 1, true) then
             toysTemp       = petName
             s.pet.toysGave = petName
@@ -619,7 +642,10 @@ function Pet.petToys(petName)
         -- A |condN entry is only given while condition N is true (mac:5639-5652);
         -- Cond.eval is true for everything when ConOn is off, as in the mac.
         local condNo = tonumber(rawEntry:lower():match('|cond(%d+)')) or 0
-        if condNo > 0 and not require('modules.core.cond').eval(condNo) then goto continue end
+        if condNo > 0 and not require('modules.core.cond').eval(condNo) then
+            toDo[#toDo + 1] = condNo
+            goto continue
+        end
         -- Strip |cond... suffix
         local fullText = rawEntry:match('^(.-)%|[Cc][Oo][Nn][Dd]') or rawEntry
 
@@ -660,14 +686,17 @@ function Pet.petToys(petName)
         end
 
         local spellInBook = _utils.bookSlot(petToySpell) ~= nil
-        local invItem     = petToySpell == 'inventory'
+        local invItem     = petToySpell:lower() == 'inventory'
                             and (mq.TLO.FindItemCount('=' .. secondPart)() or 0) > 0
 
         if spellInBook or invItem then
             local castFlag1
 
             if spellInBook then
-                if castPetToys(petToySpell) then goto continue end
+                if castPetToys(petToySpell) then
+                    toDo[#toDo + 1] = 0
+                    goto continue
+                end
                 mq.delay(15000, function() return (mq.TLO.Cursor.ID() or 0) > 0 end)
                 if (mq.TLO.Cursor.ID() or 0) == 0 then return end
             end
@@ -773,7 +802,10 @@ function Pet.petToys(petName)
                 -- Summoned-item path: flush window then re-cast for next item
                 if castFlag1 == 1 then
                     if mq.TLO.Window('GiveWnd').Open() then giveTo('giveitems', petID, true) end
-                    if castPetToys(petToySpell) then break end
+                    if castPetToys(petToySpell) then
+                        toDo[#toDo + 1] = 0
+                        break
+                    end
                     mq.delay(15000, function() return (mq.TLO.Cursor.ID() or 0) > 0 end)
                 end
             end
@@ -783,7 +815,7 @@ function Pet.petToys(petName)
                 secondPart = ''
                 local bagSlots = mq.TLO.Me.Inventory('pack' .. _bagNum).Container() or 0
                 for j = 1, bagSlots do
-                    if petToySpell:find('heirloom', 1, true) and isMyPet and j < 4 then
+                    if petToySpell:lower():find('heirloom', 1, true) and isMyPet and j < 4 then
                         goto next_j
                     end
                     local jItem = mq.TLO.Me.Inventory('pack' .. _bagNum).Item(j)
@@ -821,7 +853,9 @@ function Pet.petToys(petName)
     end
 
     -- Finalise (mac:5824-5829)
-    s.pet.toysGave = toysTemp
+    if isMyPet then
+        s.pet.toysGave = toysTemp
+    end
     -- Close inventory window if it wasn't open before petToys opened it
     if mq.TLO.Window('InventoryWindow').Open() and not gaveItem then
         mq.cmd('/keypress inventory')

@@ -93,7 +93,8 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Me.Mount.ID', function() return 0 end); MockMQ.set('TLO.Me.Levitating', val(false))
         MockMQ.set('TLO.Me.NumBagSlots', 10); MockMQ.set('TLO.Me.FreeInventory', function() return me.free or 5 end)
         MockMQ.set('TLO.Me.AltAbility', function() return setmetatable({ ID = val(90) }, { __call = val(me.noAA and 0 or 90) }) end)
-        MockMQ.set('TLO.Me.AltAbilityReady', function() return val(true) end)
+        MockMQ.set('TLO.Me.AltAbilityReady', function(n) return val(n == "Companion's Suspension" or n == me.readyAA) end)
+        MockMQ.set('TLO.Me.ItemReady', function(q) return val(me.ready ~= nil and q == '=' .. me.ready) end)
         MockMQ.set('TLO.Me.Buff', function(n) return { ID = val(me.buff == n and 5 or 0) } end)
         MockMQ.set('TLO.Me.Song', function() return { ID = val(0) } end)
         MockMQ.set('TLO.Me.GemTimer', function() return val(nil) end); MockMQ.set('TLO.Me.SpellReady', function() return val(true) end)
@@ -173,6 +174,12 @@ function M.run(TH, MockMQ)
     eq(care('assist', function() gone(); results = { 'CAST_FIZZLE', 'CAST_INTERRUPTED' } end), 'Summon Pet Summon Pet Summon Pet petbuffs', 'summoning: tried again')
     eq(care('assist', function() gone(); results = { 'CAST_COMPONENTS' } end), 'Summon Pet', 'summoning: missing components')
     care('assist', function() pet.name = 'Me`s familiar' end); yes(called('/pet get lost'), 'a familiar is sent away')
+    -- PetSpell as an item (the mage epic): clicked when ready, once a pass
+    local function epic() gone(); s.pet.spell, me.ready, me.mana = 'Epic Staff', 'Epic Staff', 0 end
+    eq(care('assist', epic), 'Epic Staff petbuffs', 'PetSpell is an item: clicked'); eq(pet and pet.name, 'Gobaner', 'PetSpell is an item: a pet')
+    eq(care('assist', function() epic(); results = { 'CAST_INTERRUPTED' } end), 'Epic Staff petbuffs', 'PetSpell is an item: one try a pass')
+    eq(care('assist', function() epic(); me.ready = nil end), 'petbuffs', 'PetSpell is an item: not while it recharges')
+    eq(care('assist', function() epic(); me.ready, me.readyAA = nil, 'Epic Staff' end), 'Epic Staff petbuffs', 'PetSpell is an AA: used')
     -- Focus item
     local function focus(text) return function() gone(); s.pet.focus, me.has, me.wornSlot, me.worn = text, 'Staff', 'mainhand', 'Sword' end end
     care('assist', focus('Staff|mainhand'))
@@ -189,6 +196,11 @@ function M.run(TH, MockMQ)
         s.onSuspend = function() s.pet.totCount = s.pet.totCount + 1; if s.pet.totCount == 1 then gone(); s.pet.suspendState = true end end
     end
     eq(care('assist', twice), 'Summon Pet petbuffs Summon Pet petbuffs petbuffs', 'PetSuspend: one to keep, one to use')
+    local blind = false
+    local function watched() twice(); local real = s.onSuspend; s.onSuspend = function() blind = blind or not pet; real() end end
+    eq(care('assist', function() watched(); results = { 'CAST_INTERRUPTED' } end), 'Summon Pet Summon Pet petbuffs Summon Pet petbuffs petbuffs', 'PetSuspend: a failed summon is tried again')
+    no(blind, 'PetSuspend: never suspends without a pet')
+    eq(care('assist', function() watched(); s.pet.spell, me.ready, results = 'Epic Staff', 'Epic Staff', { 'CAST_INTERRUPTED' } end), 'Epic Staff petbuffs', 'PetSuspend: an item is tried once a pass')
     care('assist', function() suspend(0, false)(); me.noAA = true end); no(s.pet.suspend, 'PetSuspend: off without the AA')
 
     -- ── Stance, hold, focus and taunt ────────────────────────────────────────
@@ -259,6 +271,13 @@ function M.run(TH, MockMQ)
     eq(got({ 'Folded|Summoned: Axe' }, function()
         makes.Folded = function() return item('Folded Pack', { opens = bag('Phantom Satchel', 'Summoned: Axe')() }) end
     end), 'Summoned: Axe', 'a folded pack: opened first')
+    eq(got({ 'Heirlooms' }), 'Ring D, Ring E', 'heirlooms: the first three are not for my own pet')
+    eq(got({ 'Heirlooms' }, nil, 'Other'), 'Belt A, Eye B, Neck C, Ring D, Ring E', "heirlooms: all of them for someone else's")
+    eq(got({ 'Inventory|Club' }, function() packs[1].items[3] = item('Club') end), 'Club', 'from my bags, written with a capital')
+    eq(got({ 'Sword|Summoned: Sword' }, function() cursor = item('Bread', { norent = false }) end), 'Summoned: Sword', 'something on the cursor: put away first')
+    yes(find('Bread') and s.pet.toysOn, 'something on the cursor: kept, and toys stay on')
+    eq(got({ 'Sword|Summoned: Sword' }, function() cursor, me.free = item('Bread', { norent = false }), 0 end), '', 'something on the cursor and no room')
+    no(s.pet.toysOn, 'something on the cursor and no room: toys are turned off')
     -- Auto-equipped toys from level 76
     book = {}; local function old() pet.level, book['Grant Muzzle'], makes['Grant Muzzle'] = 76, true, makes.Belt end
     eq(got({ 'Grant Muzzle|Summoned: Muzzle' }, old), '', 'level 76: muzzles come by themselves')
@@ -277,6 +296,24 @@ function M.run(TH, MockMQ)
     setup('assist', toys({ 'Sword|Summoned: Sword' })); Pet.doPetStuff(); Pet.doPetStuff()
     eq(#given, 1, 'toys: given once'); pet.name = 'Kabaner'; Pet.doPetStuff(); eq(#given, 2, 'toys: again for another pet')
     gone(); Pet.doPetStuff(); gone(); Pet.doPetStuff(); eq(#given, 4, 'toys: and for each new one, also with the same name')
+    -- Toys that are still to do
+    local real, on9 = package.loaded['modules.core.cond'].eval, false
+    package.loaded['modules.core.cond'].eval = function(n) return n ~= 9 or on9 end
+    local function pass(seconds) now = now + seconds * 1000; Pet.doPetStuff(); return table.concat(given, ', ') end
+    setup('assist', toys({ 'Sword|Summoned: Sword', 'Weapons|Summoned: Axe' }, function() results = { 'CAST_INTERRUPTED' } end))
+    eq(pass(0), 'Summoned: Axe', 'a toy that failed: the others are given'); eq(pass(5), 'Summoned: Axe', 'a toy that failed: not right away')
+    eq(pass(60), 'Summoned: Axe, Summoned: Sword', 'a toy that failed: tried again after a minute')
+    eq(pass(60), 'Summoned: Axe, Summoned: Sword', 'and then no more')
+    setup('assist', toys({ 'Sword|Summoned: Sword|Summoned: Sword' }, function() results = { 'CAST_SUCCESS', 'CAST_INTERRUPTED' } end)); pass(0)
+    eq(pass(60), 'Summoned: Sword, Summoned: Sword', 'the second of two failed: tried again'); eq(pass(60), 'Summoned: Sword, Summoned: Sword', 'and only that one')
+    setup('assist', toys({ 'Weapons|Summoned: Axe', 'Sword|Summoned: Sword|cond9' })); pass(0)
+    cursor, me.free = item('Bread', { norent = false }), 0
+    eq(pass(60), 'Summoned: Axe', 'a condition that stays false'); yes(s.pet.toysOn, 'a condition that stays false: nothing is started')
+    cursor, me.free, on9 = nil, 5, true
+    eq(pass(60), 'Summoned: Axe, Summoned: Sword', 'a condition that comes true later')
+    setup('assist', toys({ 'Belt|Summoned: Muzzle' })); pass(0); Pet.petToys('Other')
+    eq(pass(60), 'Summoned: Muzzle, Summoned: Muzzle', "toys for someone else's pet: mine doesn't get them again")
+    package.loaded['modules.core.cond'].eval = real
     care('assist', function() toys({ 'Sword|Summoned: Sword' })(); s.pet.toysOn = false end); eq(#given, 0, 'PetToysOn off')
 
     MockMQ.cmd, MockMQ.cmdf, MockMQ.delay, MockMQ.gettime = realCmd, realCmdf, realDelay, realTime
