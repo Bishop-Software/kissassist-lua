@@ -194,6 +194,24 @@ local unitTests = {
                          'modules.combat.fight' },
     },
     {
+        name         = 'test_check_buffs',
+        path         = 'tests.unit.test_check_buffs',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.buffs' },
+    },
+    {
+        name         = 'test_pet',
+        path         = 'tests.unit.test_pet',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.core.cond', 'modules.pet' },
+    },
+    {
+        name         = 'test_window',
+        path         = 'tests.unit.test_window',
+        useMock      = true,
+        clearModules = {},  -- loads its own copy of every module and puts the old ones back
+    },
+    {
         name         = 'test_group_pet_buffs',
         path         = 'tests.unit.test_group_pet_buffs',
         useMock      = true,

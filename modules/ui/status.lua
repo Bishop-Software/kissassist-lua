@@ -65,7 +65,7 @@ function Status.drawStatus()
     ImGui.SameLine(C2)
     ImGui.Text('Burn: ' .. (s.combat.burnOn and 'ON' or 'OFF'))
     ImGui.SameLine(C3)
-    local af = s.combat.autoFireOn or 0
+    local af = AF_LABELS[s.combat.autoFireOn] and s.combat.autoFireOn or 0  -- another number in the INI acts as off
     local afc = AF_COLORS[af]
     ImGui.Text('AutoFire:')
     ImGui.SameLine()

@@ -665,7 +665,7 @@ end
 -- If the PowerSource item has no charges, clicks it to cursor then destroys it to refill.
 local function refuelPowerSource()
     local ps = _state.buffs.powerSource
-    if ps == '' then return end
+    if ps == '' or ps:upper() == 'NULL' then return end
     local item = mq.TLO.Me.Inventory('powersource')
     if not item.Name() or item.Name() == '' then return end
     if item.Power() and item.Power() ~= 0 then return end
@@ -677,6 +677,59 @@ local function refuelPowerSource()
         mq.delay(5000, function() return (mq.TLO.Cursor.ID() or 0) == 0 end)
     end
 end
+
+-- Put on the next power source from the bags when the slot is empty (mac:4690).
+local function equipPowerSource()
+    local ps = _state.buffs.powerSource
+    if ps == '' or ps:upper() == 'NULL' then return end
+    if (mq.TLO.Me.Inventory('powersource').Name() or '') ~= '' then return end
+    if (mq.TLO.FindItemCount('=' .. ps)() or 0) == 0 then return end
+    local attunes = mq.TLO.FindItem('=' .. ps).Attuneable()
+    mq.cmdf('/exchange "%s" powersource', ps)
+    if attunes then
+        local function asking() return mq.TLO.Window('ConfirmationDialogBox').Open() == true end
+        mq.delay(2000, asking)
+        if asking() then mq.cmd('/notify ConfirmationDialogBox CD_Yes_Button leftmouseup') end
+    end
+end
+
+-- |mgb: Tranquil Blessings, then the group buff (mac:7089 MassGroupBuff). Returns false
+-- when the entry can never work and should be turned off.
+local function massGroupBuff(spellName, targetType)
+    if not targetType:lower():find('group v', 1, true) then
+        printf('\ayKissAssist: \aw%s is not a group buff, so it can\'t be mass cast. Turning it off.', spellName)
+        return false
+    end
+    if (mq.TLO.Me.AltAbility('Tranquil Blessings').ID() or 0) == 0 then
+        printf('\ayKissAssist: \awYou don\'t have the Tranquil Blessings AA. Turning off %s.', spellName)
+        return false
+    end
+    local resting = { ACTIVE = true, RESTING = true }
+    if not resting[(mq.TLO.Me.CombatState() or ''):upper()] then return true end
+    local mana = tonumber(mq.TLO.Spell(spellName).Mana()) or 0
+    if not mq.TLO.Me.AltAbilityReady('Tranquil Blessings')() or (mq.TLO.Me.CurrentMana() or 0) < mana * 2 then return true end
+    if _cast.castWhat('Tranquil Blessings', mq.TLO.Me.ID(), 'buffs-nomem') == 'CAST_SUCCESS' then
+        _cast.castWhat(spellName, mq.TLO.Me.ID(), 'buffs-nomem')
+    end
+    return true
+end
+
+-- The main assist's ID (0 if not in the zone), and whether they're in my group.
+local function findMainAssist()
+    local name = _state.session.mainAssist or ''
+    local id   = name ~= '' and mq.TLO.Spawn('=' .. name).ID() or 0
+    if id == 0 then return 0, false end
+    for j = 0, (mq.TLO.Group.Members() or 0) do
+        if mq.TLO.Group.Member(j).ID() == id then return id, true end
+    end
+    return id, false
+end
+
+-- The slot timer for a main assist outside the group (mac Buff#GM7).
+local MA_TIMER = 7
+
+-- Mage spells cast on the pet that give me a buff (mac:4656), by their second word.
+local PET_TARGET_WORDS = { Symbiosis = true, Siphon = true, Simulacrum = true, Draw = true }
 
 -- Returns the timer duration (seconds) to set after casting buffName.
 -- Spell().MyDuration returns 0 for AA-granted buffs; fall back to the live
@@ -727,6 +780,7 @@ function Buffs.woreOff(spell, target)
     for j = 1, (mq.TLO.Group.Members() or 0) do
         if mq.TLO.Group.Member(j).Name() == target then slot = j break end
     end
+    if not slot and target == _state.session.mainAssist then slot = MA_TIMER end
     if not slot then return false end
 
     local wanted, matched = noRank(spell), false
@@ -1059,26 +1113,12 @@ function Buffs.checkBuffs(forceGroup)
             end
             goto continue
         elseif p2 == 'mgb' or p2 == 'dualmgb' then
-            -- |mgb / |dualmgb: mass group buff via MGB AA (mac:4370-4371)
-            local passes  = (p2 == 'dualmgb') and 2 or 1
-            local needBuff = false
-            for m = 0, (mq.TLO.Group.Members() or 0) do
-                local member = m == 0 and mq.TLO.Me or mq.TLO.Group.Member(m)
-                if member and (member.ID() or 0) ~= 0 then
-                    if (member.Buff(buffToCheck).ID() or 0) == 0 then
-                        needBuff = true
-                        break
-                    end
-                end
-            end
-            if needBuff then
-                mq.cmd('/keypress MGB hold')
-                mq.delay(200)
-                for _ = 1, passes do
-                    _cast.castWhat(spellToCast, mq.TLO.Me.ID(), 'buffs-nomem')
-                    if passes > 1 then mq.delay(100) end
-                end
-                mq.cmd('/keypress MGB')
+            -- |mgb / |Dual|<buff>|mgb: only my own buff is checked (mac:4371)
+            if buffToCheck == '' then buffToCheck = spellToCast end
+            if (mq.TLO.Me.Buff(buffToCheck).ID() or 0) == 0
+               and (mq.TLO.Me.Song(buffToCheck).ID() or 0) == 0
+               and not massGroupBuff(spellToCast, bookIs0 and Buffs._castTargetType(spellToCast) or bookSpellTT) then
+                _state.buffs.buffsArray[i].name = 'NULL'
             end
             goto continue
         elseif p2 == 'begfor' then
@@ -1112,12 +1152,39 @@ function Buffs.checkBuffs(forceGroup)
             elseif entry:find('|me', 1, true) then
                 targetID = mq.TLO.Me.ID() or 0
             elseif entry:find('|ma', 1, true) then
-                local maName = _state.session.mainAssist or ''
-                targetID = (maName ~= '' and mq.TLO.Spawn('PC ' .. maName).ID()) or 0
+                targetID = findMainAssist()
             else
                 targetID = mq.TLO.Target.ID() or 0
             end
             _cast.castWhat(spellToCast, targetID, 'Buffs')
+            goto continue
+        end
+
+        -- |MA with the main assist outside the group: cast on them (mac:4408-4457).
+        -- One in the group is handled in the single-target branch.
+        local maID, maInGroup = 0, false
+        if p2 == 'ma' or p2 == 'dualma' or p2 == '!ma' then maID, maInGroup = findMainAssist() end
+        if (p2 == 'ma' or p2 == 'dualma') and maID ~= 0 and not maInGroup then
+            local theirs = (_state.buffs.memberBuffsExpiry[maID] or 0) > os.clock() and _state.buffs.memberBuffs[maID] or {}
+            local onMe   = maID == mq.TLO.Me.ID() and ((mq.TLO.Me.Buff(buffToCheck).ID() or 0) ~= 0
+                                                       or (mq.TLO.Me.Song(buffToCheck).ID() or 0) ~= 0)
+            if (timers_i[MA_TIMER] or 0) > os.clock() or (theirs[buffToCheck] or 0) > os.clock() or onMe
+               or (mq.TLO.Spawn(maID).Distance() or 999) > spellRange then
+                goto continue
+            end
+            local result = _cast.castWhat(spellToCast, maID, 'buffs-nomem')
+            if result == 'CAST_SUCCESS' or result == 'CAST_TAKEHOLD' then
+                if result == 'CAST_SUCCESS' then
+                    printf('\awBuffing \at%s\aw on \at%s', spellToCast, _state.session.mainAssist)
+                end
+                timers_i[MA_TIMER] = os.clock() + spellOrBuffDur(buffToCheck)
+            elseif result == 'CAST_HASBUFF' then
+                local left = tonumber(_state.buffs.hasBuffDuration) or 0
+                timers_i[MA_TIMER] = os.clock() + (left > 0 and left or spellOrBuffDur(buffToCheck))
+            elseif result == 'CAST_COMPONENTS' then
+                mq.cmd(string.format('/echo You are missing components. Turning off %s.', spellToCast))
+                _state.buffs.buffsArray[i].name = 'NULL'
+            end
             goto continue
         end
 
@@ -1233,16 +1300,8 @@ function Buffs.checkBuffs(forceGroup)
                     if (p2 == 'melee'   or p2 == 'dualmelee')  and not MELEE_CLASSES[memberClass]  then goto jcontinue end
                     if (p2 == 'class'   or p2 == 'dualclass')  and not classInList(memberClass, p5) then goto jcontinue end
                     if (p2 == '!class'  or p2 == 'dual!class') and     classInList(memberClass, p5) then goto jcontinue end
-                    if p2 == 'ma' or p2 == 'dualma' then
-                        local maID = (_state.session.mainAssist ~= '')
-                                 and (mq.TLO.Spawn('PC ' .. _state.session.mainAssist).ID() or 0) or 0
-                        if memberID ~= maID then goto jcontinue end
-                    end
-                    if p2 == '!ma' then
-                        local maID = (_state.session.mainAssist ~= '')
-                                 and (mq.TLO.Spawn('PC ' .. _state.session.mainAssist).ID() or 0) or 0
-                        if memberID == maID then goto jcontinue end
-                    end
+                    if (p2 == 'ma' or p2 == 'dualma') and memberID ~= maID then goto jcontinue end
+                    if p2 == '!ma' and memberID == maID then goto jcontinue end
 
                     -- Self pre-cast buff check: for me/Dualme, buffToCheck may differ from
                     -- spellToCast (e.g. AA grants a different buff name), so check directly
@@ -1383,6 +1442,36 @@ function Buffs.checkBuffs(forceGroup)
                     end
                 end
             end
+
+        -- Cast on my pet: AAs that target it, and mage spells that buff me through it (mac:4656)
+        elseif (mq.TLO.Me.Pet.ID() or 0) ~= 0
+           and ((bookIs0 and spellTT:find('pet', 1, true) ~= nil)
+                or PET_TARGET_WORDS[spellToCast:match('^%S+%s+(%S+)') or '']) then
+            if timers_i[0] > os.clock()
+               or (mq.TLO.Me.Buff(buffToCheck).ID() or 0) ~= 0 or (mq.TLO.Me.Song(buffToCheck).ID() or 0) ~= 0
+               or (mq.TLO.Me.Pet.Buff(buffToCheck).ID() or 0) ~= 0 then
+                goto continue
+            end
+            local result = _cast.castWhat(spellToCast, mq.TLO.Me.Pet.ID(), 'Buffs')
+            if result == 'CAST_SUCCESS' or result == 'CAST_HASBUFF' then
+                timers_i[0] = os.clock() + spellOrBuffDur(buffToCheck)
+            end
+
+        -- A clicky without a tag: click it on me (mac:4661). ItemReady finds worn items too.
+        elseif not CLASS_FILTER_TAGS[p2] and mq.TLO.Me.ItemReady('=' .. spellToCast)() then
+            local effect = mq.TLO.FindItem('=' .. spellToCast).Clicky.Spell
+            local buff   = effect.Name() or buffToCheck
+            if timers_i[0] > os.clock() or effect.WillLand() == 0
+               or (mq.TLO.Me.Buff(buff).ID() or 0) ~= 0 or (mq.TLO.Me.Song(buff).ID() or 0) ~= 0 then
+                goto continue
+            end
+            local result = _cast.castWhat(spellToCast, mq.TLO.Me.ID(), 'Buffs')
+            if result == 'CAST_SUCCESS' or result == 'CAST_HASBUFF' then
+                timers_i[0] = os.clock() + spellOrBuffDur(buff)
+            elseif result == 'CAST_COMPONENTS' then
+                mq.cmd(string.format('/echo You are missing components. Turning off %s.', spellToCast))
+                _state.buffs.buffsArray[i].name = 'NULL'
+            end
         end
 
         -- Only re-target when this entry actually changed the target
@@ -1392,6 +1481,8 @@ function Buffs.checkBuffs(forceGroup)
 
         ::continue::
     end
+
+    equipPowerSource()
 
     -- Restore misc gem after buff pass (mac:4701-4705)
     if (_state.cast.miscGemRemem or 0) ~= 0 then

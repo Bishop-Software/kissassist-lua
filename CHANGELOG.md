@@ -2,6 +2,37 @@
 
 Each release has a `## x.y.z` section here. It becomes the release notes on GitHub.
 
+## 0.9.2
+
+More fixes for the beta. If you have a bard, please update before you change songs in the window: 0.9.0 and 0.9.1 can erase song conditions you wrote yourself.
+
+To update, stop the script on every character, extract `kissassist-lua-0.9.2.zip` into MacroQuest's `lua` folder over the old version, and start it again. Your settings are kept.
+
+### Bards
+
+- Editing a song set on the Bard tab keeps the conditions you wrote yourself in your MQ2 character INI. They show as "(own)", with the text in the tooltip. Conditions that an earlier version already erased can't be restored.
+
+### Buffs
+
+- A clicky item in the buff list works without a tag. If you have old entries like that, they will now be clicked: check your list.
+- `|MA` also buffs a main assist outside your group.
+- `|mgb` casts Tranquil Blessings, then the buff, out of combat. Without that AA the entry is turned off, with a message.
+- A buff you cast on your pet to get its effect yourself, like Symbiosis, is cast on the pet.
+- `PowerSource` puts on the next one when the worn one is empty. If it attunes, that is confirmed for you.
+
+### Pets
+
+- `PetSpell` can be an item or an AA, like the mage epic.
+- A pet toy that failed is tried again, at most once a minute. So is one whose condition becomes true later.
+- An item on your cursor no longer turns Pet Toys off. It goes in your bags first.
+- With `PetSuspend`, a failed summon is tried again before the suspend AA is used.
+- Your own pet no longer gets the first three heirlooms, as in the mac.
+
+### Window
+
+- Healing > Cures: Self can be turned off again, and clearing a cure's name empties the row.
+- An `AutoFireOn` value other than 0, 1 or 2 no longer breaks the window.
+
 ## 0.9.1
 
 Fixes for the first beta. If you use 0.9.0, please update: two of these bugs could leave a character standing still in a fight.
