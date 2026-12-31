@@ -240,10 +240,10 @@ function M.run(TH, MockMQ)
             for _, one in pairs(spawns) do if q == '=' .. (one.name or '?') then sp = one end end
             local id
             for k, one in pairs(spawns) do if one == sp then id = k end end
-            return obj({ ID = id, PctHPs = sp and sp.hp, Distance = sp and sp.dist, Type = sp and sp.type })
+            return obj({ ID = id, PctHPs = sp and sp.hp, Dead = sp and sp.dead, Distance = sp and sp.dist, Type = sp and sp.type })
         end)
         set('TLO.Group.Members', function() return #w.group end)
-        set('TLO.Group.Member', function(i) return obj({ PctHPs = i == 0 and 100 or w.group[i] }) end)
+        set('TLO.Group.Member', function(i) return obj({ PctHPs = i == 0 and 100 or w.group[i], Hovering = w.hovering == i }) end)
         set('TLO.Cursor.ID', function() return w.cursor and 5 end)
         set('TLO.Cursor.NoRent', function() return w.cursor == 'norent' end)
         set('TLO.Navigation.Active', function() return w.nav or false end)
@@ -429,7 +429,7 @@ function M.run(TH, MockMQ)
         yes(told('Not Memed'), 'and says so')
 
         -- ── Cutting a cast short ─────────────────────────────────────────────────────
-        for _, from in ipairs({ 'dps', 'burn' }) do
+        for _, from in ipairs({ 'dps', 'burn', 'GoM' }) do
             setup(); after(1, function() spawns[MOB].hp = 0 end)
             eq(cast('Fire Bolt', MOB, from), 'CAST_CANCELLED', from .. ': the mob died')
             yes(called('/stopcast') and w.now < 102, from .. ': the cast is stopped at once')
@@ -443,13 +443,17 @@ function M.run(TH, MockMQ)
             after(1, function() if spawns[TANK] then spawns[TANK].hp = w.tankHp end end)
             if change then change() end
         end
+        setup(); s.cast.castingInterruptOn = 0; after(1, function() spawns[TANK].hp = 0 end)
+        eq(cast('Shield', TANK, 'GoM'), 'CAST_SUCCESS', 'a GoM cast on a player is not a cast on a mob')
         hurtTank()
         eq(cast('Fire Bolt'), 'CAST_CANCELLED', 'the main assist needs a heal: the nuke is stopped')
+        eq(s.cast.castReturn, 'CAST_CANCELLED', 'and castReturn says so too')
         hurtTank(function() s.cast.castingInterruptOn = 8 end)
         eq(cast('Fire Bolt'), 'CAST_CANCELLED', 'also when Casting Interrupt is for DPS only')
         for what, change in pairs({
             ['the main assist is hurt but above the heal point'] = function() w.tankHp = 75 end,
             ['a lower heal point of my own'] = function() s.heal.singleHealPointMA = 40 end,
+            ['a dead main assist'] = function() w.tankHp, spawns[TANK].dead = 0, true end,
             ['heals off']       = function() s.heal.healsOn = 0 end,
             ['only life taps']  = function() s.heal.healsArray = { { name = 'Lifetap|80|tap' } } end,
             ['a magician']      = function() me.class = 'MAG' end,
@@ -458,7 +462,8 @@ function M.run(TH, MockMQ)
             hurtTank(change)
             eq(cast('Fire Bolt'), 'CAST_SUCCESS', what .. ': the nuke goes on')
         end
-        for _, from in ipairs({ 'SingleHeal', 'GroupHeal', 'Cure', 'MezMobs' }) do
+        for _, from in ipairs({ 'SingleHeal', 'GroupHeal', 'Heal', 'Cure', 'Mez', 'MezMobs', 'BreakMez', 'CharmMobs', 'CharmMezDebuff',
+                                'MezDebuff', 'RezCheck', 'RezCheckA', 'RezCheckG', 'RezCheckX', 'GroupEscape', 'summoncorpse-nomem' }) do
             hurtTank()
             eq(cast('Fire Bolt', MOB, from), 'CAST_SUCCESS', from .. ' is never cut short for another heal')
         end
@@ -468,6 +473,12 @@ function M.run(TH, MockMQ)
         eq(cast('Shield', CLERIC, 'Buffs'), 'CAST_SUCCESS', 'not with Casting Interrupt off')
         hurtTank(function() w.group = { 100, 10 }; spawns[TANK] = nil end)
         eq(cast('Shield', CLERIC, 'Buffs'), 'CAST_CANCELLED', 'or for a hurt group member')
+        hurtTank(function() w.group, w.hovering = { 100, 0 }, 2; spawns[TANK] = nil end)
+        eq(cast('Shield', CLERIC, 'Buffs'), 'CAST_SUCCESS', 'not for one who is dead and has not released')
+        hurtTank()
+        after(0.05, function() spawns[TANK].hp = 50 end)
+        eq(cast('Quick AA', ME, 'Buffs'), 'CAST_SUCCESS', 'an instant AA has gone off already')
+        no(called('/stopcast'), 'so there is nothing to stop')
         setup(); after(1, function() s.heal.needCuring = true end)
         eq(cast('Shield', CLERIC, 'Buffs'), 'CAST_CANCELLED', 'or for a cure')
         setup(); after(1, function() s.mez.broke = true end)
@@ -571,9 +582,14 @@ function M.run(TH, MockMQ)
         setup(); gems[3] = nil; after(3, function() w.running = true end)
         eq(cast('Shield', TANK, 'Buffs') == 'CAST_SUCCESS', false, 'running from an avoided mob ends the wait')
         eq(#w.used, 0, 'and nothing is cast')
-        setup(); gems[3] = nil; after(5, function() s.combat.aggroTargetID = MOB end)
-        cast('Shield', TANK, 'buffs-nomem')
-        eq(#w.used, 0, 'a mob on me ends the wait for a buff')
+        for _, from in ipairs({ 'Buffs', 'buffs-nomem', 'BuffOnce', 'CheckAura', 'DoPetStuff', 'Pet', 'Pet-nomem' }) do
+            setup(); gems[3] = nil; after(5, function() s.combat.aggroTargetID = MOB end)
+            cast('Shield', TANK, from)
+            eq(#w.used, 0, 'a mob on me ends the wait for a buff: ' .. from)
+        end
+        setup(); gems[3] = nil; after(7, function() s.heal.needCuring = true end)
+        eq(cast('Shield', TANK, 'Buffs'), 'CAST_CANCELLED', 'memorized, but the cast is stopped')
+        no(s.cast.reMemCast, 'the gem is kept for the next try')
         setup(); gems[3] = nil; after(5, function() s.combat.aggroTargetID = MOB; spawns[MOB].dist = 300 end)
         cast('Shield', TANK, 'buffs-nomem')
         eq(used(), 'Shield', 'a mob far away does not')
@@ -619,6 +635,13 @@ function M.run(TH, MockMQ)
         Cast.castReMem('Old Spell', true, 'mainloop')
         eq(gems[7], 'Old Long', 'the old spell goes back in the long wait gem')
         eq(s.cast.reMemWaitLong, 'null', 'and the gem is free')
+        setup(); s.cast.miscGemLW, gems[7], w.cursor = 7, 'Old Long', 'sword'
+        cast('Long Buff', ME, 'Buffs')
+        eq(gems[7], 'Old Long', 'with an item on the cursor nothing is memorized')
+        eq(s.cast.reMemWaitLong, 'null', 'and the long wait gem is not kept waiting')
+        w.cursor = nil
+        cast('Long Buff', ME, 'Buffs')
+        eq(gems[7], 'Long Buff', 'the next try works')
         setup()
         eq(cast('Long Buff', ME, 'Buffs'), 'CAST_SUCCESS', 'without a long wait gem the misc gem is used')
         eq(gems[8], 'Long Buff', 'for the long one too')
@@ -693,6 +716,7 @@ function M.run(TH, MockMQ)
             bardSetup()
             cast(c[1], MOB, 'Cure')
             eq(bard[1], 'queue ' .. c[1] .. ' true true ' .. c[2], 'bard: a cure goes first and is waited for')
+            eq(s.cast.castReturn, 'CAST_SUCCESS', 'bard: and castReturn says it was cast')
             bardSetup()
             eq(cast(c[1], MOB, 'Buffs'), 'CAST_SUCCESS', 'bard: ' .. c[1] .. ' as a buff')
             eq(table.concat(bard, ' '), 'pause resume', 'bard: the medley makes room for ' .. c[1])
@@ -703,6 +727,12 @@ function M.run(TH, MockMQ)
             eq(cast(name, MOB, 'Buffs'), 'CAST_RECOVER', 'bard: ' .. name .. ' on its timer')
             no(bard[1] == 'pause', 'bard: does not stop the medley for ' .. name)
         end
+        bardSetup(); gems[1] = nil
+        cast('Fire Bolt', MOB, 'Cure')
+        yes(s.cast.reMemCast, 'bard: the old song is to be put back after a cast that was waited for')
+        bardSetup(); gems[1] = nil
+        cast('Fire Bolt', MOB, 'KissCast')
+        no(s.cast.reMemCast, 'bard: not while the song is still in the queue')
         bardSetup()
         eq(cast('Kick'), 'CAST_SUCCESS', 'bard: a skill')
         eq(bard[1] .. ' ' .. bard[2], 'pause resume', 'bard: pauses the medley')
