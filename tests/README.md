@@ -144,6 +144,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_targeting.lua` | #488: Assist, GetCombatTarget, CombatTargetCheck, ValidateTarget and the XTarget radar: who the main assist fights, and who the others assist |
 | `unit/test_fight.lua` | #488: the fight loop (when it starts and ends, the first engage, each round), CombatPet and AggroCheck |
 | `unit/test_check_buffs.lua` | #488: `Buffs.checkBuffs`: when a pass runs, what each kind of `[Buffs]` entry casts and on whom, and the wait before it is cast again |
+| `unit/test_pet.lua` | #488: `Pet.doPetStuff` (summoning, focus item, suspended pets, stance, hold and taunt) and `Pet.petToys` with bags, a cursor and a trade window |
 | `unit/test_weave.lua` | `\|weave` DPS entries (#296) |
 | `unit/test_configio.lua` | `/kactl import` (#198): sources, section choice, merge, the condition check, missing abilities, backup, waiting for the main loop's next pass, a fight or a changed setting in between, the old config back after an error, undo |
 | `unit/test_spell_ranks.lua` | Spells written without their rank are found in the spellbook: `Utils.bookSlot`, pet buffs, the mez debuff spell |
