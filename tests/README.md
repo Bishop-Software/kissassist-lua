@@ -67,6 +67,8 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_pull_pause.lua` | PullPause (`Pull.setPullPause` / `pullPauseCheck` / `heldByCond`): pull X minutes then rest Y, idle restart, manual hold, `\|condN` hold condition (#61) |
 | `unit/test_pull_role.lua` | `Pull.roleToggle()` (PullRoleToggle): pullerpettank group leader with a merc takes the group Puller role for a pull outside camp and drops it back in camp (#61) |
 | `unit/test_pull_chain.lua` | `Pull.chainPullNextMob()` (the `.mac`'s `ChainPullNextMob`): mid-fight hand-off to the next pull below ChainPullHP, and every case that keeps fighting instead; chain pull is puller-only (#257) |
+| `unit/test_pull_search.lua` | #488: Sub PullValidate (mac:9443-9567) and FindMobToPull (mac:8945-9304): which mob is pulled, and when none is |
+| `unit/test_pull_wait_for_mob.lua` | #488: Sub WaitForMob (mac:10469): how long each puller role waits in camp for the mob |
 | `unit/test_pull_retry.lua` | A failed pull retries in place (`dispatchDone`); `pullWithCast` shrinks the pull distance out of sight, retries fizzles, and stops without casting while soft-paused (#351, #353) |
 | `unit/test_afk_camp_on_death.lua` | CampOnDeath camp-out (#243); while soft-paused the stranger and GM holds are skipped but GM end/unload/quit still run (#353) |
 | `unit/test_pause.lua` | Soft pause (#353): `Pause.set` is idempotent, stops attack/melee/stick/nav/moveto/advpath/pet/medley and resets combat when pausing, turns MQ2Melee back on when resuming (not while backed off); `loadSettings` (`*WhilePaused`); `warnAggro` throttle |
@@ -110,6 +112,9 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_groupwatch.lua` | GroupWatch and CheckStats: who holds pulls, and until when |
 | `unit/test_healing_med.lua` | DoWeMed (mac:3836): a puller below MedStart meds, and the medding flag that holds pulls clears when a mob gets on us (mac:4042-4053) or MedOn goes off |
 | `unit/test_healing_ooc_rez.lua` | #335 part 2: the out-of-combat rez pass in Sub RezCheck (mac:6976-7018) |
+| `unit/test_healing_cures.lua` | #488: Sub CheckCures (mac:12596-12785) and WriteDebuffs: who is cured, with which spell |
+| `unit/test_healing_group_rez.lua` | #488: Sub RezCheck (mac:6834-6973), main assist, self and group: order, spell choice, retry timers |
+| `unit/test_healing_corpses.lua` | #488: Sub RecoverCorpses and GrabCorpse (mac:15331): summoning and dragging corpses |
 | `unit/test_healing_pet.lua` | #278 parts 2 and 3: DoPetHealStuff (mac:6777-6795) heals my own pet from the heal list's 'pet' entries, and HealAgain (mac:6383-6385) re-runs the heal pass straight after a heal lands or a cast is cancelled |
 | `unit/test_healing_pet_med.lua` | #335 part 1: DoPetMedStuff (end of Sub DoWeMed, mac:4141-4163) |
 | `unit/test_healing_xtar.lua` | #278 part 1: XTarHeal - heal the people in chosen XTarget slots |
@@ -136,6 +141,8 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_status_layout.lua` | The status button row fits every label, wrapping onto balanced rows |
 | `unit/test_stuck_gems.lua` | `Cast.checkStuckGems`: detects a stuck gem and clears it with Origin |
 | `unit/test_tank_combat.lua` | A tank between fights, and an offtank taking over (#333) |
+| `unit/test_targeting.lua` | #488: Assist, GetCombatTarget, CombatTargetCheck, ValidateTarget and the XTarget radar: who the main assist fights, and who the others assist |
+| `unit/test_fight.lua` | #488: the fight loop (when it starts and ends, the first engage, each round), CombatPet and AggroCheck |
 | `unit/test_weave.lua` | `\|weave` DPS entries (#296) |
 | `unit/test_configio.lua` | `/kactl import` (#198): sources, section choice, merge, the condition check, missing abilities, backup, waiting for the main loop's next pass, a fight or a changed setting in between, the old config back after an error, undo |
 | `unit/test_spell_ranks.lua` | Spells written without their rank are found in the spellbook: `Utils.bookSlot`, pet buffs, the mez debuff spell |

@@ -457,17 +457,10 @@ local function checkGoM()
 end
 
 -- Mirrors Sub FeignAggroCheck (kissassist.mac:14524).
--- If still feigning/invis after combat, waits out the aggroOff timer before standing.
+-- If still feigning/invis after combat, waits out the aggroOff timer, then stands up.
 local function feignAggroCheck()
-    local expiry = _state.timers.aggroOff or 0
-    if expiry ~= 0 and os.clock() < expiry then
-        while mq.TLO.Me.Feigning() or mq.TLO.Me.Invis() do
-            mq.doevents()
-            mq.delay(250)
-        end
-    else
-        mq.doevents()
-    end
+    mq.doevents()
+    Util.waitAggroOff()
 end
 
 -- Mirrors Sub AggroCheck (kissassist.mac:2373).
@@ -565,7 +558,7 @@ local function aggroCheck()
             -- Start aggroOff timer on lose-aggro cast if feigning/invis (mac:2427-2429)
             if glt == '>' and (_state.timers.aggroOff or 0) == 0 then
                 if mq.TLO.Me.Feigning() or mq.TLO.Me.Invis() then
-                    _state.timers.aggroOff = os.clock() + 20
+                    _state.timers.aggroOff = os.clock() + 2  -- mac: 20 tenths
                 end
             end
             break  -- one aggro ability per call (mac:2431)

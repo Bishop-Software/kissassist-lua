@@ -2,6 +2,31 @@
 
 Each release has a `## x.y.z` section here. It becomes the release notes on GitHub.
 
+## 0.9.1
+
+Fixes for the first beta. If you use 0.9.0, please update: two of these bugs could leave a character standing still in a fight.
+
+To update, stop the script on every character, extract `kissassist-lua-0.9.1.zip` into MacroQuest's `lua` folder over the old version, and start it again. Your settings are kept.
+
+### Fighting
+
+- A character that feigned or went invisible to drop aggro (an aggro entry like `Feign Death|80|>`) could get stuck until you stood them up by hand. They now stand up or become visible again after 2 seconds and fight on.
+- In zones with a `MezImmune` list, the main assist could fail to pick a target when several mobs attacked.
+- Mobs on `MobsToIgnore` are now left alone in fights too, not only when pulling, unless they're on your XTarget.
+- `DebuffOn` now works with `DPSOn` off. If you turned DPS off to keep a character from casting on mobs, check their Debuff setting too.
+
+### Pulling
+
+- Chain pulling now finds the last mob in range. Before, it could skip it.
+- With `MobsToPullFirst`, if the nearest mob of a name can't be pulled, the next one of that name is tried.
+- A mob someone else is already fighting is put on the pull ignore list, so the puller moves on instead of targeting it again.
+- With `UseSpawnMaster=1`, mobs on the MQ2SpawnMaster list are treated as named when pulling.
+
+### Healing
+
+- With `CuresOn=3` (group only) and no group, a character now cures itself.
+- Summoning corpses stops when the coffins run out.
+
 ## 0.9.0
 
 The first public beta of KissAssist Lua, a rewrite of `kissassist.mac` in Lua. It keeps the mac's roles, settings and `KissAssist_<Character>.ini` format, and adds an in-game window for nearly every setting.

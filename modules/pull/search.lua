@@ -109,8 +109,12 @@ local function findMobsFirst(filter, returnWhat, pflag)
             if not returnWhat then
                 total = total + cnt
             else
-                local mobID = mq.TLO.NearestSpawn('1, ' .. q).ID() or 0
-                if mobID > 0 and Pull.pullValidate(mobID, pflag) then return mobID end
+                -- Every mob of that name, nearest first (mac:9259)
+                for j = 1, cnt do
+                    local mobID = mq.TLO.NearestSpawn(j .. ', ' .. q).ID() or 0
+                    if mobID == 0 then break end
+                    if Pull.pullValidate(mobID, pflag) then return mobID end
+                end
             end
         end
     end
@@ -355,6 +359,7 @@ function Search.findMobToPull(readyFlag, _a, b)
                                                ' targetable ' .. searchType)() or 0
 
         -- Chain pull adjustment: last mob still incoming (mac:9071-9076)
+        local lastIndex = pullCount
         if readyFlag == 0 then
             local lastDist = s.pull.lastMobPullID > 0 and
                              (mq.TLO.Spawn('id ' .. s.pull.lastMobPullID).Distance() or 0) or 0
@@ -372,13 +377,14 @@ function Search.findMobToPull(readyFlag, _a, b)
                 beginSearch = lastCount
             end
 
-            -- Dispatch to finder (mac:9089-9102)
+            -- Dispatch to finder (mac:9089-9102). Up to the last mob found: the mac stops at
+            -- the count without the mobs in camp, which leaves out the farthest ones.
             if moveUse == 'nav' then
                 if pullFirstCount > 0 then pullMob = findMobsFirst(vstStr1, true, readyFlag) end
-                if pullMob == 0 then pullMob = findMobNAV(readyFlag, beginSearch, pullCount, vstStr1) end
+                if pullMob == 0 then pullMob = findMobNAV(readyFlag, beginSearch, lastIndex, vstStr1) end
             else
                 if pullFirstCount > 0 then pullMob = findMobsFirst(vstStr1, true, readyFlag) end
-                if pullMob == 0 then pullMob = findMobLOS(readyFlag, beginSearch, pullCount, vstStr1) end
+                if pullMob == 0 then pullMob = findMobLOS(readyFlag, beginSearch, lastIndex, vstStr1) end
             end
 
             lastCount = pullCount

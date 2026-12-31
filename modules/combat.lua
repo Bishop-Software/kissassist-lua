@@ -199,6 +199,7 @@ function Combat.combatReset(sFlag, calledFrom)
         local exp = _state.timers.aggroOff or 0
         return exp == 0 or os.clock() >= exp
     end)
+    Util.checkAggroOff()
 
     -- Drain pending events (mac:2321–2325)
     repeat

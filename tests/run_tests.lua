@@ -180,6 +180,20 @@ local unitTests = {
                          'modules.combat.radar', 'modules.combat.targeting', 'modules.combat.fight' },
     },
     {
+        name         = 'test_targeting',
+        path         = 'tests.unit.test_targeting',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.combat.util', 'modules.combat.radar',
+                         'modules.combat.targeting' },
+    },
+    {
+        name         = 'test_fight',
+        path         = 'tests.unit.test_fight',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.combat.util', 'modules.combat.abilities',
+                         'modules.combat.fight' },
+    },
+    {
         name         = 'test_group_pet_buffs',
         path         = 'tests.unit.test_group_pet_buffs',
         useMock      = true,
@@ -218,6 +232,24 @@ local unitTests = {
     {
         name         = 'test_healing_ooc_rez',
         path         = 'tests.unit.test_healing_ooc_rez',
+        useMock      = true,
+        clearModules = { 'modules.healing', 'modules.core.config' },
+    },
+    {
+        name         = 'test_healing_cures',
+        path         = 'tests.unit.test_healing_cures',
+        useMock      = true,
+        clearModules = { 'modules.healing', 'modules.core.config' },
+    },
+    {
+        name         = 'test_healing_group_rez',
+        path         = 'tests.unit.test_healing_group_rez',
+        useMock      = true,
+        clearModules = { 'modules.healing', 'modules.core.config' },
+    },
+    {
+        name         = 'test_healing_corpses',
+        path         = 'tests.unit.test_healing_corpses',
         useMock      = true,
         clearModules = { 'modules.healing', 'modules.core.config' },
     },
@@ -392,6 +424,22 @@ local unitTests = {
     {
         name         = 'test_pull_chain',
         path         = 'tests.unit.test_pull_chain',
+        useMock      = true,
+        clearModules = { 'modules.pull', 'modules.pull.util', 'modules.pull.settings',
+                         'modules.pull.arc', 'modules.pull.roles', 'modules.pull.holds',
+                         'modules.pull.validate', 'modules.pull.search', 'modules.pull.execute', 'modules.core.config' },
+    },
+    {
+        name         = 'test_pull_search',
+        path         = 'tests.unit.test_pull_search',
+        useMock      = true,
+        clearModules = { 'modules.pull', 'modules.pull.util', 'modules.pull.settings',
+                         'modules.pull.arc', 'modules.pull.roles', 'modules.pull.holds',
+                         'modules.pull.validate', 'modules.pull.search', 'modules.pull.execute', 'modules.core.config' },
+    },
+    {
+        name         = 'test_pull_wait_for_mob',
+        path         = 'tests.unit.test_pull_wait_for_mob',
         useMock      = true,
         clearModules = { 'modules.pull', 'modules.pull.util', 'modules.pull.settings',
                          'modules.pull.arc', 'modules.pull.roles', 'modules.pull.holds',

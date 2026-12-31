@@ -10,17 +10,18 @@ local Util = require('modules.pull.util')
 local Arc  = require('modules.pull.arc')
 
 local Validate = {}
-local _state, _utils
+local _state, _utils, _combat
 local Pull  -- the facade (modules/pull.lua), set by Validate.init
 
 local dist2D         = Util.dist2D
 local inNameList     = Util.inNameList
 local figureMobAngle = Arc.figureMobAngle
 
-function Validate.init(state, utils, pull)
-    _state = state
-    _utils = utils
-    Pull   = pull
+function Validate.init(state, utils, combat, pull)
+    _state  = state
+    _utils  = utils
+    _combat = combat
+    Pull    = pull
 end
 
 -- ---------------------------------------------------------------------------
@@ -154,6 +155,7 @@ function Validate.pullValidate(mobID, flag)
                     and mq.TLO.Target.BuffsPopulated() == true
             end)
             if (mq.TLO.Target.PctHPs() or 0) > 99 then return true end
+            Pull.ignoreAdd(mobID, 'pullvalidate')  -- really hurt: don't target it again (mac:9554)
         end
         _utils.debug('pull', 'pullValidate: %s not at 100%% HP (%d%%)', name, pctHp)
         return false
@@ -161,8 +163,7 @@ function Validate.pullValidate(mobID, flag)
 
     -- Named mob: skip when group is already occupied or pull not ready.
     -- Named allowed only when flag>0 (valid index) AND no mobs currently in camp.
-    local isNamed = sp.Named() or false
-    if isNamed then
+    if _combat.isSpawnNamed(mobID) then  -- MQ2SpawnMaster's list with UseSpawnMaster on (mac:12873)
         local xSlot    = _state.combat.xTSlot
         local xBusy    = xSlot > 0 and (mq.TLO.Me.XTarget(xSlot).ID() or 0) > 0
         local campBusy = _state.combat.mobCount > 0 and xBusy

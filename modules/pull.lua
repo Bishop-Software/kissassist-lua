@@ -101,7 +101,7 @@ function Pull.init(state, utils, cast, movement, combat, pet, bard, healing, com
     Arc.init(state, Pull)     -- before Settings.load, which aims the arc
     Roles.init(state, utils)
     Holds.init(state, Pull)   -- before Settings.load, which sets PullPause
-    Validate.init(state, utils, Pull)
+    Validate.init(state, utils, combat, Pull)
     Search.init(state, utils, combat, movement, Pull)
     Execute.init(state, utils, cast, combat, movement, Pull)
 
