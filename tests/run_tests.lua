@@ -206,6 +206,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.core.cond', 'modules.pet' },
     },
     {
+        name         = 'test_mez_check',
+        path         = 'tests.unit.test_mez_check',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.cc.mezlist', 'modules.cc.mez' },
+    },
+    {
         name         = 'test_casting',
         path         = 'tests.unit.test_casting',
         useMock      = true,
