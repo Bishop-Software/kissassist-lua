@@ -143,7 +143,7 @@ function M.run(TH, MockMQ)
         }
         s = {
             session  = { iAmABard = false, iAmMA = false, mainAssist = 'Tank', heals = false, hold = false },
-            combat   = { combatStart = false, attacking = false, aggroTargetID = '', myTargetID = 0 },
+            combat   = { combatStart = false, attacking = false, aggroTargetID = '', myTargetID = 0, xTSlot = 3 },
             heal     = { healsOn = 0, healsArray = {}, groupHealArray = {}, singleHealPointMA = 70, groupWatchPct = 20 },
             cast     = { reMemCast = false, reMemCastLW = false, reMemWaitLong = 'null', reMemWaitShort = 'null' },
             movement = { dontMoveMe = false }, mez = {}, buffs = {}, arrays = {}, pull = {},
@@ -201,6 +201,7 @@ function M.run(TH, MockMQ)
                          Clicky = obj({ CastTime = secs(is and t.cast or nil) }) })
         end)
         set('TLO.InvSlot', function(slot) return obj({ Item = obj({ Name = slot == 'charm' and w.charm or nil }) }) end)
+        set('TLO.Me.XTarget', function(slot) return obj({ ID = slot == 3 and w.hater or 0 }) end)
         set('TLO.Me.Buff', function(name) return obj({ ID = me.buffs[name] }) end)
         set('TLO.Me.Song', function(name) return obj({ ID = w.song == name and 9 or nil }) end)
         set('TLO.Spell', function(name)
@@ -209,6 +210,7 @@ function M.run(TH, MockMQ)
             local f = t and t.effects or {}
             return obj({
                 TargetType = t and t.target, SpellType = t and t.type, Mana = t and t.mana, EnduranceCost = t and t.endurance,
+                Range = t and t.range, AERange = t and t.aeRange, MyRange = t and t.range and t.range + (w.focusRange or 0),
                 CastTime = t and (t.cast or 0) * 1000, MyCastTime = t and (t.cast or 0) * 1000, RecastTime = secs(t and t.recast),
                 Duration = secs(t and t.duration), DurationWindow = t and t.durationWindow, Name = t and name, NumEffects = #f,
                 HasSPA = function(n) for _, e in ipairs(f) do if e[1] == n then return val(true) end end return val(false) end,
@@ -485,6 +487,57 @@ function M.run(TH, MockMQ)
         eq(cast('Shield', CLERIC, 'Buffs'), 'CAST_CANCELLED', 'or when a mez broke')
         setup(); s.cast.castingInterruptOn = 2; after(1, function() s.mez.broke, s.heal.needCuring = true, true end)
         eq(cast('Shield', CLERIC, 'Buffs'), 'CAST_SUCCESS', 'only for the kinds in CastingInterruptOn')
+        -- A heal that isn't needed any more (Sub CastInteruptHeals, mac:3231)
+        local function heal(healAt, hp, change)
+            setup(); s.heal.castHealPct, spawns[TANK].hp = healAt, 40
+            after(1, function() spawns[TANK].hp = hp end)
+            if change then change() end
+            return cast('Shield', TANK, 'SingleHeal')
+        end
+        eq(heal(80, 81), 'CAST_CANCELLED', 'a heal stops when the target is above its HP%')
+        yes(called('/stopcast') and w.now < 102, 'at once')
+        yes(told('Shield interrupted: target is at 81% health'), 'and it says why')
+        eq(heal(80, 80), 'CAST_SUCCESS', 'not at its HP%')
+        eq(heal(50, 98), 'CAST_SUCCESS', 'an emergency heal goes on')
+        eq(heal(50, 99), 'CAST_CANCELLED', 'until the target is full')
+        eq(heal(100, 100), 'CAST_SUCCESS', 'an entry at 100% is always wanted')
+        eq(heal(80, 100, function() s.cast.castingInterruptOn = 58 end), 'CAST_SUCCESS', 'not without heals in CastingInterruptOn')
+        eq(heal(80, 100, function() spawns[TANK].type = 'NPC' end), 'CAST_SUCCESS', 'a life tap is cast on a healthy mob')
+        eq(heal(80, 50, function() after(1, function() target = CLERIC end) end), 'CAST_SUCCESS', 'targeting someone healthy does not stop it')
+        setup(); s.heal.castHealPct, things['Promised Heal'], gems[6] = 80, things['Shield'], 'Promised Heal'
+        eq(cast('Promised Heal', TANK, 'SingleHeal'), 'CAST_SUCCESS', 'a promised heal goes on')
+        setup()
+        eq(cast('Shield', TANK, 'Cure'), 'CAST_SUCCESS', 'and so does a cure on a healthy target')
+
+        -- A buff that can't land or isn't safe (Sub CastInteruptBuffs, mac:3286)
+        local function buff(change, from, name)
+            setup(); things['Shield'].range, things['Self Shield'].range = 100, 0
+            after(1, change)
+            return cast(name or 'Shield', TANK, from or 'Buffs')
+        end
+        for what, change in pairs({
+            ['I am invisible']         = function() me.invis = true end,
+            ['target is dead or gone'] = function() spawns[TANK].type = 'Corpse' end,
+            ['target is out of range'] = function() spawns[TANK].dist = 101 end,
+            ['a mob is attacking']     = function() w.hater = MOB end,
+        }) do
+            for _, from in ipairs({ 'Buffs', 'buffs-nomem', 'Regenother' }) do
+                eq(buff(change, from), 'CAST_CANCELLED', from .. ' stops: ' .. what)
+                yes(told('Shield interrupted: ' .. what), 'and says so: ' .. what)
+            end
+            eq(buff(change, 'KissCast'), 'CAST_SUCCESS', 'other casts go on: ' .. what)
+            eq(buff(function() s.cast.castingInterruptOn = 60; change() end), 'CAST_SUCCESS', 'not without buffs in CastingInterruptOn: ' .. what)
+            eq(buff(change, 'Buffs', 'Self Shield'), 'CAST_SUCCESS', 'a self buff goes on: ' .. what)
+        end
+        eq(buff(function() spawns[TANK] = nil end), 'CAST_CANCELLED', 'a target that zoned')
+        eq(buff(function() spawns[TANK].dead = true end), 'CAST_CANCELLED', 'or died and has not released')
+        eq(buff(function() spawns[TANK].dist = 100 end), 'CAST_SUCCESS', 'just in range')
+        eq(buff(function() spawns[TANK].dist, w.focusRange = 110, 20 end), 'CAST_SUCCESS', 'a range focus counts')
+        eq(buff(function() spawns[TANK].dist, things['Shield'].aeRange = 110, 150 end), 'CAST_SUCCESS', 'and the AE range of a group buff')
+        eq(buff(function() w.hater, spawns[MOB].dist = MOB, 200 end), 'CAST_SUCCESS', 'a mob far away does not stop it')
+        eq(buff(function() target = MOB end), 'CAST_SUCCESS', 'nor does a new target')
+        setup(); things['Shield'].range, w.hater = 100, MOB
+        eq(cast('Shield', TANK, 'Buffs'), 'CAST_SUCCESS', 'nor a mob that was there when it started')
         for _, name in ipairs({ 'Fire Bolt', 'Slow AA', 'Slow Clicky' }) do
             setup(); after(1, function() w.running = true end)
             eq(cast(name, MOB, 'Buffs'), 'CAST_CANCELLED', name .. ' ends when I run from an avoided mob')
@@ -587,6 +640,12 @@ function M.run(TH, MockMQ)
             cast('Shield', TANK, from)
             eq(#w.used, 0, 'a mob on me ends the wait for a buff: ' .. from)
         end
+        setup(); gems[3] = nil; after(5, function() w.hater = MOB end)
+        cast('Shield', TANK, 'Buffs')
+        eq(#w.used, 0, 'also when only the extended target window shows it')
+        setup(); gems[3], w.hater = nil, MOB
+        cast('Shield', TANK, 'Buffs')
+        eq(used(), 'Shield', 'not when it was there before')
         setup(); gems[3] = nil; after(7, function() s.heal.needCuring = true end)
         eq(cast('Shield', TANK, 'Buffs'), 'CAST_CANCELLED', 'memorized, but the cast is stopped')
         no(s.cast.reMemCast, 'the gem is kept for the next try')

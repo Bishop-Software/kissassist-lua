@@ -242,6 +242,50 @@ local function shouldInterrupt(sentFrom)
     return false
 end
 
+-- The mob on me when it's within 200, else nil. aggroTargetID only changes between casts;
+-- the mac's is a live look at the Auto Hater slot (mac:16242), so look there too.
+local function mobNear()
+    local id   = tonumber(state.combat.aggroTargetID) or 0
+    local slot = state.combat.xTSlot or 0
+    if id == 0 and slot > 0 then id = mq.TLO.Me.XTarget(slot).ID() or 0 end
+    if id ~= 0 and (mq.TLO.Spawn(id).Distance() or 999) < 200 then return id end
+    return nil
+end
+
+-- Why a heal or buff cast isn't needed any more or can't land, else nil (mac:3231
+-- CastInteruptHeals, mac:3286 CastInteruptBuffs). Checks the one the spell is cast on,
+-- not the current target as the mac does: a new target doesn't change where it lands.
+-- mobBefore: the mob on me when the cast started, which doesn't stop it.
+local BUFFS_INTERRUPT = { buffs=true, ['buffs-nomem']=true, regenother=true }
+local function noLongerUseful(spellName, sentFrom, whatID, mobBefore)
+    local cio  = state.cast.castingInterruptOn or 0
+    local from = (sentFrom or ''):lower()
+    local id   = tonumber(whatID) or 0
+    if id == 0 then return nil end
+    if from == 'singleheal' and bit32.band(cio, 4) ~= 0 then
+        -- castHealPct: the heal entry's HP%. An entry at 65 or lower is an emergency heal:
+        -- it goes on until the target is full. Promised heals land later, so they go on.
+        local healAt = state.heal.castHealPct or 0
+        local spawn  = mq.TLO.Spawn('id ' .. id)
+        if healAt == 0 or spawn.Type() == 'NPC' or spellName:lower():find('promised', 1, true) then return nil end
+        local pct = spawn.PctHPs() or 0
+        if pct > (healAt > 65 and healAt or 98) then return string.format('target is at %d%% health', pct) end
+    elseif BUFFS_INTERRUPT[from] and bit32.band(cio, 2) ~= 0 then
+        local spell = mq.TLO.Spell(spellName)
+        local range = math.max(tonumber(spell.MyRange()) or tonumber(spell.Range()) or 0, tonumber(spell.AERange()) or 0)
+        if range == 0 then return nil end
+        if mq.TLO.Me.Invis() then return 'I am invisible' end
+        local spawn = mq.TLO.Spawn('id ' .. id)
+        if (spawn.ID() or 0) == 0 or spawn.Type() == 'Corpse' or spawn.Dead() or spawn.Hovering() then
+            return 'target is dead or gone'
+        end
+        if (spawn.Distance() or 0) > range then return 'target is out of range' end
+        local mob = mobNear()
+        if mob and mob ~= mobBefore then return 'a mob is attacking' end
+    end
+    return nil
+end
+
 -- True when a pull cast can stop early because the pull already drew aggro
 -- (mac: ${sentFrom.Find[pull]} && ${PullAggroTargetID}). MQ string compares are
 -- case-insensitive and Pull passes 'Pull', so lowercase before matching.
@@ -272,7 +316,7 @@ end
 -- Polls State.cast.castReturn (set by events.lua) while Me.Casting.ID is live.
 -- Retries up to 2× on FIZZLE/INTERRUPT/RESIST when recast time ≤ 2s.
 -- CastingInterruptOn is handled by shouldInterrupt() above.
-local function castSpell(spellName, sentFrom)
+local function castSpell(spellName, sentFrom, whatID)
     -- Invis guard
     if mq.TLO.Me.Invis() and sentFrom ~= 'SingleHeal' and sentFrom ~= 'GroupHeal'
             and sentFrom ~= 'Buffs' and sentFrom ~= 'buffs-nomem' then
@@ -308,6 +352,7 @@ local function castSpell(spellName, sentFrom)
     end
 
     local wasSitting  = mq.TLO.Me.Sitting()
+    local mobBefore   = mobNear()
     local castResult  = 'CAST_SUCCESS'
     local maxTries    = 2
     local tryNum      = 0
@@ -389,6 +434,12 @@ local function castSpell(spellName, sentFrom)
             -- CastingInterruptOn: interrupt for higher-priority cast (mac:2895)
             if shouldInterrupt(sentFrom) then
                 mq.cmd('/stopcast')
+                return 'CAST_CANCELLED'
+            end
+            local why = noLongerUseful(spellName, sentFrom, whatID, mobBefore)
+            if why then
+                mq.cmd('/stopcast')
+                printf('\aw%s interrupted: %s.', spellName, why)
                 return 'CAST_CANCELLED'
             end
         end
@@ -904,6 +955,7 @@ local function castMem(whatMemSpell, sentFrom)
         return false
     end
 
+    local mobBefore = mobNear()
     state.cast.reMemWaitShort = whatMemSpell
     state.movement.dontMoveMe = true
     castMemSpell(whatMemSpell, state.cast.miscGem or 0, 0)
@@ -919,9 +971,9 @@ local function castMem(whatMemSpell, sentFrom)
                 return false
             end
             -- Cancel if aggro closes in while memming during buff context
-            if BUFF_SENTFROM[(sentFrom or ''):lower()] and state.combat.aggroTargetID ~= '' then
-                local dist = mq.TLO.Spawn(tonumber(state.combat.aggroTargetID) or 0).Distance() or 999
-                if dist < 200 then
+            if BUFF_SENTFROM[(sentFrom or ''):lower()] then
+                local mob = mobNear()
+                if mob and (mob ~= mobBefore or state.combat.aggroTargetID ~= '') then
                     state.cast.castResult = 'CAST_CANCELLED'
                     return false
                 end
@@ -1331,7 +1383,7 @@ local function castWhatInner(castWhat, whatID, sentFrom, condNumber, ignoreSelfB
                 and (mq.TLO.Me.Gem(castWhat)() and (mq.TLO.Me.GemTimer(castWhat)() or 0) == 0)
                 or  (mq.TLO.Me.SpellReady(castWhat)() and inBook)
             if canCast then
-                castResult = castSpell(castWhat, sentFrom)
+                castResult = castSpell(castWhat, sentFrom, whatID)
             end
             memReturn = castResult
         else
@@ -1349,7 +1401,7 @@ local function castWhatInner(castWhat, whatID, sentFrom, condNumber, ignoreSelfB
                 local memOk = castMem(castWhat, sentFrom)
                 memReturn = memOk and '1' or 'notready'
                 if memOk and (mq.TLO.Me.Gem(castWhat)() or 0) ~= 0 then
-                    castResult = castSpell(castWhat, sentFrom)
+                    castResult = castSpell(castWhat, sentFrom, whatID)
                 end
             else
                 castResult = 'CAST_NEEDMANA'
