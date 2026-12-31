@@ -11,6 +11,7 @@ local _state
 -- setName: the MQ2Medley section name (e.g. 'ooc').
 -- entry.cond stores a KCondition reference ('cond001' etc.); bard.saveSongSet
 -- resolves it to the actual expression when writing the MQ2 char INI.
+-- entry.ownCond is a condition from that INI that isn't in KConditions: shown as '(own)'.
 local function drawSongSet(songs, setName)
     local bard    = _state.bard
     local changed = false
@@ -61,11 +62,21 @@ local function drawSongSet(songs, setName)
             ImGui.TableNextColumn()
             ImGui.PushItemWidth(-1)
             local condNo    = tonumber((entry.cond or ''):lower():match('cond(%d+)')) or 0
-            local newCondIdx, cc = ImGui.Combo(('##scond_%s_%d'):format(setName, i), condNo + 1, condLabels)
+            local labels, idx = condLabels, condNo + 1
+            if entry.ownCond then
+                labels = { unpack(condLabels) }
+                labels[#labels + 1] = '(own)'
+                idx = #labels
+            end
+            local newCondIdx, cc = ImGui.Combo(('##scond_%s_%d'):format(setName, i), idx, labels)
             ImGui.PopItemWidth()
-            if cc then
-                entry.cond = newCondIdx == 1 and '' or string.format('cond%d', newCondIdx - 1)
-                changed    = true
+            if entry.ownCond and ImGui.IsItemHovered() then
+                ImGui.SetTooltip('%s', 'From your MQ2 character INI: ' .. entry.ownCond)
+            end
+            if cc and newCondIdx ~= idx then
+                entry.cond    = newCondIdx == 1 and '' or string.format('cond%d', newCondIdx - 1)
+                entry.ownCond = nil
+                changed       = true
             end
 
             -- Remove button

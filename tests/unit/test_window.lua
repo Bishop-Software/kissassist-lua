@@ -31,7 +31,6 @@ local BY_ROLE = {         -- set by the role, whatever the config says
     pullerpettank = { ['##tog_Melee'] = true, ['##tog_Mount On'] = true, ['Assist %'] = true, ['##tog_Group Puller Role'] = true },
 }
 local NEEDS_TEXT = { Add = true, Clear = true }  -- buttons for the text box beside them, which is empty
-local KNOWN = { ['##ctype2'] = true, ['##cself2'] = true }  -- a bug, not fixed yet: Self can't be turned off
 local SONGS = '[MQ2Medley-ooc]\nsong1=Hymn^30^TRUE\nsong2=Aria\n[MQ2Medley-melee]\nsong1=March\n[MQ2Medley-burn]\nsong1=Epic\n[MQ2Medley-gomSong]\nsong1=Gift\n[MQ2Medley-med]\nsong1=Rest\n[Other]\nx=1'
 
 function M.run(TH, MockMQ)
@@ -342,7 +341,7 @@ function M.explore(TH, w)
                     end
                 end
             end
-            if not KNOWN[c.label] then TH.assert_eq(table.concat(problems, '; '), '', name .. ', ' .. short) end
+            TH.assert_eq(table.concat(problems, '; '), '', name .. ', ' .. short)
         end end
     end
 
@@ -378,6 +377,8 @@ function M.explore(TH, w)
         ['chasing']           = function(s) s.session.chaseAssist, s.movement.whoToChase = true, 'Friend' end,
         ['running away']      = function(s) s.avoid.running = true end,
         ['pull pause']        = function(s) s.pull.pauseHold, s.timers.pullPause1, s.timers.pullDelay = true, os.clock() + 90, os.clock() + 30 end,
+        ['another AutoFireOn'] = function(s) s.combat.autoFireOn = 3 end,
+        ['two immune spawns with one name'] = function(s) s.charm.immuneList, s.charm.immuneIds = 'a rat', '|44|45' end,
         ['auto fire paused']  = function(s) s.combat.autoFireOn = 2 end,
         ['a hunter, no camp'] = function(s) s.session.role = 'hunter' end,
         ['no caster tabs']    = function(s) s.session.iAmABard, s.session.iAmAMezClass, s.session.iAmACharmClass = false, false, false end,
@@ -386,6 +387,35 @@ function M.explore(TH, w)
         ['AFK tools off']     = function(s) s.afk.on = 0 end,
         ['a check with problems'] = function() w.Config.lastScan = { time = '10:00:00', errors = 2, lines = { '\arNuke not found', 'done' } } end,
     }) do as(name, look, nil, change) end
+
+    -- Cures: what a change saves
+    local function cure(entry, control, v)
+        w.back(start, startCfg)
+        w.Config.current().Cures.Cures[1] = entry
+        w.frame('KissAssist Lua/KATabs/Healing/KAHealingTabs/Cures/cures_tbl/##c' .. control .. '1', v)
+        return w.Config.current().Cures.Cures[1]
+    end
+    TH.assert_eq(cure('Pure|poison|Me|cond1', 'self'), 'Pure|poison|cond1', 'cure: Self off')
+    TH.assert_eq(cure('Pure|poison', 'self'), 'Pure|poison|Me', 'cure: Self on')
+    TH.assert_eq(cure('Pure|poison|Me', 'type', 1), 'Pure', 'cure: any type, for everyone')
+    TH.assert_eq(cure('Pure|Me', 'type', 1), 'Pure', 'cure: from Self to any')
+    TH.assert_eq(cure('Pure|poison|Me', 'type', 2), 'Pure|me', 'cure: Self as the type')
+    TH.assert_eq(cure('Pure|poison|Me', 'type', 3), 'Pure|disease|Me', 'cure: another type keeps Self')
+    TH.assert_eq(cure('Pure|poison|Me', 'spell', 'Zz'), 'Zz|poison|Me', 'cure: another spell keeps the rest')
+    TH.assert_eq(cure('Pure|poison|cond1', 'spell', ''), 'null', 'cure: no spell, an empty row')
+
+    -- Bard songs: a condition that isn't in KConditions stays in the character's INI
+    local OOC = 'KissAssist Lua/KATabs/Bard/BardSongSets/OOC/songs_ooc/'
+    local function song(control, v)
+        as('own song conditions', look, function() w.files({}, (SONGS:gsub('Aria', 'Aria^20^${Me.Combat}'))) end)
+        w.frame(OOC .. control, v)
+        local _, char = w.files()
+        return char:match('song1=[^\n]*\nsong2=[^\n]*')
+    end
+    TH.assert_eq(song('##sdur_ooc_1', '40'), 'song1=Hymn^40^TRUE\nsong2=Aria^20^${Me.Combat}', 'own condition: kept when another song changes')
+    TH.assert_eq(song('##sdur_ooc_2', '40'), 'song1=Hymn^30^TRUE\nsong2=Aria^40^${Me.Combat}', 'own condition: kept when its song changes')
+    TH.assert_eq(song('##scond_ooc_2', 3), 'song1=Hymn^30^TRUE\nsong2=Aria^20^FALSE', 'own condition: replaced by a picked one')
+    TH.assert_eq(song('##scond_ooc_2', 1), 'song1=Hymn^30^TRUE\nsong2=Aria^20^', 'own condition: taken off')
 
     -- The import tab with a source picked
     w.back(start, startCfg)

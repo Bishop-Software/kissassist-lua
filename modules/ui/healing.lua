@@ -280,8 +280,6 @@ function HealingUI.drawCures()
             -- ImGui.Combo is 1-based, same as typeIdx
             local newTypeIdx, tc = ImGui.Combo('##ctype' .. i, typeIdx, _CURE_TYPE_LABELS)
             local newDtype    = _CURE_TYPE_VALUES[newTypeIdx] or ''
-            -- 'Self' selection collapses selfOnly into the type field; clear selfOnly
-            local newSelfOnly = (newTypeIdx == 2) and false or selfOnly
 
             -- Self checkbox — only meaningful when a debuff type (not Self) is selected
             ImGui.TableNextColumn()
@@ -289,7 +287,6 @@ function HealingUI.drawCures()
             if not selfEnabled then ImGui.BeginDisabled() end
             local newSelf, soc = ImGui.Checkbox('##cself' .. i, selfOnly)
             if not selfEnabled then ImGui.EndDisabled() end
-            if selfEnabled and soc then newSelfOnly = newSelf end
 
             -- Cond
             ImGui.TableNextColumn()
@@ -299,11 +296,13 @@ function HealingUI.drawCures()
 
             if sc or tc or (selfEnabled and soc) or cc then
                 local finalDtype    = tc    and newDtype    or dtype
-                local finalSelf     = soc   and newSelfOnly or ((tc and newTypeIdx == 2) and false or selfOnly)
+                local finalSelf     = selfOnly
+                if tc and newTypeIdx <= 2 then finalSelf = false end  -- (any), or Self: in the type itself
+                if selfEnabled and soc then finalSelf = newSelf end
                 local finalCond     = cc    and newCond     or cond
                 local finalSpell    = sc    and newSpell    or spell
                 local out = joinCure(finalSpell, finalDtype, finalSelf, finalCond)
-                curesRaw[i] = (out == '') and 'null' or out
+                curesRaw[i] = finalSpell ~= '' and out or 'null'
                 Control.setEntries('cures', curesRaw, curesSize)
             end
 

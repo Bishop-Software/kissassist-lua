@@ -27,8 +27,9 @@ local function zoneNote(s)
 end
 
 -- One entry: x (click twice to remove), an optional widget, then the label.
-local function entryRow(list, name, label, extra)
-    local id = list .. '|' .. name
+-- key: tells rows with the same name apart (two spawns), else the name does.
+local function entryRow(list, name, label, extra, key)
+    local id = list .. '|' .. (key or name)
     ImGui.PushID(id)
     if _armed == id then
         ImGui.PushStyleColor(ImGuiCol.Button, 0.7, 0.15, 0.15, 1)
@@ -156,7 +157,7 @@ function ZoneLists.drawCharmImmune(s)
     for _, id in ipairs(session) do
         local name = (mq.TLO.Spawn('id ' .. id).CleanName() or ''):gsub('^#', '')
         if name ~= '' then
-            entryRow('charmimmune', name, string.format('%s (ID %d, this session)', name, id))
+            entryRow('charmimmune', name, string.format('%s (ID %d, this session)', name, id), nil, id)
         else
             ImGui.TextDisabled(string.format('  ID %d (gone, this session)', id))
         end
