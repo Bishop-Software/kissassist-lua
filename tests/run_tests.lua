@@ -200,6 +200,12 @@ local unitTests = {
         clearModules = { 'modules.core.config', 'modules.buffs' },
     },
     {
+        name         = 'test_pet',
+        path         = 'tests.unit.test_pet',
+        useMock      = true,
+        clearModules = { 'modules.core.config', 'modules.core.cond', 'modules.pet' },
+    },
+    {
         name         = 'test_group_pet_buffs',
         path         = 'tests.unit.test_group_pet_buffs',
         useMock      = true,
