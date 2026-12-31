@@ -416,6 +416,22 @@ local unitTests = {
                          'modules.pull.validate', 'modules.pull.search', 'modules.pull.execute', 'modules.core.config' },
     },
     {
+        name         = 'test_pull_search',
+        path         = 'tests.unit.test_pull_search',
+        useMock      = true,
+        clearModules = { 'modules.pull', 'modules.pull.util', 'modules.pull.settings',
+                         'modules.pull.arc', 'modules.pull.roles', 'modules.pull.holds',
+                         'modules.pull.validate', 'modules.pull.search', 'modules.pull.execute', 'modules.core.config' },
+    },
+    {
+        name         = 'test_pull_wait_for_mob',
+        path         = 'tests.unit.test_pull_wait_for_mob',
+        useMock      = true,
+        clearModules = { 'modules.pull', 'modules.pull.util', 'modules.pull.settings',
+                         'modules.pull.arc', 'modules.pull.roles', 'modules.pull.holds',
+                         'modules.pull.validate', 'modules.pull.search', 'modules.pull.execute', 'modules.core.config' },
+    },
+    {
         name         = 'test_pull_target_range',
         path         = 'tests.unit.test_pull_target_range',
         useMock      = true,

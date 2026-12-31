@@ -748,5 +748,6 @@ function Execute.executePull(mobID)
 end
 
 Execute._pullWithCast = pullWithCast  -- for tests
+Execute._waitForMob   = waitForMob    -- for tests
 
 return Execute
