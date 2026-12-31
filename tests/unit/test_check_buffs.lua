@@ -26,7 +26,7 @@ function M.run(TH, MockMQ)
     local function member(j)
         local m = group[j] or (j == 0 and #group > 0 and { id = 1, class = me.class, name = 'Me' }) or {}
         return {
-            ID = val(m.id), CleanName = val(m.name), Class = { ShortName = val(m.class) }, Pet = { ID = val(0) },
+            ID = val(m.id), Name = val(m.name), CleanName = val(m.name), Class = { ShortName = val(m.class) }, Pet = { ID = val(0) },
             CurrentMana = val(m.mana), CurrentEndurance = val(m.endurance),
             Buff = function() return { ID = val(0) } end,  -- never targeted: unknown
         }
@@ -79,9 +79,12 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Me.Book', function(n)
             return setmetatable({ ID = val(n) }, { __call = val(spells[n] and spells[n].book) })
         end)
-        for _, f in ipairs({ 'CombatAbilityReady', 'ItemReady' }) do MockMQ.set('TLO.Me.' .. f, function() return val(true) end) end
-        MockMQ.set('TLO.Me.AltAbilityReady', function(n) return val(n == 'Tranquil Blessings') end)
-        MockMQ.set('TLO.Me.AltAbility', function(n) return { ID = val(n == 'Tranquil Blessings' and 5 or 0) } end)
+        MockMQ.set('TLO.Me.CombatAbilityReady', function() return val(true) end)
+        MockMQ.set('TLO.Me.ItemReady', function(q) return val(items[q:gsub('^=', '')] ~= nil) end)
+        MockMQ.set('TLO.Me.Pet.Buff', function(n) return { ID = val(me.petBuffs and me.petBuffs[n]) } end)
+        MockMQ.set('TLO.Me.CombatState', function() return me.state or 'ACTIVE' end)
+        MockMQ.set('TLO.Me.AltAbilityReady', function(n) return val(n == 'Tranquil Blessings' and not me.aaUsed) end)
+        MockMQ.set('TLO.Me.AltAbility', function(n) return { ID = val(n == 'Tranquil Blessings' and not me.noAA and 5 or 0) } end)
         MockMQ.set('TLO.Window', function() return { Open = val(false) } end)
         MockMQ.set('TLO.Spell', function(n)
             local sp = spells[n] or {}
@@ -91,8 +94,8 @@ function M.run(TH, MockMQ)
         end)
         MockMQ.set('TLO.FindItem', function(q)
             local it = items[q:gsub('^=', '')]
-            return { ID = val(it and 9 or 0), Timer = val(0), Clicky = { Spell = { TargetType = val(it and it.tt) } },
-                     Spell = { WillLand = val(it and true) } }
+            return { ID = val(it and 9 or 0), Timer = val(0), Attuneable = val(it and it.attunes or false),
+                     Clicky = { Spell = { TargetType = val(it and it.tt), Name = val(it and it.gives), WillLand = val(it and it.lands or 1) } } }
         end)
         MockMQ.set('TLO.FindItemCount', function(q) local it = items[q:gsub('^=', '')]; return val(it and (it.count or 1) or 0) end)
         MockMQ.set('TLO.Cursor.ID', function() return me.cursor end)
@@ -269,6 +272,70 @@ function M.run(TH, MockMQ)
         eq(buffs('command:/dance' .. tag, ALL, function() me.pet = 7; MockMQ.set('TLO.Target.ID', 30) end),
             'command:/dance@' .. id, 'command:' .. tag)
     end
+
+    -- Clicky items without a tag (mac:4661)
+    local function drum(change) return function() items.Drum = { tt = 'Self', gives = 'Drumbeat' }; if change then change() end end end
+    eq(buffs('Drum', GROUP, drum()), 'Drum@1', 'an item without a tag: clicked on me')
+    eq(pass(), '', 'an item: then waits for its buff to end')
+    eq(buffs('Drum', nil, drum(function() on.Drumbeat = true end)), '', 'an item: its buff is on')
+    eq(buffs('Drum', nil, drum(function() items.Drum.lands = 0 end)), '', "an item: its buff won't stack")
+    eq(buffs('Drum|Melee', nil, drum()), '', 'an item: a class filter without a group')
+    eq(buffs('Drum'), '', 'an item I do not have, or on cooldown')
+    -- Cast on my pet (mac:4656)
+    local function pet(change) return function() me.pet = 7; if change then change() end end end
+    eq(buffs('Pact', nil, pet()), 'Pact@7', 'cast on my pet'); eq(pass(), '', 'cast on my pet: not again right away')
+    eq(buffs('Pact'), '', 'cast on my pet: without one')
+    eq(buffs('Pact', nil, pet(function() me.petBuffs = { Pact = 5 } end)), '', 'cast on my pet: it has it')
+    local function symbiosis() spells['Hazy Symbiosis'] = { tt = 'Pet', book = 'Hazy Symbiosis', dur = 600 } end
+    eq(buffs('Hazy Symbiosis', nil, pet(symbiosis)), 'Hazy Symbiosis@7', 'Symbiosis: cast on the pet')
+    eq(buffs('Hazy Symbiosis', nil, pet(function() symbiosis(); on['Hazy Symbiosis'] = true end)), '', 'Symbiosis: I have the buff')
+    eq(buffs('Pact', nil, pet(function() spells.Pact.book = 'Pact' end)), '', 'other pet spells from the book belong in PetBuffs')
+    -- |MA with the main assist outside the group (mac:4408)
+    local function away(dist) return function() s.outsider = { id = 200, name = 'Tank', dist = dist or 10 }; spells.Haste.range = 100 end end
+    for _, entry in ipairs({ 'Haste|MA', 'Haste|Dual|Speed|MA', 'Unity|MA' }) do
+        local want = entry:match('^%a+') .. '@200'
+        eq(buffs(entry, GROUP, away()), want, entry .. ': outside the group')
+        eq(pass(), '', entry .. ': outside the group, then waits')
+        eq(buffs(entry, nil, away()), want, entry .. ': I have no group')
+    end
+    eq(buffs('Haste|MA', GROUP, away(150)), '', '|MA outside the group: too far away')
+    eq(buffs('Haste|!MA', GROUP, away()), 'Haste@102 Haste@101 Haste@1', '|!MA: only my group')
+    eq(buffs('Haste|MA', GROUP), '', '|MA: not in the zone')
+    eq(buffs('Unity|MA', ALL), 'Unity@1', '|MA with a group buff: one in my group gets it from mine')
+    eq(buffs('Haste|MA', GROUP, function() away()(); s.buffs.memberBuffs[200], s.buffs.memberBuffsExpiry[200] = { Haste = now + 50 }, now + 50 end), '',
+        '|MA outside the group: told us they have it')
+    setup({ 'Haste|MA' }, GROUP, away()); s.buffs.rebuffOn = true; pass()
+    yes(Buffs.woreOff('Haste', 'Tank'), '|MA outside the group: it wore off'); eq(pass(), 'Haste@200', '...so cast it again')
+    -- Mass group buffs (mac:7089)
+    local MGB = 'Tranquil Blessings@1 Unity@1'
+    eq(buffs('Unity|mgb', GROUP), MGB, '|mgb: the AA, then the buff'); eq(pass(), '', '|mgb: not while I have it')
+    eq(buffs('Unity|Dual|Speed|mgb', GROUP), MGB, 'Dual mgb'); on.Speed = true; eq(pass(), '', 'Dual mgb: checks the other buff')
+    for label, change in pairs({
+        ['AA on cooldown']  = function() me.aaUsed = true end,
+        ['too little mana'] = function() spells.Unity.mana = 3000 end,
+        ['in combat']       = function() me.state = 'COMBAT' end,
+        ['no AA']           = function() me.noAA = true end,
+        ['not a group buff'] = function() spells.Unity.tt = 'Single' end,
+    }) do
+        eq(buffs('Unity|mgb', GROUP, change), '', '|mgb waits: ' .. label)
+    end
+    eq(s.buffs.buffsArray[1].name == 'Unity|mgb' or s.buffs.buffsArray[1].name == 'NULL', true, '|mgb: kept or turned off')
+    buffs('Unity|mgb', GROUP, function() me.noAA = true end); eq(s.buffs.buffsArray[1].name, 'NULL', '|mgb without the AA: turned off')
+    buffs('Unity|mgb', GROUP, function() me.aaUsed = true end); eq(s.buffs.buffsArray[1].name, 'Unity|mgb', '|mgb on cooldown: kept')
+    -- Power source (mac:4192, 4690)
+    local function orb(worn, power, count)
+        return function()
+            s.buffs.powerSource, items.Orb = 'Orb', { count = count, attunes = true }
+            MockMQ.set('TLO.Me.Inventory', function() return { Name = val(worn), Power = val(power) } end)
+            MockMQ.set('TLO.Cursor.Name', 'Orb')
+            MockMQ.set('TLO.Window', function(n) return { Open = val(n == 'ConfirmationDialogBox') } end)
+        end
+    end
+    buffs({}, nil, orb('Orb', 0, 0)); yes(called('/destroy'), 'power source: an empty one is destroyed')
+    buffs({}, nil, orb('Orb', 50, 1)); no(called('/destroy') or called('/exchange "Orb" powersource'), 'power source: left alone')
+    buffs({}, nil, orb(nil, nil, 1)); yes(called('/exchange "Orb" powersource'), 'power source: the next one is put on')
+    yes(called('/notify ConfirmationDialogBox CD_Yes_Button leftmouseup'), 'power source: attuned')
+    buffs({}, nil, orb(nil, nil, 0)); no(called('/exchange "Orb" powersource'), 'power source: none left')
 
     -- ── Putting the spare gem back ───────────────────────────────────────────
     local function gem() s.cast.miscGemRemem, s.cast.miscGem, s.cast.reMemMiscSpell = 1, 8, 'Slow' end
