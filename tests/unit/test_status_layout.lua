@@ -30,6 +30,36 @@ function M.run(TH, MockMQ)
     TH.assert_eq(per, 0, 'no buttons: nothing')
     TH.assert_eq(bw, 0, 'no buttons: width 0')
 
+    -- Power source: label and color from the worn item
+    local function power(max, left, pct)
+        MockMQ.set('TLO.Me.Inventory', function(slot)
+            TH.assert_eq(slot, 'powersource', 'power source: reads the worn slot')
+            return {
+                MaxPower = function() return max end,
+                Power    = function() return left end,
+                PctPower = function() return pct end,
+            }
+        end)
+        local label, r = Status.powerLabel()
+        return label .. ' ' .. tostring(r)
+    end
+    TH.assert_eq(power(2000000, 1131400, 56.0), '56% 0.4', 'power source: 56%, green')
+    TH.assert_eq(power(2000000, 400000, 20.0), '20% 1', 'power source: 20%, yellow')
+    TH.assert_eq(power(2000000, 100, 0.0), '<1% 1', 'power source: nearly empty is not 0%')
+    TH.assert_eq(power(2000000, 0, 0.0), '0% 1', 'power source: empty')
+    TH.assert_eq(power(nil, nil, nil), 'None 0.6', 'power source: nothing worn')
+    TH.assert_eq(power(0, 0, 0), 'None 0.6', 'power source: an item without power')
+
+    -- Zone row: the camp's zone shows only when it's another one. The camp keeps the
+    -- short name, the session the long one.
+    local function zone(campZone)
+        return Status.zoneLabel({ session = { zoneName = 'Guild Lobby' }, movement = { campZoneName = campZone } })
+    end
+    MockMQ.set('TLO.Zone.ShortName', 'guildlobby')
+    TH.assert_eq(zone('guildlobby'), 'Zone: Guild Lobby', 'zone: camp here, not repeated')
+    TH.assert_eq(zone(''), 'Zone: Guild Lobby', 'zone: no camp')
+    TH.assert_eq(zone('poknowledge'), 'Zone: Guild Lobby (camp: poknowledge)', 'zone: camp in another zone')
+
     -- RETURNING is for an actual walk, not for being away with ReturnToCamp on.
     local function state()
         return {
