@@ -41,6 +41,7 @@ local function seedTLOs(MockMQ, s)
             HasSPA = function() return function() return false end end,
         }
     end)
+    MockMQ.set('TLO.Me.ID', 7)
     MockMQ.set('TLO.Me.SpellReady', function() return function() return true end end)
     -- Self-buff skip probe for 'me' entries: Me.Buff(x).ID() / Me.Song(x).ID()
     local noBuff = function() return { ID = function() return nil end } end
