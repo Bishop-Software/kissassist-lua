@@ -4,6 +4,7 @@ local mq      = require('mq')
 local Helpers = require('modules.core.helpers')
 local Config  = require('modules.core.config')
 local Avoid   = require('modules.movement.avoid')
+local Util    = require('modules.combat.util')
 
 local Dps = {}
 local state, utils, _bard, _cond
@@ -269,6 +270,15 @@ local function setSlotTimer(spellName, tType, daMod)
     return dur > 0 and os.clock() + dur or 0
 end
 
+-- setSlotTimer, or DPSInterval for spells without a duration (mac:1813-1814)
+local function slotExpiry(spellName, tType, daMod)
+    local expiry = setSlotTimer(spellName, tType, daMod)
+    if expiry == 0 and (state.combat.dpsInterval or 0) > 0 then
+        expiry = os.clock() + state.combat.dpsInterval
+    end
+    return expiry
+end
+
 -- Iterates the DPS array (starting after debuff slots), casts each ready spell/AA/disc,
 -- weaves |weave entries during the spell global cooldown (castWeave), then calls
 -- mashButtons. Returns 'tcnc' if a cast signals no-combat restart.
@@ -364,8 +374,14 @@ function Dps.combatCast()
         -- Skip entry if nothing is ready to fire
         local rankName = mq.TLO.Spell(spellName).RankName() or spellName
         local isCmd    = spellName:find('command:', 1, true) ~= nil
+        -- Every gem reads not ready during the global cooldown. DPSOn=2 waits that out
+        -- below, unless the gem's own recast takes longer.
+        local waitForGem = state.combat.dpsOnOoc and mq.TLO.Me.SpellInCooldown()
+                           and mq.TLO.Me.Gem(spellName)() ~= nil
+                           and (mq.TLO.Me.GemTimer(rankName)() or 0) <= 3000
         if not isCmd
                 and not state.session.iAmABard
+                and not waitForGem
                 and not mq.TLO.Me.SpellReady(rankName)()
                 and not mq.TLO.Me.AltAbilityReady(spellName)()
                 and not mq.TLO.Me.CombatAbilityReady(rankName)()
@@ -407,6 +423,9 @@ function Dps.combatCast()
                 castTargetID = member and (member.ID() or 0) or 0
             end
         end
+        -- Nobody there (no such group member, no pet, MA not in zone): with ID 0 the cast
+        -- would go to the current target
+        if castTargetID == 0 and not isCmd then goto next_dps end
 
         -- Self-buff skip: already active on me
         if tType == 'me' then
@@ -416,11 +435,12 @@ function Dps.combatCast()
             end
         end
 
-        -- Drop attack for self/MA targeted casts when not the MA
-        if (tType == 'me' or tType == 'ma') and mq.TLO.Me.Combat() and not state.session.iAmMA then
-            mq.cmd('/attack off')
-            local t = os.clock() + 0.5
-            while os.clock() < t and mq.TLO.Me.Combat() do mq.delay(50) end
+        -- DPS stacking check: don't re-cast DoT/spell already on target from me
+        if not isCmd and (tType == '' or tType == 'mob' or tType == 'target') then
+            if castDPSSpellCheck(spellName) then goto next_dps end
+            -- Skip spells this mob already came back immune to (cleared in combatReset)
+            local immune = state.combat.dpsImmune[castTargetID]
+            if immune and immune[spellName] then goto next_dps end
         end
 
         -- Global spell cooldown on a memorized gem spell (mac:1743-1757): DPSOn=1
@@ -434,17 +454,16 @@ function Dps.combatCast()
             end
             if mq.TLO.Me.Gem(spellName)() and (mq.TLO.Spawn('id ' .. myID).ID() or 0) ~= 0 then
                 if not state.combat.dpsOnOoc then goto next_dps end
-                mq.delay(3000, function() return not mq.TLO.Me.SpellInCooldown() end)
-                if mq.TLO.Me.SpellInCooldown() then goto next_dps end
+                mq.delay(3000, function() return mq.TLO.Me.SpellReady(rankName)() == true end)
+                if not mq.TLO.Me.SpellReady(rankName)() or Util.isDeadOrGone(myID) then goto next_dps end
             end
         end
 
-        -- DPS stacking check: don't re-cast DoT/spell already on target from me
-        if not isCmd and (tType == '' or tType == 'mob' or tType == 'target') then
-            if castDPSSpellCheck(spellName) then goto next_dps end
-            -- Skip spells this mob already came back immune to (cleared in combatReset)
-            local immune = state.combat.dpsImmune[castTargetID]
-            if immune and immune[spellName] then goto next_dps end
+        -- Drop attack for self/MA targeted casts when not the MA
+        if (tType == 'me' or tType == 'ma') and mq.TLO.Me.Combat() and not state.session.iAmMA then
+            mq.cmd('/attack off')
+            local t = os.clock() + 0.5
+            while os.clock() < t and mq.TLO.Me.Combat() do mq.delay(50) end
         end
 
         -- Cast and handle result
@@ -473,12 +492,7 @@ function Dps.combatCast()
                     mq.TLO.Spawn('id ' .. castTargetID).CleanName() or '')
             end
             if not isCmd then
-                local expiry = setSlotTimer(spellName, tType, daMod)
-                -- Fallback: zero-duration spells use DPSInterval as their cooldown (mac:1813-1814)
-                if expiry == 0 and (state.combat.dpsInterval or 0) > 0 then
-                    expiry = os.clock() + state.combat.dpsInterval
-                end
-                state.combat.slotTimers[i] = expiry
+                state.combat.slotTimers[i] = slotExpiry(spellName, tType, daMod)
             end
             -- Feign-death sequence (mac:1783-1788; Step 13.3)
             -- tType 'feign' casts an FD ability on self, waits for aggro to drop, then stands.
@@ -505,6 +519,16 @@ function Dps.combatCast()
             end
         elseif result == 'CAST_RESISTED' then
             printf('** %s - RESISTED', mq.TLO.Spawn('id ' .. castTargetID).CleanName() or '')
+            if tType == 'once' or tType == 'maonce' then    -- mac:1842
+                state.combat.slotTimers[i] = os.clock() + 300
+            end
+        elseif result == 'CAST_TAKEHOLD' then
+            -- Something on the target blocks it: wait as if it had landed (mac:1845)
+            printf('** %s on >> %s << - DID NOT TAKE HOLD', spellName,
+                mq.TLO.Spawn('id ' .. castTargetID).CleanName() or '')
+            if not isCmd then
+                state.combat.slotTimers[i] = slotExpiry(spellName, tType, daMod)
+            end
         elseif result == 'CAST_IMMUNE' then
             -- Remember per mob so the rotation stops re-casting it every gem refresh.
             -- Not in the .mac, which only handles IMMUNE for debuffs/mez.
@@ -631,9 +655,16 @@ end
 function Dps.checkTribute()
     local t = state.timers.tribute or 0
     if t == 0 then return end
-    if os.clock() >= t and mq.TLO.Me.TributeActive() then
-        mq.cmd('/squelch /tribute personal off')
-        mq.cmd('/squelch /trophy personal off')
+    local active = mq.TLO.Me.TributeActive()
+    if os.clock() >= t then
+        state.timers.tribute = 0
+        if active then
+            mq.cmd('/squelch /tribute personal off')
+            mq.cmd('/squelch /trophy personal off')
+        end
+    elseif not active and os.clock() >= t - 580 then
+        -- It ended early; one turned on by hand later isn't ours to turn off. The first
+        -- 10 seconds don't count, so the tribute has time to start.
         state.timers.tribute = 0
     end
 end

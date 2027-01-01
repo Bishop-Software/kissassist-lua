@@ -126,6 +126,7 @@ function M.run(TH, MockMQ)
         set('TLO.Me.SpellInCooldown', function() return w.now < (w.cooldownEnds or 0) end)
         set('TLO.Me.Buff', function(name) return obj({ ID = w.mine[name] == 'buff' and 1 }) end)
         set('TLO.Me.Song', function(name) return obj({ ID = w.mine[name] == 'song' and 1 }) end)
+        set('TLO.Me.GemTimer', function() return val(w.recast or 0) end)
         set('TLO.Me.Gem', function(name) return val(w.spells[name] and 1) end)
         -- A gem reads not ready during the global cooldown, as in MacroQuest.
         set('TLO.Me.SpellReady', function(name)
@@ -281,6 +282,13 @@ function M.run(TH, MockMQ)
         spells({ 'Help|95|Group2' }); w.group[2] = FRIEND
         Cast.combatCast()
         eq(cast[1].id, FRIEND, "'Group2' is the second group member")
+        for _, c in ipairs({ { 'Group4', 'group member' }, { 'MA', 'main assist in the zone' } }) do
+            spells({ 'Help|95|' .. c[1], 'Nuke|95' }); w.types[TANK] = nil
+            s.combat.meleeOn = true
+            Cast.combatCast()
+            eq(names(), 'Nuke', 'no such ' .. c[2] .. ': not cast on someone else')
+            no(called('/attack off'), 'no such ' .. c[2] .. ': attack stays on')
+        end
         for _, kind in ipairs({ 'buff', 'song' }) do
             spells({ 'Rage|95|Me', 'Nuke|95' }); w.mine.Rage = kind
             Cast.combatCast()
@@ -348,6 +356,20 @@ function M.run(TH, MockMQ)
         Cast.combatCast()
         eq(s.combat.slotTimers[1], nil, 'resisted: can be tried again at once')
         yes(told('RESISTED'), 'resisted: and it says so')
+        for _, kind in ipairs({ 'once', 'maonce' }) do
+            spells({ 'Nuke|95|' .. kind }); w.results.Nuke = 'CAST_RESISTED'
+            Cast.combatCast()
+            near(wait(1), 300, 0.5, 'resisted: a ' .. kind .. ' entry waits 5 minutes')
+        end
+        for _, c in ipairs({ { '', 60, 60, 'its duration' }, { '|DAMod=-10', 60, 50, 'DAMod counts' },
+                             { '', 0, 2, 'DPSInterval without a duration' }, { '|once', 0, 300, '5 minutes for once' } }) do
+            spells({ 'Snare|95' .. c[1] }); w.results.Snare, w.spells.Snare.duration = 'CAST_TAKEHOLD', c[2]
+            Cast.combatCast()
+            near(wait(1), c[3], 0.5, 'did not take hold: waits ' .. c[4])
+            yes(told('DID NOT TAKE HOLD'), 'did not take hold: and it says so')
+            Cast.combatCast()
+            eq(#cast, 1, 'did not take hold: not cast again at once')
+        end
         setup({ 'command:/say hi|95' })
         Cast.combatCast()
         eq(s.combat.slotTimers[1], nil, 'a command: entry has no timer')
@@ -432,6 +454,37 @@ function M.run(TH, MockMQ)
         Cast.combatCast()
         eq(names(), 'Weave AA,Some AA', 'cooldown: the weave goes first, the spell waits, the AA is cast')
         eq(cast[1].from, 'weave', 'cooldown: as a weave')
+
+        -- DPSOn 2 waits the cooldown out, so the list keeps its order
+        local function strict(prepare)
+            spells({ 'First|95', 'Second|95' })
+            s.combat.dpsOnOoc, w.cooldownEnds = true, 1001.5
+            w.onCast = function() w.cooldownEnds = w.now + 1.5 end
+            if prepare then prepare() end
+            Cast.combatCast()
+        end
+        strict()
+        eq(names(), 'First,Second', 'DPSOn 2: both spells, in order')
+        near(cast[1].at, 1001.5, 0.05, 'DPSOn 2: the first when the cooldown ends')
+        near(cast[2].at, 1003, 0.05, 'DPSOn 2: the second after the next one')
+        strict(function() s.combat.dpsOnOoc = false end)
+        eq(names(), '', 'DPSOn 1: skipped during the cooldown')
+        eq(w.now, 1000, 'DPSOn 1: without waiting')
+        strict(function() w.recast = 20000 end)
+        eq(names(), '', "DPSOn 2: a gem on its own long recast isn't waited for")
+        eq(w.now, 1000, 'DPSOn 2: no time lost on it')
+        strict(function() w.buffs.First, w.buffs.Second = 'Myself', 'Myself' end)
+        eq(w.now, 1000, "DPSOn 2: no wait for DoTs that are already on")
+        strict(function() w.cooldownEnds = 1010 end)
+        eq(names(), '', 'DPSOn 2: gives up after 3 seconds')
+        strict(function() w.onTick = function() if w.now > 1001 then w.types[MOB] = 'Corpse' end end end)
+        eq(names(), '', 'DPSOn 2: the mob died during the wait')
+        strict(function()
+            s.combat.dpsArray = { { name = 'First|95|Me', condNo = 0 } }
+            s.combat.meleeOn, w.cooldownEnds = true, 1010
+        end)
+        no(called('/attack off'), 'DPSOn 2: attack only drops once the spell can be cast')
+
         local function weave(entries, prepare)
             setup(); s.arrays.weaveArray = entries
             w.aa.One, w.aa.Two = 11, 12
@@ -491,6 +544,34 @@ function M.run(TH, MockMQ)
         Cast.checkTribute()
         yes(called('/tribute personal off') and called('/trophy personal off'), 'tribute: then tribute and trophy off')
         eq(s.timers.tribute, 0, 'tribute: done')
+        setup(); s.timers.tribute = w.now
+        Cast.checkTribute()
+        w.tribute = true
+        Cast.checkTribute()
+        no(called('/tribute'), 'tribute: ended by itself, then turned on by hand: left alone')
+        setup(); s.timers.tribute = w.now + 300
+        Cast.checkTribute()
+        w.tribute, w.now = true, w.now + 300
+        Cast.checkTribute()
+        no(called('/tribute'), 'tribute: the same when it ended early')
+        setup(); s.timers.tribute = w.now + 589
+        Cast.checkTribute()
+        eq(s.timers.tribute, w.now + 589, 'tribute: just turned on, still starting')
+
+        -- UseTribute is loaded at startup
+        local Config = require('modules.core.config')
+        local get = Config.get
+        for _, v in ipairs({ '1', '0' }) do
+            MockMQ.reset()
+            local State = require('modules.core.state')
+            MockMQ.set('TLO.Plugin', function() return { IsLoaded = function() return false end } end)
+            State.combat.useTribute = nil
+            Config.get = function(_, key, default) return key == 'UseTribute' and v or default end
+            local loaded, why = pcall(require('modules.combat.settings').load, State, require('modules.core.utils'))
+            Config.get = get
+            yes(loaded, 'settings load (' .. tostring(why) .. ')')
+            eq(State.combat.useTribute, v == '1', 'UseTribute = ' .. v .. ' is loaded')
+        end
     end)
 
     Cast.castWhat = real.castWhat
