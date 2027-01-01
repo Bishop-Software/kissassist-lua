@@ -47,16 +47,33 @@ function Status.combatLabel(s)
     return combatLabel, cr, cg, cb
 end
 
+-- The worn power source's charge: the label and its color (r, g, b).
+function Status.powerLabel()
+    local item = mq.TLO.Me.Inventory('powersource')
+    if (item.MaxPower() or 0) <= 0 then return 'None', 0.6, 0.6, 0.6 end
+    local pct = math.floor(item.PctPower() or 0)
+    -- PctPower rounds down, so 0 can still have some left
+    local label = (pct == 0 and (item.Power() or 0) > 0) and '<1%' or pct .. '%'
+    if pct >= 25 then return label, 0.4, 1.0, 0.4 end
+    if pct >= 10 then return label, 1.0, 0.9, 0.1 end
+    return label, 1.0, 0.3, 0.3
+end
+
 function Status.drawStatus()
     local s = _state
     local C2, C3 = 160, 320  -- fixed column offsets (px from window left edge)
 
     local combatLabel, cr, cg, cb = Status.combatLabel(s)
 
-    -- Row 1: role | MA
+    -- Row 1: role | MA | power source
     ImGui.Text('Role: ' .. (s.session.role or ''))
     ImGui.SameLine(C2)
     ImGui.Text('MA: ' .. (s.session.mainAssist or ''))
+    ImGui.SameLine(C3)
+    local power, pr, pg, pb = Status.powerLabel()
+    ImGui.Text('Power Source:')
+    ImGui.SameLine()
+    ImGui.TextColored(pr, pg, pb, 1.0, power)
 
     -- Row 2: state | burn | autofire
     ImGui.Text('State:')
