@@ -75,6 +75,23 @@ function M.run(TH, MockMQ)
         eq(takehold('Other Spell', BLOCKED), '', 'take hold: blocked by another spell')
         eq(takehold('Other Spell', 'Your spell did not take hold.'), 'CAST_TAKEHOLD', 'take hold: not blocked')
 
+        -- ── immune ──────────────────────────────────────────────────────────
+        local function immune(line)
+            seed()
+            state.cast.castReturn = 'CAST_SUCCESS'
+            send('CAST_IMMUNE', line)
+            return state.cast.castReturn
+        end
+        eq(immune('Your target is immune to the memory blur portion of this effect.'), 'CAST_SUCCESS',
+            'immune: only to the memory blur, the mez landed')
+        for _, line in ipairs({
+            'Your target cannot be mesmerized.',
+            'Your target is immune to the stun portion of this effect.',
+            'Your target is immune to snare spells.',
+        }) do
+            eq(immune(line), 'CAST_IMMUNE', 'immune: ' .. line)
+        end
+
         -- ── every event: no more named arguments than the pattern captures ──
         seed()
         yes(#events > 50, 'events registered: ' .. #events)

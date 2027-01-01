@@ -74,8 +74,10 @@ local function onTakehold(line)
     end
 end
 
-local function onImmune(_, _)
-    utils.debug('cast', 'CAST_IMMUNE')
+-- A mob immune to the memory blur part of a mez is still mezzed by it (not in the mac).
+local function onImmune(line)
+    utils.debug('cast', 'CAST_IMMUNE: ' .. tostring(line))
+    if string.find(line or '', 'memory blur portion', 1, true) then return end
     state.cast.castReturn = 'CAST_IMMUNE'
 end
 
