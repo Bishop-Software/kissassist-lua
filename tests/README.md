@@ -121,7 +121,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_info.lua` | The lines of `/kactl check` and `/kactl info`, and the Config > Info tab that shows them (#378) |
 | `unit/test_ui_charm_posse.lua` | The charmed pet line with Set Charmed / Reset, and Add Target to Posse (#381) |
 | `unit/test_heals_mode_ui.lua` | Healing tab Heals dropdown, modes 0-4 (#358) |
-| `unit/test_loot_lootly.lua` | #391: the Lootly bridge in modules/loot.lua |
+| `unit/test_loot_lootly.lua` | #391: the looter bridge in modules/loot.lua, with Lootly, MQ2LootManager and YALM |
 | `unit/test_memmyspells_bard.lua` | #333 item 5: /memmyspells stops a bard's songs before memming (mac:14182 CastBardCheck 0) and restarts the medley afterwards (mac:14221-14224) |
 | `unit/test_mez_announce.lua` | Mez results are announced to the group (#389) |
 | `unit/test_mez_immune.lua` | The per-zone MezImmune list (#322); AE mez leaves out mobs that can't be mezzed |

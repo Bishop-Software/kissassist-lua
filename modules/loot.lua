@@ -17,6 +17,7 @@ local Loot = {}
 local PROVIDERS = {
     lootly         = 'modules.loot.lootly',
     mq2lootmanager = 'modules.loot.mq2lootmanager',
+    yalm           = 'modules.loot.yalm',
 }
 
 local _state
