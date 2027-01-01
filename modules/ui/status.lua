@@ -59,9 +59,19 @@ function Status.powerLabel()
     return label, 1.0, 0.3, 0.3
 end
 
+-- The zone we're in, plus the camp's zone when that's another one.
+function Status.zoneLabel(s)
+    local label    = 'Zone: ' .. (s.session.zoneName or '')
+    local campZone = s.movement.campZoneName or ''  -- a short name, unlike session.zoneName
+    if campZone ~= '' and campZone ~= mq.TLO.Zone.ShortName() then
+        label = label .. ' (camp: ' .. campZone .. ')'
+    end
+    return label
+end
+
 function Status.drawStatus()
     local s = _state
-    local C2, C3 = 160, 320  -- fixed column offsets (px from window left edge)
+    local C2, C3 = 160, 285  -- fixed column offsets (px from window left edge); C3 keeps Power Source clear of the [+] button
 
     local combatLabel, cr, cg, cb = Status.combatLabel(s)
 
@@ -71,7 +81,7 @@ function Status.drawStatus()
     ImGui.Text('MA: ' .. (s.session.mainAssist or ''))
     ImGui.SameLine(C3)
     local power, pr, pg, pb = Status.powerLabel()
-    ImGui.Text('Power:')
+    ImGui.Text('Power Source:')
     ImGui.SameLine()
     ImGui.TextColored(pr, pg, pb, 1.0, power)
 
@@ -119,7 +129,7 @@ function Status.drawStatus()
         ImGui.TextColored(ar, ag, ab, 1.0, pctAggro .. '%')
     end
 
-    -- Row 4: camp coords | radius
+    -- Row 4: camp coords (up to C3, room for three -XXXX numbers) | radius
     local mv = s.movement
     local isPuller = ({ puller=true, pullertank=true, pullerpettank=true,
                         hunter=true, hunterpettank=true })[s.session.role or '']
@@ -128,19 +138,14 @@ function Status.drawStatus()
     else
         local rtc = mv.returnToCamp and '  [RTC]' or ''
         ImGui.Text(string.format('Camp: (%.0f, %.0f, %.0f)', mv.campY or 0, mv.campX or 0, mv.campZ or 0))
-        ImGui.SameLine(C2)
-        ImGui.Text(string.format('Radius: %d%s', mv.campRadius or 0, rtc))
         ImGui.SameLine(C3)
-        local campZoneName = mv.campZoneName or ''
-        local curZone      = s.session.zoneName or ''
-        if campZoneName ~= '' and campZoneName ~= curZone then
-            ImGui.Text('Zone: ' .. curZone .. ' (camp: ' .. campZoneName .. ')')
-        else
-            ImGui.Text('Zone: ' .. curZone)
-        end
+        ImGui.Text(string.format('Radius: %d%s', mv.campRadius or 0, rtc))
     end
 
-    -- Row 5 (charm classes only): charmed mob
+    -- Row 5: zone, on its own row so the camp's zone fits too
+    ImGui.Text(Status.zoneLabel(s))
+
+    -- Row 6 (charm classes only): charmed mob
     if s.session.iAmACharmClass and (s.charm.petId or 0) > 0 then
         local charmName = mq.TLO.Spawn(s.charm.petId).CleanName() or '???'
         ImGui.Text('Charmed:')
@@ -148,7 +153,7 @@ function Status.drawStatus()
         ImGui.TextColored(1.0, 0.6, 0.2, 1.0, charmName)
     end
 
-    -- Row 6 (only when set): /kactl hold, /kactl pullhold (#350, puller roles,
+    -- Row 7 (only when set): /kactl hold, /kactl pullhold (#350, puller roles,
     -- so mini mode shows it without the Pull tab) and /kactl target (#364)
     local forced = s.combat.forcedTargetID or 0
     local pullsPaused = s.pull.hold and PullUtil.isPullerRole(s.session.role)
