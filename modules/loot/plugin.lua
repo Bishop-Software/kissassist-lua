@@ -1,6 +1,6 @@
 -- modules/loot/plugin.lua — builds a loot provider for a looter that is an MQ
 -- plugin, loaded with /plugin and switched on and off by slash commands.
--- Same interface as lua_script.lua.
+-- Same interface as luascript.lua.
 local mq = require('mq')
 
 local Plugin = {}

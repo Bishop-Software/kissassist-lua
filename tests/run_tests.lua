@@ -735,7 +735,7 @@ local unitTests = {
         name         = 'test_loot_lootly',
         path         = 'tests.unit.test_loot_lootly',
         useMock      = true,
-        clearModules = { 'modules.loot', 'modules.loot.lootly', 'modules.loot.lua_script',
+        clearModules = { 'modules.loot', 'modules.loot.lootly', 'modules.loot.luascript',
                          'modules.loot.mq2lootmanager', 'modules.loot.plugin',
                          'modules.core.config', 'modules.combat',
                          'modules.combat.settings', 'modules.combat.util', 'modules.combat.abilities',

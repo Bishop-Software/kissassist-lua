@@ -1,4 +1,4 @@
--- modules/loot/lua_script.lua — builds a loot provider for a looter that is a
+-- modules/loot/luascript.lua — builds a loot provider for a looter that is a
 -- Lua script under lua/<script> and is switched on and off by slash commands.
 --
 -- A provider is the table modules/loot.lua drives:
