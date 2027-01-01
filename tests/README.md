@@ -106,6 +106,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_comms_chat_relay.lua` | #243: guild/fellowship chat relay over actors (GuildChat / FellowshipChat; mac Event_GUEQBC / Event_FSEQBC, mac:11589-11607), gated by [General] ChatRelay 1 guild / 2 fellowship / 3 both |
 | `unit/test_config_scan_ini.lua` | #243: /kisscheck runs the mac's INI spell-name check (ScanIni mac:12972-13088) |
 | `unit/test_dps_gates.lua` | `Cast.combatCast`: what keeps a `[DPS]` entry from being cast (mob HP, DPSSkip, conditions, its timer) and how long it waits afterwards (duration, DAMod, `once` / `maonce`, DPSInterval); `Cast.doBurn` targets and conditions |
+| `unit/test_dps_rotation.lua` | `modules/cast/dps.lua` in a small fake fight with its own clock: my DoT already on the mob, Manual Target Swapping, mash, attack off for self buffs, Feign Death entries, item and AA timers, resists and interrupts, target changes during the list, weaves, burn and tribute |
 | `unit/test_gap14_small.lua` | Gap 14 small items: Cast.stopMoving (mac StopMoving, mac:10025) and BeforeAttack command |
 | `unit/test_gothit.lua` | Event_GotHit's response: pet tanks, MoveWhenHit, a puller hit while waiting |
 | `unit/test_group_pet_buffs.lua` | #333 item 4: BuffsOn=2 also buffs group members' pets, checked over DanNet (mac:4579-4610) |
