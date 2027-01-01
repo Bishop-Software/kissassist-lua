@@ -24,7 +24,9 @@ The unit tests run against a mocked `mq` module, so they don't need EverQuest. R
 luajit tests/run_tests.lua
 ```
 
-See [tests/README.md](tests/README.md) for the in-game tests.
+New code needs unit tests in the same pull request, and a bug fix needs a test that fails without it. Add a new suite to the list in `tests/run_tests.lua`, or it won't run. If something can't be tested with the mock, say so in the pull request and how you checked it in game.
+
+See [tests/README.md](tests/README.md) for what each suite covers and what has to be checked in game.
 
 ## Branches and Releases
 
