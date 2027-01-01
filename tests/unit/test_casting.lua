@@ -792,6 +792,10 @@ function M.run(TH, MockMQ)
         bardSetup(); gems[1] = nil
         cast('Fire Bolt', MOB, 'KissCast')
         no(s.cast.reMemCast, 'bard: not while the song is still in the queue')
+        bardSetup(); gems[1] = nil
+        Cast.castMemSpell('Fire Bolt', 1, 0)
+        yes(called('/memspell 1 "Fire Bolt"'), 'bard: memorizes a song')
+        eq(bard[1], 'pause', 'bard: and pauses the medley for it')
         bardSetup()
         eq(cast('Kick'), 'CAST_SUCCESS', 'bard: a skill')
         eq(bard[1] .. ' ' .. bard[2], 'pause resume', 'bard: pauses the medley')

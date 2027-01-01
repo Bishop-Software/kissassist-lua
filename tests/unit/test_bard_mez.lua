@@ -11,7 +11,7 @@ function M.run(TH, MockMQ)
     local mq = require('mq')
     TH.setSuite('test_bard_mez')
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
     local Cast = require('modules.cast')
 
     local ADD, KILL = 500, 400
@@ -157,7 +157,7 @@ function M.run(TH, MockMQ)
     Cast.bardOffMezTarget(ADD)
     TH.assert_eq(#MockMQ.calls(), 0, 'off mez target: already off the add, nothing sent')
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
 
     -- ── mezMobs: already mezzed with our mez (mac:7505-7513) ────────────────
     local Config = require('modules.core.config')

@@ -9,7 +9,7 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_bard_aa_ready')
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
     local Cast = require('modules.cast')
 
     local aaReady = false
@@ -90,7 +90,7 @@ function M.run(TH, MockMQ)
     TH.assert_true(has('queue'), 'combat, AA ready: queued through MQ2Medley')
     TH.assert_eq(r, 'CAST_SUCCESS', 'combat, AA ready: queue result returned')
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
 end
 
 return M

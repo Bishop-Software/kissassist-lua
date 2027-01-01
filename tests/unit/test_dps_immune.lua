@@ -51,7 +51,7 @@ end
 function M.run(TH, MockMQ)
     TH.setSuite('test_dps_immune')
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
     local Cast = require('modules.cast')
     local utils = { debug = function() end }
 
@@ -89,7 +89,7 @@ function M.run(TH, MockMQ)
         "'me' entries are never marked immune")
 
     Cast.castWhat = realCastWhat
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
 end
 
 return M

@@ -39,14 +39,13 @@ local TH     = require('tests.test_helpers')
 
 -- Clear module cache entries before a test that needs a fresh require.
 local function clearCache(names)
-    for _, n in ipairs(names) do
-        package.loaded[n] = nil
-    end
+    for _, n in ipairs(names) do TH.unload(n) end
 end
 
 -- Unit test descriptors.
 -- useMock:      inject MockMQ into package.loaded['mq'] before requiring the test file.
 -- clearModules: modules to evict from package.loaded so they re-require with the mock.
+--               The files in a module's folder go with it (modules.cast -> modules.cast.*).
 local unitTests = {
     {
         name         = 'test_state',

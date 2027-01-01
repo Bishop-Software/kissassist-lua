@@ -108,7 +108,7 @@ function M.run(TH, MockMQ)
     MockMQ.set('TLO.Me.Moving', function() return true end)
     MockMQ.set('TLO.Navigation.Active', function() return true end)
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
     local Cast = require('modules.cast')
     local cstate = { session = { iAmABard = false, hold = true }, cast = {}, buffs = {} }
     Cast.init(cstate, {
@@ -120,7 +120,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(r, 'CAST_NO_RESULT', 'castWhat while holding and moving: not cast (CAST_NO_RESULT)')
     TH.assert_false(MockMQ.cmdCalled('/squelch /nav stop'), "castWhat while holding: the nav isn't stopped")
     TH.assert_false(sentMatching(MockMQ, '/cast'), 'castWhat while holding and moving: nothing cast')
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
 end
 
 return M
