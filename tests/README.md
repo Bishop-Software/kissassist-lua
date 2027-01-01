@@ -1,6 +1,6 @@
 # KissAssist Lua — Test Suite
 
-**Unit tests** (pure Lua, no active character needed) cover almost everything. A short **live suite**, run in-game next to kissassist, covers what the mock can't show.
+**Unit tests** (pure Lua, no active character needed) are the only automated tests. What the mock can't show is checked by hand in game ([below](#what-cannot-be-automated)).
 
 The tests are not in the release zip. Run them from a git checkout.
 
@@ -174,35 +174,7 @@ Counts change as tests are added; the runner prints the current total.
 
 ### Coverage
 
-The `coverage` job on each PR runs the unit tests with [LuaCov](https://github.com/lunarmodules/luacov) and shows the lines run per file in its summary, lowest first. The `coverage-report` download shows every file with the lines that never ran marked `***0`. It is for information only and has no minimum. A covered line ran; it doesn't mean that a test checked the result. The live suite isn't counted.
-
----
-
-## Live Suite
-
-`live.lua` is a script of its own that runs in-game **next to a running kissassist**. It sends `/kactl` commands and checks the results through `${KissAssist}`, the saved config and the INI files. It can't see kissassist's `State`, since each Lua script has its own. Run it before a release.
-
-Start kissassist normally and, out of combat, run:
-
-```text
-/lua run kissassist-lua/tests/live
-```
-
-Run it on one character at a time: characters share `KissAssist_Info.ini`. It pauses kissassist while it runs and refuses to start in combat. A config chosen with the `ini` argument isn't found.
-
-It covers:
-
-- MacroQuest runs the `/kactl` commands, and its parser reads `${KissAssist}` and its `Paused`, `State`, `Hold`, `Target`, `Mode` and `LastResult` members
-- `/kactl check` and `/kactl info` finish with live values
-- The mac aliases are in `MacroQuest.ini`; the delete list is gone, `/ktdismount` is kept (skipped with `MacCommands` off, the default)
-- The window title is the parsed `WinTitleText`
-- The Origin AA, CastingWindow and Companion's Discipline lookups resolve
-- With a pet and PetHoldOn, the pet is really on hold
-- `/kactl list burn|ignore add` then `remove` of a made-up name updates `KissAssist_Info.ini`
-
-Unit tests cover the rest: `test_stuck_gems`, `test_startup`, `test_kactl`, `test_named_burn` and `test_utils`.
-
-Pause, hold and the forced target are put back, also after an error. The pet is left on hold if PetHoldOn. The count varies with class and surroundings.
+The `coverage` job on each PR runs the unit tests with [LuaCov](https://github.com/lunarmodules/luacov) and shows the lines run per file in its summary, lowest first. The `coverage-report` download shows every file with the lines that never ran marked `***0`. It is for information only and has no minimum. A covered line ran; it doesn't mean that a test checked the result.
 
 ---
 
@@ -212,7 +184,7 @@ Pause, hold and the forced target are put back, also after an error. The pet is 
 | --- | --- |
 | `tests/run_tests.lua` | Unit test runner — runs the suites in its explicit list (register new `unit/test_*.lua` files there) |
 | `tests/mock_mq.lua` | Programmable fake `mq` module: stubbed TLO, `cmd`, `parse`, `event`, `bind`, `delay`. No `DataType` / `AddTopLevelObject`; `test_tlo` adds fakes and removes them again |
-| `tests/test_helpers.lua` | Assert utilities used by the unit tests and the live suite: `assert_eq`, `assert_true`, `assert_false`, `assert_near`, `assert_raises`, `printSummary` |
+| `tests/test_helpers.lua` | Assert utilities used by the unit tests: `assert_eq`, `assert_true`, `assert_false`, `assert_near`, `assert_raises`, `printSummary` |
 
 ---
 
@@ -221,6 +193,7 @@ Pause, hold and the forced target are put back, also after an error. The pet is 
 The following require live combat, group members, or specific game states and remain manual per the test plan:
 
 - Combat behavior (rotations firing on real mobs, aggro, target switching)
+- MacroQuest itself: running the `/kactl` commands, reading `${KissAssist}`, writing `MacroQuest.ini` and `KissAssist_Info.ini`, the window title and pet hold
 - Heals and cures (characters taking damage)
 - Buffs (group members present, buff bar inspection)
 - Pulling and movement (mobs, pathing, stuck recovery)
