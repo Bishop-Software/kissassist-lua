@@ -372,6 +372,12 @@ local unitTests = {
         clearModules = { 'modules.bard', 'modules.core.config' },
     },
     {
+        name         = 'test_dps_rotation',
+        path         = 'tests.unit.test_dps_rotation',
+        useMock      = true,
+        clearModules = { 'modules.cast', 'modules.core.config' },
+    },
+    {
         name         = 'test_dps_immune',
         path         = 'tests.unit.test_dps_immune',
         useMock      = true,
