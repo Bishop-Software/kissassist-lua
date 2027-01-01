@@ -24,7 +24,7 @@ jobs:
         run: git archive --format=zip --prefix=kissassist-lua/ -o "kissassist-lua-${{ steps.info.outputs.version }}.zip" HEAD
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.info.outputs.version }}
           name: v${{ steps.info.outputs.version }}

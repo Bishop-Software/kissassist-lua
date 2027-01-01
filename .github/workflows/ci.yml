@@ -58,7 +58,7 @@ jobs:
         run: bash .github/coverage-summary.sh luacov.report.out >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the full report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: luacov.report.out
