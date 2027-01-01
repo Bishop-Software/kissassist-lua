@@ -101,7 +101,7 @@ function M.run(TH, MockMQ)
     package.loaded['modules.core.config']  = nil
 
     -- ---- cancelling DPS casts for a hurt MA ----
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
     local Cast = require('modules.cast')
     local cs = {
         session = { mainAssist = 'Tank', iAmMA = false },
@@ -123,7 +123,7 @@ function M.run(TH, MockMQ)
     cs.heal.healsArray = { { name = 'Small Tap|85|tap', condNo = 0 } }
     TH.assert_false(Cast.maNeedsHeal(), "only taps: they can't heal the MA")
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
 end
 
 return M

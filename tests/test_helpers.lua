@@ -12,6 +12,14 @@ local _fail     = 0
 local _failures = {}
 local _suite    = 'unknown'
 
+-- Unload a module and the files in the folder of the same name, so the next require
+-- starts fresh: 'modules.cast' also unloads 'modules.cast.dps'.
+function TH.unload(name)
+    for loaded in pairs(package.loaded) do
+        if loaded == name or loaded:sub(1, #name + 1) == name .. '.' then package.loaded[loaded] = nil end
+    end
+end
+
 function TH.setSuite(name)
     _suite = name
 end
