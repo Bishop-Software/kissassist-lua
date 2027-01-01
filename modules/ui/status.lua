@@ -71,7 +71,7 @@ function Status.drawStatus()
     ImGui.Text('MA: ' .. (s.session.mainAssist or ''))
     ImGui.SameLine(C3)
     local power, pr, pg, pb = Status.powerLabel()
-    ImGui.Text('Power Source:')
+    ImGui.Text('Power:')
     ImGui.SameLine()
     ImGui.TextColored(pr, pg, pb, 1.0, power)
 
