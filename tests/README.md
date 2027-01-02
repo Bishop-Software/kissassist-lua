@@ -144,7 +144,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_tank_combat.lua` | A tank between fights, and an offtank taking over (#333) |
 | `unit/test_targeting.lua` | #488: Assist, GetCombatTarget, CombatTargetCheck, ValidateTarget and the XTarget radar: who the main assist fights, and who the others assist |
 | `unit/test_fight.lua` | #488: the fight loop (when it starts and ends, the first engage, each round), CombatPet and AggroCheck |
-| `unit/test_check_buffs.lua` | #488: `Buffs.checkBuffs`: when a pass runs, what each kind of `[Buffs]` entry casts and on whom, and the wait before it is cast again |
+| `unit/test_check_buffs.lua` | #488: `Buffs.checkBuffs`: when a pass runs, what each kind of `[Buffs]` entry casts and on whom, the wait before it is cast again, what a failed cast does to the entry, when one entry is skipped and when the whole pass stops, waiting for a gem, and group pets |
 | `unit/test_pet.lua` | #488: `Pet.doPetStuff` (summoning, focus item, suspended pets, stance, hold and taunt) and `Pet.petToys` with bags, a cursor and a trade window |
 | `unit/test_mez_check.lua` | #505: `Mez.check`: which mob is mezzed and when (limits, immune mobs, the main assist, failed casts), the AE mez, `Mez.aeCheck` and `Mez.breakMez` |
 | `unit/test_adds_and_start.lua` | #505: `Combat.checkForCombat`: when a fight starts, the waits for the main assist and for the mob, an offtank taking over, getting into line of sight; `Combat.checkForAdds` |

@@ -9,7 +9,9 @@ function M.run(TH, MockMQ)
     local eq, yes, no = TH.assert_eq, TH.assert_true, TH.assert_false
     package.loaded['modules.core.config'] = { get = function(_, _, default) return default end }
     local Buffs = require('modules.buffs')
-    Buffs.writeBuffs, Buffs.loadSettings = function() end, function() end
+    local told = 0  -- how often the other characters were told which buffs are up
+    Buffs.writeBuffs, Buffs.loadSettings = function() told = told + 1 end, function() end
+    local realPetTarget = Buffs._groupPetTarget
 
     local realClock, realDelay, realCmd, realEvents = os.clock, MockMQ.delay, MockMQ.cmd, MockMQ.doevents
     local s, now, group, on, songs, spells, items, casts, result, me, onEvents
@@ -26,7 +28,8 @@ function M.run(TH, MockMQ)
     local function member(j)
         local m = group[j] or (j == 0 and #group > 0 and { id = 1, class = me.class, name = 'Me' }) or {}
         return {
-            ID = val(m.id), Name = val(m.name), CleanName = val(m.name), Class = { ShortName = val(m.class) }, Pet = { ID = val(0) },
+            ID = val(m.id), Name = val(m.name), CleanName = val(m.name), Class = { ShortName = val(m.class) },
+            Pet = { ID = val(m.pet or 0), CleanName = val('Pet' .. j) },
             CurrentMana = val(m.mana), CurrentEndurance = val(m.endurance),
             Buff = function() return { ID = val(0) } end,  -- never targeted: unknown
         }
@@ -35,8 +38,9 @@ function M.run(TH, MockMQ)
     -- A caster (ID 1) with these [Buffs] entries. group: { class, dist } for members 1, 2, ...
     local function setup(entries, members, change)
         MockMQ.reset()
+        told = 0
         now, group, on, songs, items, casts, result, onEvents = 1000, {}, {}, {}, {}, {}, nil, nil
-        me = { mana = 5000, pctMana = 100, pctHPs = 100, pctEnd = 100, class = 'SHM', cursor = 0, ready = true }
+        me = { mana = 5000, pctMana = 100, pctHPs = 100, pctEnd = 100, class = 'SHM', cursor = 0 }
         for j, m in ipairs(members or {}) do
             group[j] = { id = 100 + j, class = m[1], dist = m[2] or 10, name = m[3] or ('Member' .. j), mana = 50, endurance = 50 }
         end
@@ -75,7 +79,8 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Me.Buff', buffed(on)); MockMQ.set('TLO.Me.Song', buffed(songs))
         MockMQ.set('TLO.Me.Gem', function() return val(me.gem) end)
         MockMQ.set('TLO.Me.GemTimer', function() return { TotalSeconds = val(me.gemTimer or 0) } end)
-        MockMQ.set('TLO.Me.SpellReady', function() return function() return me.ready end end)
+        MockMQ.set('TLO.Me.SpellReady', function() return function() return now >= (me.readyAt or 0) end end)
+        MockMQ.set('TLO.Me.SpellInCooldown', function() return now < (me.readyAt or 0) end)
         MockMQ.set('TLO.Me.Book', function(n)
             return setmetatable({ ID = val(n) }, { __call = val(spells[n] and spells[n].book) })
         end)
@@ -94,7 +99,7 @@ function M.run(TH, MockMQ)
         end)
         MockMQ.set('TLO.FindItem', function(q)
             local it = items[q:gsub('^=', '')]
-            return { ID = val(it and 9 or 0), Timer = val(0), Attuneable = val(it and it.attunes or false),
+            return { ID = val(it and 9 or 0), Timer = val(it and it.timer or 0), Attuneable = val(it and it.attunes or false),
                      Clicky = { Spell = { TargetType = val(it and it.tt), Name = val(it and it.gives), WillLand = val(it and it.lands or 1) } } }
         end)
         MockMQ.set('TLO.FindItemCount', function(q) local it = items[q:gsub('^=', '')]; return val(it and (it.count or 1) or 0) end)
@@ -343,6 +348,200 @@ function M.run(TH, MockMQ)
     buffs({}, nil, orb(nil, nil, 1)); yes(called('/exchange "Orb" powersource'), 'power source: the next one is put on')
     yes(called('/notify ConfirmationDialogBox CD_Yes_Button leftmouseup'), 'power source: attuned')
     buffs({}, nil, orb(nil, nil, 0)); no(called('/exchange "Orb" powersource'), 'power source: none left')
+
+    -- ── What a cast that didn't work does to the entry (#528) ────────────────
+    local function entry(i) return s.buffs.buffsArray[i or 1].name end
+    local function wait(i, j) return ((s.buffs.slotTimers[i] or {})[j] or 0) - now end
+    -- Cast this entry with this result
+    local function with(r, entries, members, change)
+        return buffs(entries, members, function() result = r; if change then change() end end)
+    end
+    local function lowMana() me.pctMana = 50 end
+    for _, c in ipairs({
+        { 'Shield' }, { 'Shield|Me' }, { 'Regen|Mana|80', nil, lowMana }, { 'Unity', GROUP }, { 'Focus' }, { 'Focus', GROUP },
+        { 'Haste|MA', GROUP, away() }, { 'Drum', nil, drum() },
+        { 'Food|Summon|Bread|2', nil, function() items.Bread = { count = 0 } end },
+    }) do
+        local name = c[1] .. (c[2] and ' in a group' or '')
+        local got = buffs({ c[1], 'Mark' }, c[2], function()
+            if c[3] then c[3]() end
+            spells.Mark = { tt = 'Self' }
+            s.onCast = function(spell) result = spell ~= 'Mark' and 'CAST_COMPONENTS' or nil end
+        end)
+        yes(got:find('Mark@1$'), name .. ': no components, on to the next entry')
+        eq(entry(), 'NULL', name .. ': turned off')
+        yes(called('/echo You are missing components. Turning off ' .. c[1]:match('^%a+') .. '.'), name .. ': and it says so')
+        eq(entry(2), 'Mark', name .. ': only that one')
+    end
+    for _, r in ipairs({ 'CAST_FIZZLE', 'CAST_INTERRUPTED' }) do
+        with(r, 'Shield|Me'); eq(wait(1, 0), 3, '|Me ' .. r .. ': a short wait'); eq(entry(), 'Shield|Me', '|Me ' .. r .. ': kept')
+        with(r, 'Focus', GROUP); eq(pass(), 'Focus@102 Focus@101 Focus@1', r .. ' on a member: tried again next pass')
+    end
+    with('CAST_SUCCESS', 'Shield|Me'); eq(wait(1, 0), -1000, '|Me: no timer, the buff itself is checked')
+    for _, r in ipairs({ 'CAST_INTERRUPTED', 'CAST_NO_RESULT' }) do
+        local function tired() me.pctEnd = 10 end
+        eq(with(r, { 'Regen|End|20', 'Shield' }, nil, tired), 'Regen@1 Shield@1', '|End ' .. r .. ': on to the next')
+        eq(wait(1, 0), 10, '|End ' .. r .. ': 10 seconds'); eq(pass(), 'Shield@1', '|End ' .. r .. ': waits')
+    end
+    eq(with('CAST_FIZZLE', 'Shield|Once'), 'Shield@1', '|Once failed'); eq(entry(), 'Shield|Once', '|Once failed: kept for the next pass')
+    with('CAST_TAKEHOLD', 'Focus', GROUP)
+    for j = 0, 2 do eq(wait(1, j), 600, 'blocked on member ' .. j .. ': waits its duration') end
+    eq(with('CAST_TAKEHOLD', 'Band|Dual|Speed', ALL, function() items.Band, spells.Speed = { tt = 'Group v2' }, { dur = 90 } end), 'Band@103',
+        'Dual group click that is blocked: clicked once')
+    for j = 0, 3 do eq(wait(1, j), 90, 'Dual group click that is blocked: member ' .. j .. ' waits') end
+    eq(buffs('Band|Dual|Speed', { { 'WAR', 500 }, { 'CLR' } }, function() items.Band, spells.Speed = { tt = 'Group v2' }, { dur = 90 } end), 'Band@102',
+        'Dual group click: a member out of range')
+    eq(wait(1, 1), -1000, 'Dual group click: who was out of range has no timer')
+    for r, want in pairs({ CAST_SUCCESS = 300, CAST_TAKEHOLD = 300, CAST_HASBUFF = 40, CAST_FIZZLE = -1000 }) do
+        with(r, 'Haste|MA', GROUP, function() away()(); s.buffs.hasBuffDuration = 40 end)
+        eq(wait(1, 7), want, '|MA outside the group: wait after ' .. r)
+    end
+    with('CAST_HASBUFF', 'Haste|MA', GROUP, away()); eq(wait(1, 7), 300, '|MA outside the group: already on, time left unknown')
+    with('CAST_HASBUFF', 'Focus', GROUP); eq(wait(1, 2), 600, 'a member has it, time left unknown')
+    with('CAST_HASBUFF', 'Focus'); eq(wait(1, 0), 600, 'without a group: I have it already')
+    for _, name in ipairs({ 'Pact', 'Drum' }) do
+        local function both() me.pet = 7; drum()(); spells.Pact.dur, spells.Drumbeat = 120, { dur = 120 } end
+        with('CAST_HASBUFF', name, nil, both); eq(wait(1, 0), 120, name .. ': has it already, waits')
+        with('CAST_FIZZLE', name, nil, both); eq(wait(1, 0), -1000, name .. ': failed, tried again next pass')
+    end
+    -- A buff on me is passed on to the others at once, one on a member isn't
+    for e, want in pairs({ Unity = 1, Focus = 1, ['Focus|MA'] = 0 }) do
+        buffs(e, ALL, function() s.timers.writeBuffs = now + 30 end)
+        eq(told, want, e .. ': the others are told'); eq(s.timers.writeBuffs, want == 1 and 0 or now + 30, e .. ': without waiting')
+    end
+    buffs('Focus'); eq(told, 1, 'without a group: the others are told')
+
+    -- ── Skipping one entry or stopping the pass (#528) ───────────────────────
+    for label, c in pairs({
+        ['|0']               = { 'Shield|0' },
+        ['alias']            = { 'Shield|alias|x' },
+        ['a false condition'] = { 'Shield|cond9' },
+        ['no value']         = { '${None}|Me', function() MockMQ.set('parse:${None}', 'NULL') end },
+        ['too little mana']  = { 'Shield', function() spells.Shield.mana = 9000 end },
+        ['already on']       = { 'Shield', function() on.Shield = true end },
+        ['group buff on']    = { 'Unity', function() songs.Unity = true end },
+        ['Dual Mana on']     = { 'Band|Dual|Speed|Mana|80', function() on.Speed = true end },
+        ['single buff on']   = { 'Focus', function() on.Focus = true end },
+        ['|MA not here']     = { 'Haste|MA' },
+        ['no pet']           = { 'Pact' },
+        ['wrong |begfor']    = { 'Bread|begfor|5|alias|NONSENSE' },
+    }) do
+        eq(buffs({ c[1], 'Regen' }, nil, c[2]), 'Regen@1', label .. ': the next entry still goes out')
+    end
+    -- After every kind of entry the list goes on, both when it is cast and when it is waiting
+    local function mark() spells.Mark = { tt = 'Self' }; me.pctMana, me.pctEnd, me.pet = 50, 10, 7; drum()() end
+    for e, members in pairs({
+        ['Shield'] = false, ['Shield|Me'] = false, ['Unity'] = GROUP, ['Focus'] = GROUP, ['Regen|Mana|80'] = false,
+        ['Regen|End|20'] = false, ['Regen|Managroup|50'] = GROUP, ['Regen|Endgroup|50'] = GROUP, ['Speed|Remove'] = false,
+        ['Aura|Aura'] = false, ['Shield|Once'] = false, ['Unity|mgb'] = GROUP, ['command:/dance'] = false, ['Horse|Mount'] = false,
+        ['Bread|begfor|5|alias|BEGFORITEMS'] = false, ['Pact'] = false, ['Drum'] = false, ['NULL'] = false,
+    }) do
+        yes(buffs({ e, 'Mark' }, members or nil, mark):find('Mark@1$'), e .. ': then the next entry')
+        on.Mark = nil; yes(pass():find('Mark@1$'), e .. ': and the next entry while this one is on')
+        setup({ e, 'Mark' }, members or nil, function() mark(); s.buffs.slotTimers[1] = { [0] = now + 99, now + 99, now + 99, [7] = now + 99 } end)
+        yes(pass():find('Mark@1$'), e .. ': and while this one waits')
+    end
+    eq(buffs({ 'Haste|MA', 'Mark' }, GROUP, function() away()(); mark() end), 'Haste@200 Mark@1', '|MA outside the group: then the next entry')
+    on.Mark = nil; eq(pass(), 'Mark@1', '|MA outside the group: and while it waits')
+    eq(buffs({ 'Focus', 'Mark' }, ALL, function() mark(); s.buffs.slotTimers[1] = { [0] = 0, 0, now + 99, 0 } end), 'Focus@103 Focus@101 Focus@1 Mark@1',
+        'one member waits: the others are buffed')
+    eq(buffs({ 'Focus', 'Mark' }, ALL, function() mark(); group[2].id = nil end), 'Focus@103 Focus@101 Focus@1 Mark@1', 'a member in another zone: the others are buffed')
+
+    for label, happen in pairs({
+        ['invisible']  = function() me.invis = true end,
+        ['paused']     = function() s.session.paused = true end,
+        ['dead']       = function() s.session.iAmDead = true end,
+        ['in a fight'] = function() s.combat.combatStart = true end,
+        ['a mob']      = function() s.combat.aggroTargetID, me.mobDist = '50', 300 end,
+        ['a new pass asked for later'] = function() s.timers.readBuffs = now + 5 end,
+    }) do
+        eq(buffs({ 'Shield', 'Regen' }, nil, function() s.onCast = happen end), 'Shield@1', label .. ' during the pass: it stops')
+        no(s.timers.readBuffs == now + 15, label .. ': without starting the wait for the next one')
+    end
+    eq(buffs({ 'Focus', 'Regen' }, GROUP, function() s.onCast = function() me.invis = true end end), 'Focus@102', 'invisible between members: it stops')
+    buffs('Bread|begfor|5|alias|NONSENSE'); eq(entry(), 'NULL', '|begfor: an unknown request is turned off')
+    eq(buffs('Bread|begfor|5|alias|BEGFORITEMS', nil, function() items.Bread = { count = 5 } end), '', '|begfor: enough of them')
+
+    -- A target called with /switchnow is checked before buffing (mac:4212)
+    local realCombat, checked = package.loaded['modules.combat'], nil
+    package.loaded['modules.combat'] = { combatTargetCheck = function(n) checked = n; s.combat.aggroTargetID, me.mobDist = '50', 100 end }
+    eq(buffs('Shield', nil, function() s.combat.calledTargetID = 50 end), '', 'a called target: it is fought, not buffed for')
+    eq(checked, 0, 'a called target: checked')
+    checked = nil; buffs('Shield', nil, function() s.combat.calledTargetID, s.combat.aggroTargetID, me.mobDist = 50, '50', 300 end)
+    eq(checked, nil, 'a called target: not when a mob is on us already')
+    package.loaded['modules.combat'] = realCombat
+
+    -- My target comes back after an entry that changed it
+    local target
+    local function targets(new) return function()
+        target = 30; MockMQ.set('TLO.Target.ID', function() return target end)
+        s.onCast = function() target = new end
+    end end
+    buffs('Focus', nil, targets(1)); yes(called('/squelch /target id 30'), 'my target is put back')
+    buffs('Focus', nil, targets(30)); no(called('/squelch /target id 30'), 'my target is left alone when it did not change')
+
+    -- ── Waiting for a gem ────────────────────────────────────────────────────
+    local function recovering(seconds, change) return function()
+        me.gem, me.readyAt = 1, now + seconds
+        if change then change() end
+    end end
+    eq(buffs('Focus', { { 'WAR' } }, recovering(3)), 'Focus@101 Focus@1', 'a gem that is almost ready: waits for it')
+    eq(now, 1003, 'a gem that is almost ready: no longer than needed')
+    buffs('Focus|Dual|Speed|Me', nil, recovering(60)); eq(now, 1006, 'a gem that does not get ready: 6 seconds at most')
+    local function ambush() MockMQ.delay = function(ms) now = now + ms / 1000; s.combat.aggroTargetID = '50' end end
+    local clockDelay = MockMQ.delay
+    eq(buffs('Focus', GROUP, recovering(5, function() me.mobDist = 100; ambush() end)), '', 'a mob comes while waiting for a gem: stop')
+    eq(now, 1000.25, 'a mob comes while waiting for a gem: at once')
+    eq(buffs('Focus', { { 'WAR' } }, recovering(1, function() me.mobDist = 300; ambush() end)), 'Focus@101 Focus@1', 'a mob far away: goes on')
+    MockMQ.delay = clockDelay
+    eq(buffs('Unity', GROUP, function() on.Unity, me.readyAt = true, now + 1 end), '', 'a group buff that is on')
+    eq(pass(true), 'Unity@1', 'forced: recast'); eq(now, 1006, 'forced: then waits for the cooldown')
+
+    -- ── Group members' pets, BuffsOn 2 (mac:4579) ────────────────────────────
+    local asked
+    local function pets(change) return function()
+        asked = {}
+        s.buffs.buffGroupPets = true
+        group[1].pet, group[2].pet = 301, 302
+        Buffs._groupPetTarget = function(name, id, buff) asked[#asked + 1] = name .. ' ' .. id .. ' ' .. buff; return 300 + id - 100 end
+        if change then change() end
+    end end
+    local MAGS = { { 'MAG' }, { 'WAR' }, { 'NEC' } }
+    eq(buffs('Focus', MAGS, pets()), 'Focus@103 Focus@102 Focus@101 Focus@301 Focus@1', "a member's pet right after its owner, not a warrior's")
+    eq(table.concat(asked, ','), 'Member1 101 Focus', 'only asked for a pet that is out')
+    buffs('Focus|Dual|Speed', MAGS, pets()); eq(asked[1], 'Member1 101 Speed', 'Dual: asked about the buff it gives')
+    eq(buffs('Focus', MAGS, pets(function() s.buffs.buffGroupPets = false end)), 'Focus@103 Focus@102 Focus@101 Focus@1', 'BuffsOn 1: no pets')
+    eq(buffs('Focus', MAGS, pets(function() Buffs._groupPetTarget = function() end end)), 'Focus@103 Focus@102 Focus@101 Focus@1', 'a pet that has it')
+    eq(buffs('Focus', { { 'MAG' }, { 'WAR' } }, pets(function() s.onCast = function(_, id) result = id == 101 and 'CAST_HASBUFF' or nil end end)),
+        'Focus@102 Focus@101 Focus@301 Focus@1', 'the pet gets it when its owner has it already')
+    buffs('Focus', { { 'MAG' }, { 'WAR' } }, pets(function() s.onCast = function(_, id) result = id == 301 and 'CAST_COMPONENTS' or nil end end))
+    eq(entry(), 'NULL', 'no components left for a pet: turned off')
+    buffs('Focus', { { 'MAG' }, { 'WAR' } }, pets(function() me.gem = 1; s.onCast = function(_, id) if id == 101 then me.readyAt = now + 2 end end end))
+    eq(now, 1002, 'waits for the gem before the pet')
+    buffs('Focus|Dual|Speed', { { 'MAG' }, { 'WAR' } }, pets(function() me.gem = 1; s.onCast = function(_, id) me.readyAt = id == 101 and now + 60 or 0 end end))
+    eq(now, 1006, 'but 6 seconds at most')
+    Buffs._groupPetTarget = realPetTarget
+
+    -- ── Summoning ────────────────────────────────────────────────────────────
+    local function bread(change) return function() items.Bread = { count = 0 }; change() end end
+    eq(buffs('Oven|Summon|Bread|2', nil, bread(function() items.Oven = { timer = 5 } end)), '', '|Summon from an item that is not ready')
+    eq(buffs('Food|Summon|Bread|2', nil, bread(function() me.invis = nil; result = 'CAST_FIZZLE' end)), 'Food@1', '|Summon: a failed cast ends it for now')
+    eq(entry(), 'Food|Summon|Bread|2', '|Summon: and is tried again next pass')
+    local n = 0
+    eq(buffs('Food|Summon|Bread|3', nil, bread(function() n = 0; s.onCast = function() n = n + 1; if n == 1 then me.cursor = 9; items.Bread.count = 1 end end end)),
+        'Food@1 Food@1', '|Summon: nothing came the second time')
+    eq(entry(), 'NULL', '|Summon: turned off')
+    eq(buffs('Food|Summon|Bread|9', nil, bread(function() s.onCast = function() me.cursor = 9 end end)), string.rep('Food@1 ', 5) .. 'Food@1',
+        '|Summon: another item than the entry says, 6 at most')
+
+    -- Ranks without a Redguides login, and with one (mac:4273)
+    for _, gold in ipairs({ false, true }) do
+        for e, want in pairs({ ['Shield'] = 'Shield Rk. II@1', ['Band|Dual|Shield|Me'] = 'Band@1' }) do
+            local function ranked() s.misc.redguides = gold; spells['Shield Rk. II'] = { tt = 'Self' } end
+            eq(buffs(e, nil, ranked), want, e .. ': cast')
+            eq(buffs(e, nil, function() ranked(); on[gold and 'Shield Rk. II' or 'Shield'] = true end), '', e .. ': the rank in the buff name')
+        end
+    end
 
     -- ── Putting the spare gem back ───────────────────────────────────────────
     local function gem() s.cast.miscGemRemem, s.cast.miscGem, s.cast.reMemMiscSpell = 1, 8, 'Slow' end
