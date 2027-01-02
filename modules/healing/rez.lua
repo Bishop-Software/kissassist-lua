@@ -84,9 +84,7 @@ end
 -- autoRezOn: 0=off 1=normal 2=OOC-only (mac:6836, 6840).
 function Rez.rezCheck()
     if _state.heal.autoRezOn == 0 then return end
-    ---@diagnostic disable-next-line: undefined-field
-    local isInst = mq.TLO.Zone.IsInstance and mq.TLO.Zone.IsInstance() or false
-    if _state.misc.dmz and not isInst then return end
+    if _state.misc.dmz and not mq.TLO.Me.InInstance() then return end
     if mq.TLO.Me.Hovering() then return end
     if mq.TLO.Me.Invis() and _state.combat.aggroTargetID == '' then return end
     -- autoRezOn==2: rez only OOC; abort if in combat (mac:6840)

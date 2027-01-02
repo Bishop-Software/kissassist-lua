@@ -43,6 +43,23 @@ function M.run(TH, MockMQ)
     TH.assert_eq(addressed[1] and addressed[1].msg.server, 'alpha', 'send: carries our server')
     TH.assert_eq(addressed[1] and addressed[1].addr.server, 'alpha', 'send: addressed to our server')
 
+    -- My buffs and songs, with the time left
+    local function window(list)
+        return function(i)
+            local b = list[i] or {}
+            return { Name = function() return b[1] end, Duration = { TotalSeconds = function() return b[2] end } }
+        end
+    end
+    MockMQ.set('TLO.Me.MaxBuffSlots', 5)
+    MockMQ.set('TLO.Me.Buff', window({ { 'Haste', 600 }, [5] = { 'Aura:Permanent' } }))
+    MockMQ.set('TLO.Me.Song', window({ { 'Growth', 30 }, [30] = { 'Tempo', 12 } }))
+    Comms.broadcastBuffState()
+    local mine = sent[#sent].buffs
+    TH.assert_eq(mine.Haste, 600, 'buff state: a buff with its time')
+    TH.assert_eq(mine.Aura, 0, 'buff state: without ":Permanent"')
+    TH.assert_eq(mine.Growth, 30, 'buff state: a buff in the song window')
+    TH.assert_eq(mine.Tempo, 12, 'buff state: the last song slot')
+
     -- Receiving
     local function beg(server, from)
         begs = {}
