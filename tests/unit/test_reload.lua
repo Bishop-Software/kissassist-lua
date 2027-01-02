@@ -3,6 +3,7 @@
 -- reload config B, and State must match a fresh start on B, except what the player set up
 -- live. B changes every key of Config.defaultCfg(), so a setting added later that a reload
 -- would miss fails here. Then the live values, and an error half way.
+---@diagnostic disable: assign-type-mismatch, duplicate-set-field
 local M = {}
 
 -- Kept by a reload, so not compared (checked below instead)

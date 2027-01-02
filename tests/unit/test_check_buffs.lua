@@ -2,6 +2,7 @@
 -- Buffs.checkBuffs (mac:4170 CheckBuffs): when a pass runs, what each kind of [Buffs] entry
 -- casts and on whom, and how long it then waits, run against a group with its own clock (#488).
 -- Entry parsing, group pets, worn-off buffs and deaths have their own suites.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)
@@ -86,7 +87,7 @@ function M.run(TH, MockMQ)
         end)
         MockMQ.set('TLO.Me.CombatAbilityReady', function() return val(true) end)
         MockMQ.set('TLO.Me.ItemReady', function(q) return val(items[q:gsub('^=', '')] ~= nil) end)
-        MockMQ.set('TLO.Me.Pet.Buff', function(n) return { ID = val(me.petBuffs and me.petBuffs[n]) } end)
+        MockMQ.set('TLO.Me.Pet.Buff', function(n) return val(me.petBuffs and me.petBuffs[n]) end)  -- by name: the slot number
         MockMQ.set('TLO.Me.CombatState', function() return me.state or 'ACTIVE' end)
         MockMQ.set('TLO.Me.AltAbilityReady', function(n) return val(n == 'Tranquil Blessings' and not me.aaUsed) end)
         MockMQ.set('TLO.Me.AltAbility', function(n) return { ID = val(n == 'Tranquil Blessings' and not me.noAA and 5 or 0) } end)

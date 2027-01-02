@@ -4,7 +4,7 @@
 -- right type, and no two controls share an ID. Then every control is used once with the real
 -- Control and config behind it: nothing errors, each /kactl command it sends is accepted, and a
 -- setting still shows what was picked, also after the config is loaded again.
----@diagnostic disable: duplicate-set-field
+---@diagnostic disable: discard-returns, duplicate-set-field, inject-field, param-type-mismatch
 local M = {}
 
 -- Two rows in every list, and the settings that make more controls show

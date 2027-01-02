@@ -51,6 +51,7 @@ end
 function Status.powerLabel()
     local item = mq.TLO.Me.Inventory('powersource')
     if (item.MaxPower() or 0) <= 0 then return 'None', 0.6, 0.6, 0.6 end
+    ---@diagnostic disable-next-line: undefined-field
     local pct = math.floor(item.PctPower() or 0)
     -- PctPower rounds down, so 0 can still have some left
     local label = (pct == 0 and (item.Power() or 0) > 0) and '<1%' or pct .. '%'

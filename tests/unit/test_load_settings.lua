@@ -2,6 +2,7 @@
 -- Every module's loadSettings() (#470): run again with another config, it puts the new
 -- settings into State and leaves alone what init() sets once (snapshots, counters,
 -- one-time commands), so a config import won't need a restart.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 local INIT_ONLY = {  -- { module, State sub-table, field }
