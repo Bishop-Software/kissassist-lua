@@ -42,6 +42,10 @@ To release:
 
 For an urgent fix, do the same from a `hotfix/x.y.z` branch created from `main`.
 
+## Credits
+
+KissAssist was created by Maskoi and is maintained for RedGuides by Ctaylor22. The pet tank roles were developed by TreeHuginDruid. Charm and the move to MQ2Medley for bards drew on [KissAssist_charm](https://github.com/grimmier378/KissAssist_charm) by grimmier378. Thanks to everyone who has contributed to the mac over the years.
+
 ## License
 
 GNU General Public License v3 — see [LICENSE](LICENSE) for details.
