@@ -799,6 +799,12 @@ local unitTests = {
         clearModules = { 'modules.cast', 'modules.core.config' },
     },
     {
+        name         = 'test_files',
+        path         = 'tests.unit.test_files',
+        useMock      = true,
+        clearModules = { 'modules.core.files', 'modules.core.config' },
+    },
+    {
         name         = 'test_configio',
         path         = 'tests.unit.test_configio',
         useMock      = true,

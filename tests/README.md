@@ -154,6 +154,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_casting.lua` | #505: `Cast.castWhat` and what it calls: which kind of ability, readiness, target, invisible / sitting / moving, retries, cutting a cast short, pulls, AAs and items, memorizing into the misc gems and back, the buff stacking check, bards |
 | `unit/test_window.lua` | #488: the KissAssist window. Draws every tab with a strict stand-in ImGui, then uses every control once with the real Control and config: no errors, commands accepted, settings kept after the config is loaded again |
 | `unit/test_weave.lua` | `\|weave` DPS entries (#296) |
+| `unit/test_files.lua` | Listing files (`modules/core/files.lua`): asks Windows without a command prompt, `dir` only when that isn't available, the real call (on Windows), and finding the character's MQ2 INI (`Config.findMQCharIni`) |
 | `unit/test_configio.lua` | `/kactl import` (#198): sources, section choice, merge, the condition check, missing abilities, backup, waiting for the main loop's next pass, a fight or a changed setting in between, the old config back after an error, undo |
 | `unit/test_spell_ranks.lua` | Spells written without their rank are found in the spellbook: `Utils.bookSlot`, pet buffs, the mez debuff spell |
 | `unit/test_event_args.lua` | Chat events: "You have entered" lines that are not zoning are skipped, the take-hold check reads the line, a mob immune only to a mez's memory blur counts as mezzed, and no handler reads a capture its pattern does not have |
