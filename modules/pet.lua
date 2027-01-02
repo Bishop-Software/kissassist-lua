@@ -72,6 +72,181 @@ local function petStateCheck()
     end
 end
 
+local function petUp()
+    return (mq.TLO.Me.Pet.ID() or 0) > 0
+end
+
+-- PetFocus is "FocusPet|FocusSlot|FocusBuff" (mac:5220-5233). current is what the slot holds
+-- now; pet is '' when there's no slot, so nothing is swapped.
+local function readFocus(focus)
+    local parts = {}
+    for p in (focus .. '|'):gmatch('([^|]*)|') do parts[#parts + 1] = p end
+    local f = { pet = parts[1] or '', slot = parts[2] or '', buff = parts[3] or '', current = '' }
+    if f.slot == '' or f.slot == 'null' then
+        f.pet, f.slot = '', ''
+    elseif f.slot ~= 'buff' then
+        f.current = mq.TLO.Me.Inventory(f.slot).Name() or ''
+    end
+    return f
+end
+
+-- Before summoning: put the focus item on, or cast its buff (mac:5245-5258). Returns true when
+-- an item was swapped.
+local function equipFocus(f)
+    if f.pet == '' or (mq.TLO.FindItemCount('=' .. f.pet)() or 0) <= 0 then return false end
+    if f.slot ~= 'buff' then
+        if (mq.TLO.Cursor.ID() or 0) > 0 or f.pet == f.current then return false end
+        mq.cmd(string.format('/exchange "%s" %s', f.pet, f.slot))
+        mq.delay(1000)
+        return true
+    end
+    if f.buff ~= '' and f.buff ~= 'null'
+       and (mq.TLO.Me.Buff(f.buff).ID() or 0) <= 0
+       and (mq.TLO.Me.Song(f.buff).ID() or 0) <= 0 then
+        _cast.castWhat(f.pet, mq.TLO.Me.ID(), 'DoPetStuff')
+    end
+    return false
+end
+
+-- One try at the pet spell. Returns false when components are missing.
+local function castPetSpell(petSpell)
+    printf('\awARISE %s', petSpell)
+    if _cast.castWhat(petSpell, mq.TLO.Me.ID(), 'DoPetStuff') == 'CAST_COMPONENTS' then
+        printf('\awYou are missing components to make this pet.')
+        return false
+    end
+    mq.delay(1000, petUp)
+    return true
+end
+
+local function newPet(petSpell)
+    printf('\awMy pet is now: %s from %s', mq.TLO.Me.Pet.CleanName() or '', petSpell)
+    _state.pet.activeState = true
+end
+
+-- PetSuspend on: get the suspended pet back, or summon one to keep and one to use
+-- (mac:5274-5306). Returns false when components are missing.
+local function summonWithSuspend(petSpell, canCast, clicky)
+    local p = _state.pet
+    if p.totCount == 1 and not p.activeState and p.suspendState then
+        printf('\awI have a suspended pet, summoning it now!')
+        petStateCheck()
+    end
+    if p.totCount >= 2 or p.suspendState or p.activeState or not canCast then return true end
+    local deadline = mq.gettime() + 60000
+    while mq.gettime() < deadline do
+        if not castPetSpell(petSpell) then return false end
+        if petUp() then
+            newPet(petSpell)
+            _buffs.checkPetBuffs()
+            if p.toysOn then Pet.petToys(mq.TLO.Me.Pet.CleanName() or '') end
+            petStateCheck()
+            if p.totCount == 2 or not p.suspend then break end
+        elseif clicky then
+            break
+        end
+        -- No pet: summon again before using the suspend AA (mac:5293)
+    end
+    return true
+end
+
+-- PetSuspend off (mac:5307-5328). Returns false when components are missing.
+local function summonOne(petSpell, canCast, clicky, focus, focusSwitch)
+    if not canCast then return true end
+    local deadline = mq.gettime() + 60000
+    repeat
+        if not castPetSpell(petSpell) then return false end
+    until clicky or mq.gettime() >= deadline or petUp()
+    if petUp() then newPet(petSpell) end
+    -- Focus swap-back (mac:5324-5327)
+    if focusSwitch and (mq.TLO.Cursor.ID() or 0) <= 0 then
+        mq.cmd(string.format('/exchange "%s" %s', focus.current, focus.slot))
+        mq.delay(1000)
+    end
+    return true
+end
+
+-- No pet and enough mana for one (mac:5237-5328). Returns false when components are missing.
+local function summonPet(petSpell, canCast, clicky, focus)
+    local p = _state.pet
+    printf('\awI have no pet. %ss live longer when we have pets.', mq.TLO.Me.Class() or '')
+    p.activeState = false
+    p.toysGave    = ''
+    if p.focusOn == 2 then p.focusOn = 1 end
+    if p.holdOn  == 2 then p.holdOn  = 1 end
+
+    local focusSwitch = equipFocus(focus)
+    mq.doevents()
+    mq.delay(300)
+
+    if p.suspend then return summonWithSuspend(petSpell, canCast, clicky) end
+    return summonOne(petSpell, canCast, clicky, focus, focusSwitch)
+end
+
+local function setStance(stance)
+    if (mq.TLO.Pet.Stance() or ''):upper() ~= stance then mq.cmd('/pet ' .. stance:lower()) end
+end
+
+-- Stance for puller and pet tank roles, then hold and focus once per pet
+-- (mac:5334-5344, 5353-5373).
+local function setOrders()
+    local s = _state
+    if PULL_ROLES[s.session.role] then
+        local inCamp = not s.session.chaseAssist
+            and (mq.TLO.Me.Pet.Distance() or 0) <= (s.movement.campRadius or 100)
+        setStance(inCamp and 'GUARD' or 'FOLLOW')
+    end
+    if s.pet.holdOn == 1 then
+        mq.cmd(_utils.petHoldCommand())
+        s.pet.holdOn = 2
+    end
+    if s.pet.focusOn == 1 then
+        mq.cmd('/pet focus on')
+        s.pet.focusOn = 2
+    end
+end
+
+-- Taunt on for pet tank roles, off for the rest (mac:5374-5382)
+local function setTaunt()
+    if not petUp() or _state.pet.tauntOverride then return end
+    local want = PETTANK_ROLES[_state.session.role] or false
+    if (mq.TLO.Pet.Taunt() or false) ~= want then mq.cmd('/pet taunt ' .. (want and 'on' or 'off')) end
+end
+
+-- Once per pet, and again for the toys that are still to do (mac:5386-5389)
+local function giveToys()
+    if not petUp() or not _state.pet.toysOn then return end
+    local name = mq.TLO.Me.Pet.CleanName() or ''
+    if not _state.pet.toysGave:find(name, 1, true) or Toys.toysStillToDo() then Pet.petToys(name) end
+end
+
+-- pettank/hunterpettank: I'm away from camp but the pet is guarding it, so call it (mac:5391)
+local function callPetFromCamp()
+    local role = _state.session.role
+    if role ~= 'pettank' and role ~= 'hunterpettank' then return end
+    local mv = _state.movement
+    local function fromCamp(y, x) return math.sqrt((y - mv.campY)^2 + (x - mv.campX)^2) end
+    local campRad = mv.campRadius or 100
+    if fromCamp(mq.TLO.Me.Y(), mq.TLO.Me.X()) > campRad
+       and fromCamp(mq.TLO.Me.Pet.Y() or mv.campY, mq.TLO.Me.Pet.X() or mv.campX) <= campRad
+       and (mq.TLO.Pet.Stance() or ''):upper() == 'GUARD' then
+        mq.cmd('/pet follow')
+    end
+end
+
+-- MiscGemRemem: remem misc gem if pet is out and gem drifted (mac:5392-5396)
+local function rememMiscGem()
+    local cast, movement = _state.cast, _state.movement
+    local miscGem = cast.miscGem or 0
+    if not petUp() or miscGem <= 0 or (cast.miscGemRemem or 0) == 0 then return end
+    local gemName = mq.TLO.Me.Gem(miscGem).Name() or ''
+    if gemName == (cast.reMemMiscSpell or '') or not _cast.castMemSpell then return end
+    local prevDontMove = movement.dontMoveMe
+    movement.dontMoveMe = true
+    _cast.castMemSpell(cast.reMemMiscSpell, miscGem, false, 'DoPetStuff')
+    movement.dontMoveMe = prevDontMove
+end
+
 -- Summon, focus-swap, stance, hold/focus setup for the pet.
 -- Mirrors Sub DoPetStuff (kissassist.mac:5210-5398).
 function Pet.doPetStuff()
@@ -89,32 +264,14 @@ function Pet.doPetStuff()
 
     local petSpell = s.pet.spell
     if petSpell == '' then return end
-
-    -- Focus resolution: parse "FocusPet|FocusSlot|FocusBuff" (mac:5220-5233)
-    local focusPet, focusSlot, focusBuff = '', '', ''
-    if s.pet.focus ~= '' then
-        local parts = {}
-        for p in (s.pet.focus .. '|'):gmatch('([^|]*)|') do parts[#parts + 1] = p end
-        focusPet  = parts[1] or ''
-        focusSlot = parts[2] or ''
-        focusBuff = parts[3] or ''
-    end
-    local focusCurrent = ''
-    if focusSlot == '' or focusSlot == 'null' then
-        focusPet = ''; focusSlot = ''
-    elseif focusSlot ~= 'buff' then
-        focusCurrent = mq.TLO.Me.Inventory(focusSlot).Name() or ''
-    else
-        focusCurrent = focusBuff
-    end
-    local focusSwitch = false
+    local focus = readFocus(s.pet.focus)
 
     -- Familiar banish (mac:5235). Any class, as in the mac's DoPetStuff.
     if _utils.isFamiliarName(mq.TLO.Me.Pet.CleanName(), mq.TLO.Me.Name()) then
         mq.cmd('/pet get lost')
     end
 
-    local hasPet  = (mq.TLO.Me.Pet.ID() or 0) > 0
+    local hasPet  = petUp()
     local petMana = mq.TLO.Spell(petSpell).Mana() or 999999
     -- PetSpell can also be an item like the mage epic, or an AA (mac:5267): clicked once a
     -- pass, when it's ready
@@ -122,207 +279,15 @@ function Pet.doPetStuff()
     local clicky  = not inBook and ((mq.TLO.Me.ItemReady('=' .. petSpell)() or false)
                                     or (mq.TLO.Me.AltAbilityReady(petSpell)() or false))
     if clicky then petMana = 0 end
-    local myMana  = mq.TLO.Me.CurrentMana() or 0
 
-    -- Charm-pet guard: if the charm system's tracked pet IS our current pet,
-    -- treat as hasPet=true so we never enter the summon branch for a charm mob.
-    local charmPetId = (_state.charm and _state.charm.petId or 0)
-    if not hasPet and charmPetId > 0 and (mq.TLO.Me.Pet.ID() or 0) == charmPetId then
-        hasPet = true
-    end
-
-    -- -------------------------------------------------------------------------
-    -- No-pet path (mac:5237-5352)
-    -- -------------------------------------------------------------------------
-    if not hasPet and petMana <= myMana then
-        printf('\awI have no pet. %ss live longer when we have pets.', mq.TLO.Me.Class() or '')
-        s.pet.activeState = false
-        s.pet.toysGave    = ''
-        if s.pet.focusOn == 2 then s.pet.focusOn = 1 end
-        if s.pet.holdOn  == 2 then s.pet.holdOn  = 1 end
-
-        -- Focus item equip before summoning (mac:5245-5258)
-        if focusPet ~= '' and (mq.TLO.FindItemCount('=' .. focusPet)() or 0) > 0 then
-            if focusSlot ~= 'buff' then
-                if (mq.TLO.Cursor.ID() or 0) <= 0 and focusPet ~= focusCurrent then
-                    mq.cmd(string.format('/exchange "%s" %s', focusPet, focusSlot))
-                    focusSwitch = true
-                    mq.delay(1000)
-                end
-            else
-                if focusBuff ~= '' and focusBuff ~= 'null' then
-                    if (mq.TLO.Me.Buff(focusBuff).ID() or 0) <= 0
-                       and (mq.TLO.Me.Song(focusBuff).ID() or 0) <= 0 then
-                        _cast.castWhat(focusPet, mq.TLO.Me.ID(), 'DoPetStuff')
-                    end
-                end
-            end
-        end
-
-        mq.doevents()
-        mq.delay(300)
-
-        if s.pet.suspend then
-            -- Suspend path: unsuspend or summon (mac:5274-5306)
-            if s.pet.totCount == 1 and not s.pet.activeState and s.pet.suspendState then
-                printf('\awI have a suspended pet, summoning it now!')
-                petStateCheck()
-            end
-            if s.pet.totCount < 2 and not s.pet.suspendState and not s.pet.activeState
-               and (inBook or clicky) and petMana <= myMana then
-                local deadline = mq.gettime() + 60000
-                while mq.gettime() < deadline do
-                    printf('\awARISE %s', petSpell)
-                    local ret = _cast.castWhat(petSpell, mq.TLO.Me.ID(), 'DoPetStuff')
-                    if ret == 'CAST_COMPONENTS' then
-                        printf('\awYou are missing components to make this pet.')
-                        return
-                    end
-                    mq.delay(1000, function() return (mq.TLO.Me.Pet.ID() or 0) > 0 end)
-                    if (mq.TLO.Me.Pet.ID() or 0) > 0 then
-                        printf('\awMy pet is now: %s from %s', mq.TLO.Me.Pet.CleanName() or '', petSpell)
-                        s.pet.activeState = true
-                        _buffs.checkPetBuffs()
-                        if s.pet.toysOn then
-                            Pet.petToys(mq.TLO.Me.Pet.CleanName() or '')
-                        end
-                        petStateCheck()
-                        if s.pet.totCount == 2 or not s.pet.suspend then break end
-                    elseif clicky then
-                        break
-                    end
-                    -- No pet: summon again before using the suspend AA (mac:5293)
-                end
-            end
-        else
-            -- Normal summon (mac:5307-5328)
-            if (inBook or clicky) and petMana <= myMana then
-                local deadline = mq.gettime() + 60000
-                while mq.gettime() < deadline do
-                    printf('\awARISE %s', petSpell)
-                    local ret = _cast.castWhat(petSpell, mq.TLO.Me.ID(), 'DoPetStuff')
-                    if ret == 'CAST_COMPONENTS' then
-                        printf('\awYou are missing components to make this pet.')
-                        return
-                    end
-                    mq.delay(1000, function() return (mq.TLO.Me.Pet.ID() or 0) > 0 end)
-                    if clicky or mq.gettime() >= deadline or (mq.TLO.Me.Pet.ID() or 0) > 0 then break end
-                end
-                if (mq.TLO.Me.Pet.ID() or 0) > 0 then
-                    printf('\awMy pet is now: %s from %s', mq.TLO.Me.Pet.CleanName() or '', petSpell)
-                    s.pet.activeState = true
-                end
-                -- Focus swap-back (mac:5324-5327)
-                if focusSwitch and (mq.TLO.Cursor.ID() or 0) <= 0 then
-                    mq.cmd(string.format('/exchange "%s" %s', focusCurrent, focusSlot))
-                    mq.delay(1000)
-                end
-            end
-        end
-
-        -- Pet stance after summon: puller/pettank roles (mac:5334-5344)
-        local role = s.session.role
-        if PULL_ROLES[role] then
-            if not s.session.chaseAssist then
-                local petDist = mq.TLO.Me.Pet.Distance() or 0
-                local campRad = s.movement.campRadius or 100
-                if petDist <= campRad then
-                    if (mq.TLO.Pet.Stance() or ''):upper() ~= 'GUARD'  then mq.cmd('/pet guard') end
-                else
-                    if (mq.TLO.Pet.Stance() or ''):upper() ~= 'FOLLOW' then mq.cmd('/pet follow') end
-                end
-            else
-                if (mq.TLO.Pet.Stance() or ''):upper() ~= 'FOLLOW' then mq.cmd('/pet follow') end
-            end
-        end
-        if s.pet.holdOn == 1 then
-            mq.cmd(_utils.petHoldCommand())
-            s.pet.holdOn = 2
-        end
-        if s.pet.focusOn == 1 then
-            mq.cmd('/pet focus on')
-            s.pet.focusOn = 2
-        end
-
-    -- -------------------------------------------------------------------------
-    -- Has-pet path: maintain stance/hold/focus (mac:5353-5373)
-    -- -------------------------------------------------------------------------
-    elseif hasPet then
-        local role = s.session.role
-        if PULL_ROLES[role] then
-            if not s.session.chaseAssist then
-                local petDist = mq.TLO.Me.Pet.Distance() or 0
-                local campRad = s.movement.campRadius or 100
-                if petDist <= campRad then
-                    if (mq.TLO.Pet.Stance() or ''):upper() ~= 'GUARD'  then mq.cmd('/pet guard') end
-                else
-                    if (mq.TLO.Pet.Stance() or ''):upper() ~= 'FOLLOW' then mq.cmd('/pet follow') end
-                end
-            else
-                if (mq.TLO.Pet.Stance() or ''):upper() ~= 'FOLLOW' then mq.cmd('/pet follow') end
-            end
-        end
-        if s.pet.holdOn == 1 then
-            mq.cmd(_utils.petHoldCommand())
-            s.pet.holdOn = 2
-        end
-        if s.pet.focusOn == 1 then
-            mq.cmd('/pet focus on')
-            s.pet.focusOn = 2
-        end
-    end
-
-    -- Taunt management (mac:5374-5382)
-    if (mq.TLO.Me.Pet.ID() or 0) > 0 then
-        if not s.pet.tauntOverride then
-            if not (mq.TLO.Pet.Taunt() or false) then
-                if PETTANK_ROLES[s.session.role] then mq.cmd('/pet taunt on') end
-            else
-                if not PETTANK_ROLES[s.session.role] then mq.cmd('/pet taunt off') end
-            end
-        end
-    end
-
-    -- checkPetBuffs (mac:5383)
-    _buffs.checkPetBuffs()
-
-    -- PetToys: once per pet, and again for the toys that are still to do (mac:5386-5389)
-    if (mq.TLO.Me.Pet.ID() or 0) > 0 and s.pet.toysOn then
-        local curName = mq.TLO.Me.Pet.CleanName() or ''
-        if not s.pet.toysGave:find(curName, 1, true) or Toys.toysStillToDo() then
-            Pet.petToys(curName)
-        end
-    end
-
-    -- pettank/hunterpettank: if owner is away from camp but pet is guarding, follow owner (mac:5391)
-    local role = s.session.role
-    if role == 'pettank' or role == 'hunterpettank' then
-        local myDist = math.sqrt(
-            (mq.TLO.Me.Y() - s.movement.campY)^2 +
-            (mq.TLO.Me.X() - s.movement.campX)^2)
-        local petY   = mq.TLO.Me.Pet.Y() or s.movement.campY
-        local petX   = mq.TLO.Me.Pet.X() or s.movement.campX
-        local petDistFromCamp = math.sqrt(
-            (petY - s.movement.campY)^2 +
-            (petX - s.movement.campX)^2)
-        local campRad = s.movement.campRadius or 100
-        if myDist > campRad and petDistFromCamp <= campRad
-           and (mq.TLO.Pet.Stance() or ''):upper() == 'GUARD' then
-            mq.cmd('/pet follow')
-        end
-    end
-
-    -- MiscGemRemem: remem misc gem if pet is out and gem drifted (mac:5392-5396)
-    local miscGem = s.cast.miscGem or 0
-    if (mq.TLO.Me.Pet.ID() or 0) > 0 and miscGem > 0 and (s.cast.miscGemRemem or 0) ~= 0 then
-        local gemName = mq.TLO.Me.Gem(miscGem).Name() or ''
-        if gemName ~= (s.cast.reMemMiscSpell or '') and _cast.castMemSpell then
-            local prevDontMove = s.movement.dontMoveMe
-            s.movement.dontMoveMe = true
-            _cast.castMemSpell(s.cast.reMemMiscSpell, miscGem, false, 'DoPetStuff')
-            s.movement.dontMoveMe = prevDontMove
-        end
-    end
+    local summon = not hasPet and petMana <= (mq.TLO.Me.CurrentMana() or 0)
+    if summon and not summonPet(petSpell, inBook or clicky, clicky, focus) then return end
+    if hasPet or summon then setOrders() end
+    setTaunt()
+    _buffs.checkPetBuffs()  -- mac:5383
+    giveToys()
+    callPetFromCamp()
+    rememMiscGem()
 
     _utils.debug('pet', 'Pet.doPetStuff: done (pet=%d)', mq.TLO.Me.Pet.ID() or 0)
 end
