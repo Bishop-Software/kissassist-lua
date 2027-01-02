@@ -167,7 +167,7 @@ function Share.writeBuffs()
     local id   = tostring(mq.TLO.Me.ID() or 0)
     local zone = tostring(mq.TLO.Zone.ID() or 0)
 
-    -- Collect buff list: long-duration slots (51 on Live) + short-duration slots (29), strip ':Permanent' suffix (mac:17098-17105)
+    -- Collect buff list: long-duration slots (51 on Live) + short-duration slots (30), strip ':Permanent' suffix (mac:17098-17105)
     local bufflist  = ''
     local buffCount = 0
     local function collectWriteBuff(name)
@@ -181,12 +181,8 @@ function Share.writeBuffs()
     for i = 1, (mq.TLO.Me.MaxBuffSlots() or 51) do
         collectWriteBuff(mq.TLO.Me.Buff(i).Name() or '')
     end
-    ---@diagnostic disable-next-line: undefined-field
-    if mq.TLO.Me.ShortBuff then
-        for i = 1, 29 do
-            ---@diagnostic disable-next-line: undefined-field
-            collectWriteBuff(mq.TLO.Me.ShortBuff(i).Name() or '')
-        end
+    for i = 1, 30 do  -- the song window
+        collectWriteBuff(mq.TLO.Me.Song(i).Name() or '')
     end
 
     -- Collect blocked buff list (mac:17109-17115)

@@ -41,7 +41,7 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Me.Buff', function(n)
             return { ID = val(n == 'Revival Sickness' and w.sick and 9 or nil), Name = val(w.buffs[n]) }
         end)
-        MockMQ.set('TLO.Me.ShortBuff', function(n) return { Name = val(w.shorts[n]) } end)
+        MockMQ.set('TLO.Me.Song', function(n) return { Name = val(w.shorts[n]) } end)
         MockMQ.set('TLO.Me.BlockedBuff', function(n) return { Name = val(w.blocked[n]) } end)
         MockMQ.set('TLO.Me.PetBuff', function(n) return { Name = val(w.petBuffs[n]) } end)
         MockMQ.set('TLO.Me.BlockedPetBuff', function(n) return { Name = val(w.petBlocked[n]) } end)
