@@ -14,6 +14,7 @@ function M.run(TH, MockMQ)
 
     local ME, PET = 1, 7
     local s, me, pet, packs, cursor, trade, given, destroyed, casts, makes, results, book, rejects, target, now, ids
+    local moves = {}  -- who asked to walk back to camp
     local realCmd, realCmdf, realDelay, realTime = MockMQ.cmd, MockMQ.cmdf, MockMQ.delay, MockMQ.gettime
 
     local function val(v) return function() return v end end
@@ -148,7 +149,7 @@ function M.run(TH, MockMQ)
                 return r
             end,
             castMemSpell = function(name) casts[#casts + 1] = 'mem ' .. name end,
-        }, { checkPetBuffs = function() casts[#casts + 1] = 'petbuffs' end }, { doWeMove = function() end })
+        }, { checkPetBuffs = function() casts[#casts + 1] = 'petbuffs' end }, { doWeMove = function(_, from) moves[#moves + 1] = from end })
         if change then change() end
     end
     local function care(role, change)
@@ -323,6 +324,10 @@ function M.run(TH, MockMQ)
     eq(pass(60), 'Summoned: Muzzle, Summoned: Muzzle', "toys for someone else's pet: mine doesn't get them again")
     package.loaded['modules.core.cond'].eval = real
     care('assist', function() toys({ 'Sword|Summoned: Sword' })(); s.pet.toysOn = false end); eq(#given, 0, 'PetToysOn off')
+    moves = {}
+    got({ 'Sword|Summoned: Sword' }); eq(#moves, 0, 'ReturnToCamp off: no walk after the toys')
+    got({ 'Sword|Summoned: Sword' }, function() s.movement.returnToCamp = true end)
+    eq(moves[1], 'PetToys', 'ReturnToCamp on: back to camp after the toys')
 
     MockMQ.cmd, MockMQ.cmdf, MockMQ.delay, MockMQ.gettime = realCmd, realCmdf, realDelay, realTime
 end
