@@ -466,7 +466,7 @@ local State = {
     },
 
     debuff = {
-        on     = 0,   -- DebuffOn: 0=off 1=in-combat only 2=OOC also
+        on     = 0,   -- DebuffOn: 0=off 1=once engaged 2=also before engaging, waits for each debuff on adds
         size   = 0,   -- DebuffSize: total configured slots (from [Debuff] INI)
         count  = 0,   -- number of non-null slots after parsing
         slots  = {},  -- array of slot defs: { spell, condNo }

@@ -1,6 +1,7 @@
 -- tests/unit/test_saved_note.lua
 -- Combat tab, Melee panel, drawn with a stand-in ImGui: the note beside a setting that is
--- off now but saved as on, and Auto-Acquire Targets locked for a non-MA.
+-- off now but saved as on, and Auto-Acquire Targets locked for a non-MA. Debuff panel: the
+-- mode names don't promise debuffs out of combat.
 ---@diagnostic disable: duplicate-set-field
 local M = {}
 
@@ -23,18 +24,23 @@ function M.run(TH, MockMQ)
     -- The panel itself
     local CombatUI = require('modules.ui.combat')
     local click, toggle, disabled, notes
+    local ENUMS, realEnums = { 'ImGuiTableFlags', 'ImGuiTableColumnFlags' }, {}
+    for _, name in ipairs(ENUMS) do realEnums[name] = rawget(_G, name) end
+    local realBit32 = rawget(_G, 'bit32')
+    local combos, tips, hovered = {}, {}, false
     local fake = setmetatable({
         InvisibleButton = function(id) toggle = id:match('^##tog_(.*)$') end,
         IsItemClicked = function() return toggle == click and not disabled end,
         GetCursorScreenPos = function() return 0, 0 end,
         GetWindowDrawList = function() return { AddRectFilled = function() end, AddCircleFilled = function() end } end,
-        Combo = function(_, idx) return idx, false end,
+        Combo = function(label, idx, items) combos[label] = items return idx, false end,
+        SetTooltip = function(t) tips[#tips + 1] = t end,
         InputInt = function(_, v) return v, false end,
         InputText = function(_, v) return v, false end,
         BeginDisabled = function() disabled = true end,
         EndDisabled = function() disabled = false end,
         TextDisabled = function(t) notes[t] = true end,
-        IsItemHovered = function() return false end,
+        IsItemHovered = function() return hovered end,
     }, { __index = function() return function() end end })
 
     local Config, sets = Helpers.Config, {}
@@ -67,11 +73,21 @@ function M.run(TH, MockMQ)
         TH.assert_nil(notes[NOW] or notes[MANUAL], 'panel: melee on, no note')
         TH.assert_nil(notes['(main assist only)'], 'panel: no main-assist note for the MA')
         eq(sets[1], 'TargetSwitchingOn=true', 'panel: the MA can turn Auto-Acquire on')
+
+        hovered = true
+        for _, name in ipairs(ENUMS) do rawset(_G, name, setmetatable({}, { __index = function() return 0 end })) end
+        rawset(_G, 'bit32', rawget(_G, 'bit32') or require('bit'))
+        CombatUI.drawDebuffs()
+        local modes = combos['Debuff##debuffon']
+        eq(table.concat(modes, ', '), 'Off, Once I engage, Also before I engage', 'debuff: mode names')
+        yes((tips[1] or ''):find('only cast during a fight', 1, true), 'debuff: the tooltip says only in a fight')
     end)
     state.session.role, state.session.iAmMA, state.combat.meleeOn = was.role, was.ma, was.melee
     Config.get, Control.set = realGet, realControlSet
     rawset(_G, 'ImGui', realImGui)
     rawset(_G, 'ImVec2', realVec)
+    for _, name in ipairs(ENUMS) do rawset(_G, name, realEnums[name]) end
+    rawset(_G, 'bit32', realBit32)
     if not ok then error(err, 0) end
 end
 
