@@ -151,18 +151,13 @@ local function summonWithSuspend(petSpell, canCast, clicky)
 end
 
 -- PetSuspend off (mac:5307-5328). Returns false when components are missing.
-local function summonOne(petSpell, canCast, clicky, focus, focusSwitch)
+local function summonOne(petSpell, canCast, clicky)
     if not canCast then return true end
     local deadline = mq.gettime() + 60000
     repeat
         if not castPetSpell(petSpell) then return false end
     until clicky or mq.gettime() >= deadline or petUp()
     if petUp() then newPet(petSpell) end
-    -- Focus swap-back (mac:5324-5327)
-    if focusSwitch and (mq.TLO.Cursor.ID() or 0) <= 0 then
-        mq.cmd(string.format('/exchange "%s" %s', focus.current, focus.slot))
-        mq.delay(1000)
-    end
     return true
 end
 
@@ -179,8 +174,14 @@ local function summonPet(petSpell, canCast, clicky, focus)
     mq.doevents()
     mq.delay(300)
 
-    if p.suspend then return summonWithSuspend(petSpell, canCast, clicky) end
-    return summonOne(petSpell, canCast, clicky, focus, focusSwitch)
+    local summon = p.suspend and summonWithSuspend or summonOne
+    local ok     = summon(petSpell, canCast, clicky)
+    -- Focus swap-back (mac:5324-5327). The mac only does it with PetSuspend off.
+    if focusSwitch and (mq.TLO.Cursor.ID() or 0) <= 0 then
+        mq.cmd(string.format('/exchange "%s" %s', focus.current, focus.slot))
+        mq.delay(1000)
+    end
+    return ok
 end
 
 local function setStance(stance)
