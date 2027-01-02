@@ -314,9 +314,15 @@ end
 function CombatUI.drawDebuffs()
     local s = _state
 
-    local DEBUFF_ON_LABELS = { 'Off', 'In Combat', 'OOC Also' }
+    local DEBUFF_ON_LABELS = { 'Off', 'Once I engage', 'Also before I engage' }
     local debuffOnIdx = (s.debuff.on or 0) + 1
     local newDebuffOnIdx, debuffOnChanged = ImGui.Combo('Debuff##debuffon', debuffOnIdx, DEBUFF_ON_LABELS)
+    if ImGui.IsItemHovered() then
+        ImGui.SetTooltip('Debuffs are only cast during a fight.\n'
+            .. 'Once I engage: when the mob is in range and at or below Assist At.\n'
+            .. 'Also before I engage: from the start of the fight, and waits up to\n'
+            .. '  2 seconds for each debuff on adds (DebuffOn=2).')
+    end
     if debuffOnChanged then set('Debuff', 'DebuffOn', newDebuffOnIdx - 1) end
     Helpers.drawSavedNote(s, (s.debuff.on or 0) ~= 0, 'Debuff', 'DebuffOn')
 
