@@ -160,6 +160,172 @@ local function spellOrBuffDur(buffName)
     return dur
 end
 
+-- ─── Entries with a special tag (mac:4319-4403) ──────────────────────────────
+-- One function per tag. They get the entry as a table: its index i, its text, the spell
+-- to cast, the buff to look for, p2 (the tag) to p5, the spellbook's target type and the
+-- entry's timers.
+
+-- No components left: say so and take the entry off the list until a restart.
+local function turnOff(e)
+    mq.cmd(string.format('/echo You are missing components. Turning off %s.', e.spell))
+    _state.buffs.buffsArray[e.i].name = 'NULL'
+end
+
+local function onMe(buff)
+    return (mq.TLO.Me.Buff(buff).ID() or 0) ~= 0 or (mq.TLO.Me.Song(buff).ID() or 0) ~= 0
+end
+
+-- |Endgroup / |Managroup: regen on lowest-stat group member (mac:4319-4328)
+local function castRegenOther(e)
+    if (mq.TLO.Group.Members() or 0) == 0 then return end
+    local stat = (e.p2 == 'endgroup') and 'Endurance' or 'Mana'
+    if regenOther(e.spell, stat, tonumber(e.p3) or 0) then
+        e.timers[0] = os.clock() + (tonumber(mq.TLO.Spell(e.spell).Duration.TotalSeconds()) or 0)
+    end
+end
+
+-- |mana: cast mana-regen on self when thresholds met (mac:4329-4338)
+local function castMana(e)
+    local pctMana = tonumber(mq.TLO.Me.PctMana()) or 100
+    local pctHPs  = tonumber(mq.TLO.Me.PctHPs())  or 100
+    if pctMana > (tonumber(e.p3) or 0) or pctHPs < (tonumber(e.p4) or 0) then return end
+    if _cast.castWhat(e.spell, mq.TLO.Me.ID(), 'Mana') == 'CAST_COMPONENTS' then turnOff(e) end
+end
+
+-- |End: endurance disc/AA when below threshold (mac:4341-4342)
+local function castEndurance(e)
+    if (tonumber(mq.TLO.Me.PctEndurance()) or 100) > (tonumber(e.p3) or 0) then return end
+    if e.timers[0] > os.clock() then return end
+    if not (mq.TLO.Me.CombatAbilityReady(e.spell)() or mq.TLO.Me.AltAbilityReady(e.spell)()) then return end
+    local result = checkEndurance(e.spell)
+    if result == 'CAST_INTERRUPTED' or result == 'CAST_NO_RESULT' then
+        e.timers[0] = os.clock() + 10
+    end
+end
+
+-- |Remove: /removebuff if buff/song slot active (mac:4344-4348)
+local function removeBuff(e)
+    if not onMe(e.spell) then return end
+    mq.cmd(string.format('/echo Removing Buff: %s', e.spell))
+    mq.cmd(string.format('/removebuff "%s"', e.spell))
+end
+
+-- |me: self-only cast. Live Buff/Song check means clicking the buff off triggers
+-- an immediate recast — no long duration timer needed (unlike group member slots).
+-- e.timers[0] is only used for short fizzle/takehold backoffs.
+local function castOnMe(e)
+    if onMe(e.buff) or e.timers[0] > os.clock() then return end
+    local result = _cast.castWhat(e.spell, mq.TLO.Me.ID(), 'buffs-nomem')
+    if result == 'CAST_FIZZLE' or result == 'CAST_INTERRUPTED' then
+        e.timers[0] = os.clock() + 3  -- gem recovery ~2s; retry after brief backoff
+    elseif result == 'CAST_TAKEHOLD' then
+        e.timers[0] = os.clock() + 60  -- buff blocked; back off before retrying
+    elseif result == 'CAST_COMPONENTS' then
+        turnOff(e)
+    end
+    -- CAST_SUCCESS / CAST_HASBUFF / CAST_NO_RESULT: no timer; live check handles "already active"
+end
+
+-- |begfor: broadcast beg request if item/buff count below threshold (mac:4372-4393)
+local function begFor(e)
+    if e.timers[0] > os.clock() then return end
+    local count = tonumber(e.p3) or 0
+    if count <= 0 or e.p4 ~= 'alias' then return end
+    local need
+    if e.p5 == 'BEGFORITEMS' then
+        need = (mq.TLO.FindItemCount('=' .. e.spell)() or 0) < count
+    elseif e.p5 == 'BEGFORBUFFS' then
+        need = (mq.TLO.Me.Buff(e.spell).ID() or 0) == 0
+    else
+        mq.cmd(string.format('/echo Invalid Option %s for Alias. Turning Option off.', e.p5))
+        _state.buffs.buffsArray[e.i].name = 'NULL'
+    end
+    if need then
+        -- over actors, DanNet too for .mac boxes (#399; mac:4381, 4386 BroadCast)
+        if _comms then _comms.broadcast('BEG', { what = e.p5 }) end
+        e.timers[0] = os.clock() + 900
+    end
+end
+
+-- |Aura: cast aura if slot not already matching (mac:4353-4354)
+local function castAura(e)
+    checkAura(e.spell)
+end
+
+-- |Once: cast once; disable entry on success (mac:4356-4361)
+local function castOnce(e)
+    if buffOnce(e.spell) then
+        _state.buffs.buffsArray[e.i].name = e.spell .. '|0'
+        mq.cmd(string.format('/echo Buffing Once with %s.', e.spell))
+    end
+end
+
+-- |summon: cast summon spell until itemName count >= minCount (mac:4363-4369)
+local function castSummon(e)
+    local minCount = tonumber(e.p4) or 1
+    if e.p3 ~= '' and (mq.TLO.FindItemCount('=' .. e.p3)() or 0) < minCount
+       and summonStuff(e.spell, e.p3, minCount) == 'CAST_COMPONENTS' then
+        turnOff(e)
+    end
+end
+
+-- |mgb / |Dual|<buff>|mgb: only my own buff is checked (mac:4371)
+local function castMgb(e)
+    if onMe(e.buff ~= '' and e.buff or e.spell) then return end
+    if not massGroupBuff(e.spell, e.bookIs0 and Buffs._castTargetType(e.spell) or e.bookTT) then
+        _state.buffs.buffsArray[e.i].name = 'NULL'
+    end
+end
+
+-- |command:: resolve |pet/|me/|ma tag then execute command (mac:4395-4399, TargetTag mac:4710-4723)
+local function runCommand(e)
+    local targetID
+    if e.text:find('|pet', 1, true) then
+        targetID = mq.TLO.Me.Pet.ID() or 0
+    elseif e.text:find('|me', 1, true) then
+        targetID = mq.TLO.Me.ID() or 0
+    elseif e.text:find('|ma', 1, true) then
+        targetID = findMainAssist()
+    else
+        targetID = mq.TLO.Target.ID() or 0
+    end
+    _cast.castWhat(e.spell, targetID, 'Buffs')
+end
+
+-- Tags that don't look at the spell's mana cost, and the ones that are skipped without
+-- enough mana for it (mac:4350).
+local TAGS = {
+    endgroup = castRegenOther, managroup = castRegenOther, mana = castMana, ['end'] = castEndurance,
+    remove = removeBuff, me = castOnMe, begfor = begFor,
+    mount = function() end,  -- cast by castMount() before the list (mac:13880)
+}
+local MANA_TAGS = { aura = castAura, once = castOnce, summon = castSummon, mgb = castMgb, dualmgb = castMgb }
+
+-- Handle an entry with a special tag, or one I don't have the mana for. Returns false when
+-- it is a plain buff, to be cast by its target type.
+local function castTag(e)
+    -- |Dual|<buff>|Mana|<pct> and |Dual|<buff>|End|<pct> (#298, not in the mac):
+    -- skip while <buff> is on me, else behave as |Mana|<pct> / |End|<pct> on the cast
+    -- name. e.g. 'Unified Phoenix Feather|Dual|Grace of Unity|Mana|80'.
+    if e.p2 == 'dualmana' or e.p2 == 'dualend' then
+        local tag, thresh = Buffs._dualRegen(e.p2, e.p5, onMe(e.buff))
+        if not tag then return true end
+        -- Dual entries resolve the rank of p3, not the cast name; |End's ready
+        -- check needs the cast name's owned rank.
+        e.spell = _utils.resolveSpellRank(e.spell)
+        e.p2, e.p3, e.p4 = tag, thresh, ''
+    end
+
+    local cast = TAGS[e.p2]
+    if not cast then
+        if (tonumber(mq.TLO.Spell(e.spell).Mana()) or 0) > (mq.TLO.Me.CurrentMana() or 0) then return true end
+        cast = MANA_TAGS[e.p2] or (e.spell:find('command:', 1, true) and runCommand)
+    end
+    if not cast then return false end
+    cast(e)
+    return true
+end
+
 -- Mirrors Sub CheckBuffs (mac:4170-4660).
 -- Guards → PowerSource refuel → mount cast → per-entry loop.
 -- Step 6.3: entry parsing + group-v + self target-type dispatch.
@@ -312,168 +478,8 @@ function Check.checkBuffs(forceGroup)
         end
         local timers_i = _state.buffs.slotTimers[i]
 
-        -- |Dual|<buff>|Mana|<pct> and |Dual|<buff>|End|<pct> (#298, not in the mac):
-        -- skip while <buff> (buffToCheck) is on me, else behave as |Mana|<pct> / |End|<pct>
-        -- on the cast name. e.g. 'Unified Phoenix Feather|Dual|Grace of Unity|Mana|80'.
-        if p2 == 'dualmana' or p2 == 'dualend' then
-            local onMe = (mq.TLO.Me.Buff(buffToCheck).ID() or 0) ~= 0
-                      or (mq.TLO.Me.Song(buffToCheck).ID() or 0) ~= 0
-            local tag, thresh = Buffs._dualRegen(p2, p5, onMe)
-            if not tag then goto continue end
-            -- Dual entries resolve the rank of p3, not the cast name; |End's ready
-            -- check needs the cast name's owned rank.
-            spellToCast = _utils.resolveSpellRank(spellToCast)
-            p2, p3, p4 = tag, thresh, ''
-        end
-
-        -- Special action tag chain (mac:4319-4403).
-        -- Mirrors the mac's big if-elseif in CheckBuffs; each branch ends with goto continue
-        -- so special-tag entries never fall through to the group/self/single cast loops.
-        if p2 == 'endgroup' or p2 == 'managroup' then
-            -- |Endgroup / |Managroup: regen on lowest-stat group member (mac:4319-4328)
-            if (mq.TLO.Group.Members() or 0) > 0 then
-                local stat    = (p2 == 'endgroup') and 'Endurance' or 'Mana'
-                local didCast = regenOther(spellToCast, stat, tonumber(p3) or 0)
-                if didCast then
-                    local dur = tonumber(mq.TLO.Spell(spellToCast).Duration.TotalSeconds()) or 0
-                    timers_i[0] = os.clock() + dur
-                end
-            end
-            goto continue
-        elseif p2 == 'mana' then
-            -- |mana: cast mana-regen on self when thresholds met (mac:4329-4338)
-            local pctMana    = tonumber(mq.TLO.Me.PctMana()) or 100
-            local pctHPs     = tonumber(mq.TLO.Me.PctHPs())  or 100
-            local manaThresh = tonumber(p3) or 0
-            local hpThresh   = tonumber(p4) or 0
-            if not (pctMana > manaThresh or pctHPs < hpThresh) then
-                local result = _cast.castWhat(spellToCast, mq.TLO.Me.ID(), 'Mana')
-                if result == 'CAST_COMPONENTS' then
-                    mq.cmd(string.format('/echo You are missing components. Turning off %s.', spellToCast))
-                    _state.buffs.buffsArray[i].name = 'NULL'
-                end
-            end
-            goto continue
-        elseif p2 == 'end' then
-            -- |End: endurance disc/AA when below threshold (mac:4341-4342)
-            local pctEnd = tonumber(mq.TLO.Me.PctEndurance()) or 100
-            local thresh = tonumber(p3) or 0
-            if pctEnd <= thresh then
-                if timers_i[0] > os.clock() then goto continue end
-                local caReady = mq.TLO.Me.CombatAbilityReady(spellToCast)()
-                local aaReady = mq.TLO.Me.AltAbilityReady(spellToCast)()
-                if caReady or aaReady then
-                    local result = checkEndurance(spellToCast)
-                    if result == 'CAST_INTERRUPTED' or result == 'CAST_NO_RESULT' then
-                        timers_i[0] = os.clock() + 10
-                    end
-                end
-            end
-            goto continue
-        elseif p2 == 'remove' then
-            -- |Remove: /removebuff if buff/song slot active (mac:4344-4348)
-            local buffID = mq.TLO.Me.Buff(spellToCast).ID() or 0
-            local songID = mq.TLO.Me.Song(spellToCast).ID() or 0
-            if buffID ~= 0 or songID ~= 0 then
-                mq.cmd(string.format('/echo Removing Buff: %s', spellToCast))
-                mq.cmd(string.format('/removebuff "%s"', spellToCast))
-            end
-            goto continue
-        elseif p2 == 'mount' then
-            -- |mount: handled by the pre-loop castMount() block; skip here (mac:13880)
-            goto continue
-        elseif p2 == 'me' then
-            -- |me: self-only cast. Live Buff/Song check means clicking the buff off triggers
-            -- an immediate recast — no long duration timer needed (unlike group member slots).
-            -- timers_i[0] is only used for short fizzle/takehold backoffs.
-            if (mq.TLO.Me.Buff(buffToCheck).ID() or 0) ~= 0
-            or (mq.TLO.Me.Song(buffToCheck).ID() or 0) ~= 0 then goto continue end
-            if timers_i[0] > os.clock() then goto continue end
-            local result = _cast.castWhat(spellToCast, mq.TLO.Me.ID(), 'buffs-nomem')
-            if result == 'CAST_FIZZLE' or result == 'CAST_INTERRUPTED' then
-                timers_i[0] = os.clock() + 3  -- gem recovery ~2s; retry after brief backoff
-            elseif result == 'CAST_TAKEHOLD' then
-                timers_i[0] = os.clock() + 60  -- buff blocked; back off before retrying
-            elseif result == 'CAST_COMPONENTS' then
-                mq.cmd(string.format('/echo You are missing components. Turning off %s.', spellToCast))
-                _state.buffs.buffsArray[i].name = 'NULL'
-            end
-            -- CAST_SUCCESS / CAST_HASBUFF / CAST_NO_RESULT: no timer; live check handles "already active"
-            goto continue
-        elseif p2 ~= 'begfor'
-            and (tonumber(mq.TLO.Spell(spellToCast).Mana()) or 0) > 0
-            and (tonumber(mq.TLO.Spell(spellToCast).Mana()) or 0) > (mq.TLO.Me.CurrentMana() or 0) then
-            -- Global mana bail: inside elseif chain so it only fires for entries not caught
-            -- by the branches above (Endgroup, mana, End, Remove, Mount) (mac:4350).
-            goto continue
-        elseif p2 == 'aura' then
-            -- |Aura: cast aura if slot not already matching (mac:4353-4354)
-            checkAura(spellToCast)
-            goto continue
-        elseif p2 == 'once' then
-            -- |Once: cast once; disable entry on success (mac:4356-4361)
-            if buffOnce(spellToCast) then
-                _state.buffs.buffsArray[i].name = spellToCast .. '|0'
-                mq.cmd(string.format('/echo Buffing Once with %s.', spellToCast))
-            end
-            goto continue
-        elseif p2:lower() == 'summon' then
-            -- |summon: cast summon spell until itemName count >= minCount (mac:4363-4369)
-            local itemName = p3 or ''
-            local minCount = tonumber(p4) or 1
-            if itemName ~= '' and (mq.TLO.FindItemCount('=' .. itemName)() or 0) < minCount then
-                local result = summonStuff(spellToCast, itemName, minCount)
-                if result == 'CAST_COMPONENTS' then
-                    mq.cmd(string.format('/echo You are missing components. Turning off %s.', spellToCast))
-                    _state.buffs.buffsArray[i].name = 'NULL'
-                end
-            end
-            goto continue
-        elseif p2 == 'mgb' or p2 == 'dualmgb' then
-            -- |mgb / |Dual|<buff>|mgb: only my own buff is checked (mac:4371)
-            if buffToCheck == '' then buffToCheck = spellToCast end
-            if (mq.TLO.Me.Buff(buffToCheck).ID() or 0) == 0
-               and (mq.TLO.Me.Song(buffToCheck).ID() or 0) == 0
-               and not massGroupBuff(spellToCast, bookIs0 and Buffs._castTargetType(spellToCast) or bookSpellTT) then
-                _state.buffs.buffsArray[i].name = 'NULL'
-            end
-            goto continue
-        elseif p2 == 'begfor' then
-            -- |begfor: broadcast beg request if item/buff count below threshold (mac:4372-4393)
-            if (timers_i[0] or 0) <= os.clock() then
-                local count = tonumber(p3) or 0
-                if count > 0 and p4 == 'alias' then
-                    if p5 == 'BEGFORITEMS' then
-                        if (mq.TLO.FindItemCount('=' .. spellToCast)() or 0) < count then
-                            -- over actors, DanNet too for .mac boxes (#399; mac:4381 BroadCast)
-                            if _comms then _comms.broadcast('BEG', { what = p5 }) end
-                            timers_i[0] = os.clock() + 900
-                        end
-                    elseif p5 == 'BEGFORBUFFS' then
-                        if (mq.TLO.Me.Buff(spellToCast).ID() or 0) == 0 then
-                            if _comms then _comms.broadcast('BEG', { what = p5 }) end  -- mac:4386
-                            timers_i[0] = os.clock() + 900
-                        end
-                    else
-                        mq.cmd(string.format('/echo Invalid Option %s for Alias. Turning Option off.', p5))
-                        _state.buffs.buffsArray[i].name = 'NULL'
-                    end
-                end
-            end
-            goto continue
-        elseif spellToCast:find('command:', 1, true) then
-            -- |command:: resolve |pet/|me/|ma tag then execute command (mac:4395-4399, TargetTag mac:4710-4723)
-            local targetID
-            if entry:find('|pet', 1, true) then
-                targetID = mq.TLO.Me.Pet.ID() or 0
-            elseif entry:find('|me', 1, true) then
-                targetID = mq.TLO.Me.ID() or 0
-            elseif entry:find('|ma', 1, true) then
-                targetID = findMainAssist()
-            else
-                targetID = mq.TLO.Target.ID() or 0
-            end
-            _cast.castWhat(spellToCast, targetID, 'Buffs')
+        if castTag({ i = i, text = entry, spell = spellToCast, buff = buffToCheck, p2 = p2, p3 = p3, p4 = p4, p5 = p5,
+                     bookTT = bookSpellTT, bookIs0 = bookIs0, timers = timers_i }) then
             goto continue
         end
 
@@ -483,9 +489,9 @@ function Check.checkBuffs(forceGroup)
         if p2 == 'ma' or p2 == 'dualma' or p2 == '!ma' then maID, maInGroup = findMainAssist() end
         if (p2 == 'ma' or p2 == 'dualma') and maID ~= 0 and not maInGroup then
             local theirs = (_state.buffs.memberBuffsExpiry[maID] or 0) > os.clock() and _state.buffs.memberBuffs[maID] or {}
-            local onMe   = maID == mq.TLO.Me.ID() and ((mq.TLO.Me.Buff(buffToCheck).ID() or 0) ~= 0
+            local haveIt = maID == mq.TLO.Me.ID() and ((mq.TLO.Me.Buff(buffToCheck).ID() or 0) ~= 0
                                                        or (mq.TLO.Me.Song(buffToCheck).ID() or 0) ~= 0)
-            if (timers_i[MA_TIMER] or 0) > os.clock() or (theirs[buffToCheck] or 0) > os.clock() or onMe
+            if (timers_i[MA_TIMER] or 0) > os.clock() or (theirs[buffToCheck] or 0) > os.clock() or haveIt
                or (mq.TLO.Spawn(maID).Distance() or 999) > spellRange or isDead(maID) then
                 goto continue
             end
