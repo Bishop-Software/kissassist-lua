@@ -209,6 +209,11 @@ function M.run(TH, MockMQ)
     care('assist', function() suspend(0, false)(); me.noAA = true end); no(s.pet.suspend, 'PetSuspend: off without the AA')
     eq(care('assist', function() suspend(0, false)(); results = { 'CAST_COMPONENTS' } end), 'Summon Pet', 'PetSuspend: missing components')
     eq(care('assist', suspend(2, false)), 'petbuffs', 'PetSuspend: has both already')
+    -- The focus item comes off again in every case
+    care('assist', function() focus('Staff|mainhand')(); suspend(0, false)(); me.noAA = true end)
+    yes(called('/exchange "Staff" mainhand') and called('/exchange "Sword" mainhand'), 'PetFocus with PetSuspend: put on, and back after')
+    care('assist', function() focus('Staff|mainhand')(); results = { 'CAST_COMPONENTS' } end)
+    yes(called('/exchange "Sword" mainhand'), 'PetFocus: back after missing components')
     eq(care('assist', suspend(0, true)), 'petbuffs', 'PetSuspend: one is suspended, none summoned')
 
     -- ── Stance, hold, focus and taunt ────────────────────────────────────────
@@ -331,6 +336,22 @@ function M.run(TH, MockMQ)
     eq(pass(60), 'Summoned: Axe, Summoned: Sword', 'and then no more')
     setup('assist', toys({ 'Sword|Summoned: Sword|Summoned: Sword' }, function() results = { 'CAST_SUCCESS', 'CAST_INTERRUPTED' } end)); pass(0)
     eq(pass(60), 'Summoned: Sword, Summoned: Sword', 'the second of two failed: tried again'); eq(pass(60), 'Summoned: Sword, Summoned: Sword', 'and only that one')
+    -- A spell that made nothing: the rest of the list is still given, and it is tried again
+    local function nothing() end
+    setup('assist', toys({ 'Sword|Summoned: Sword', 'Weapons|Summoned: Axe' }, function() makes.Sword = nothing end))
+    eq(pass(0), 'Summoned: Axe', 'a spell that made nothing: the others are given')
+    makes.Sword = function() return item('Summoned: Sword') end
+    eq(pass(60), 'Summoned: Axe, Summoned: Sword', 'a spell that made nothing: tried again after a minute')
+    local function swords() local n = 0; for _, c in ipairs(casts) do if c == 'Sword' then n = n + 1 end end return n end
+    setup('assist', toys({ 'Sword|Summoned: Sword' }, function() makes.Sword = nothing end))
+    for _ = 1, 6 do pass(61) end; eq(swords(), 3, 'a spell that never makes anything: three times')
+    gone(); pass(61); eq(swords(), 4, 'and again for a new pet')
+    setup('assist', toys({ 'Sword|Summoned: Sword|Summoned: Sword' }, function()
+        local n, make = 0, makes.Sword; makes.Sword = function() n = n + 1; if n ~= 2 then return make() end end
+    end)); pass(0)
+    eq(pass(60), 'Summoned: Sword, Summoned: Sword', 'the second of two made nothing: tried again')
+    setup('assist', toys({ 'Sword|Summoned: Sword' }, function() makes.Sword = function() packs[1].items[2] = item('Summoned: Sword') end end))
+    eq(pass(0), 'Summoned: Sword', 'a toy that went straight into my bags: given')
     setup('assist', toys({ 'Weapons|Summoned: Axe', 'Sword|Summoned: Sword|cond9' })); pass(0)
     cursor, me.free = item('Bread', { norent = false }), 0
     eq(pass(60), 'Summoned: Axe', 'a condition that stays false'); yes(s.pet.toysOn, 'a condition that stays false: nothing is started')

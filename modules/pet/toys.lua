@@ -21,9 +21,10 @@ local _itemsGiven = 0   -- items currently pending in GiveWnd trade window
 local _toyItems   = {}  -- {name, slot, slot2} entries for return-on-reject tracking
 local _toysToDo    = {}  -- toys my pet didn't get (see toysStillToDo)
 local _toysRetryAt = 0
+local _madeNothing = {}  -- by spell: casts for this pet that made no toy
 
--- True when a toy my pet didn't get can be tried again: its cast failed, or its condition was
--- false and is true now. At most once a minute.
+-- True when a toy my pet didn't get can be tried again: its cast failed or made nothing,
+-- or its condition was false and is true now. At most once a minute.
 function Toys.toysStillToDo()
     if mq.gettime() < _toysRetryAt then return false end
     for _, condNo in ipairs(_toysToDo) do
@@ -360,15 +361,25 @@ local function giveWaiting(t)
     if mq.TLO.Window('GiveWnd').Open() then giveTo('giveitems', t.petID, true) end
 end
 
--- Cast a toy spell and wait for the toy on the cursor. Returns false when the cast failed; the
--- toy is then tried again later (toysStillToDo).
-local function summonToy(t, spell)
+-- Cast a toy spell and wait for the toy on the cursor; item in my bags will do too. Returns
+-- false when the cast failed or made nothing; the toy is then tried again later
+-- (toysStillToDo), but a spell that makes nothing only 3 times per pet.
+local function summonToy(t, spell, item)
     if castPetToys(spell) then
         t.toDo[#t.toDo + 1] = 0
         return false
     end
     mq.delay(15000, function() return (mq.TLO.Cursor.ID() or 0) > 0 end)
-    return true
+    if (mq.TLO.Cursor.ID() or 0) > 0
+       or (item ~= '' and (mq.TLO.FindItemCount('=' .. item)() or 0) > 0) then
+        return true
+    end
+    _utils.debug('pet', 'Pet.petToys: %s made nothing', spell)
+    if t.mine then
+        _madeNothing[spell] = (_madeNothing[spell] or 0) + 1
+        if _madeNothing[spell] < 3 then t.toDo[#t.toDo + 1] = 0 end
+    end
+    return false
 end
 
 -- Hand over the listed items one by one (mac:5743-5795). oneEach: each cast makes one item, so
@@ -395,7 +406,7 @@ local function giveListed(t, toy, oneEach)
         if item == '' or item == 'null' then return false end
         if oneEach then
             giveWaiting(t)
-            if not summonToy(t, toy.spell) then return false end
+            if not summonToy(t, toy.spell, item) then return false end
         end
     end
 end
@@ -416,8 +427,8 @@ local function giveBagContents(t, spell)
     if any and not t.given:find(spell, 1, true) then keepGiven(t, '|' .. spell .. ':AllContents') end
 end
 
--- One entry of the PetToys list (mac:5636-5823). Returns true to stop there: the spell was cast
--- but made nothing.
+-- One entry of the PetToys list (mac:5636-5823). The mac stops the whole list when a spell makes
+-- nothing; here the next entry follows.
 local function giveToy(t, entry)
     if entry == 'Null' or entry == '' then return end
 
@@ -433,8 +444,7 @@ local function giveToy(t, entry)
     if hasToy(t, toy.check) or autoEquips(t, toy.spell) then return end
 
     if _utils.bookSlot(toy.spell) ~= nil then
-        if not summonToy(t, toy.spell) then return end
-        if (mq.TLO.Cursor.ID() or 0) == 0 then return true end
+        if not summonToy(t, toy.spell, toy.item) then return end
     elseif toy.spell:lower() ~= 'inventory' or (mq.TLO.FindItemCount('=' .. toy.item)() or 0) == 0 then
         return
     end
@@ -485,13 +495,16 @@ function Toys.petToys(petName)
     if t.mine then
         _toysToDo    = t.toDo
         _toysRetryAt = mq.gettime() + 60000
-        if not s.pet.toysGave:find(petName, 1, true) then s.pet.toysGave = petName end
+        if not s.pet.toysGave:find(petName, 1, true) then
+            s.pet.toysGave = petName
+            _madeNothing   = {}
+        end
         t.given = s.pet.toysGave
     end
 
     local invWasOpen = mq.TLO.Window('InventoryWindow').Open() or false
     for _, entry in ipairs(s.pet.toysArray or {}) do
-        if giveToy(t, entry) then return t.gave end
+        giveToy(t, entry)
     end
 
     -- Finalise (mac:5824-5829)
