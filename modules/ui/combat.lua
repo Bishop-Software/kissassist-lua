@@ -131,7 +131,7 @@ function CombatUI.drawMelee()
         'In front of target',
         'Not in front of target',
         'Move back to range',
-        'Pin (no rotation)',
+        'Side of target',
         'Disabled (no stick)',
     }
     local stickCurrent = s.movement.dStickHow or 'auto'
