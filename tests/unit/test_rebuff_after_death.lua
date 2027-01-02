@@ -37,9 +37,10 @@ function M.run(TH, MockMQ)
 
     -- Catch the handlers Events registers.
     local mq = require('mq')
-    local realEvent, onDead = mq.event, nil
+    local realEvent, onDead, onRezzed = mq.event, nil, nil
     mq.event = function(_, pattern, cb)
         if pattern == 'You died.' then onDead = cb end
+        if pattern == 'You are being resurrected...' then onRezzed = cb end
     end
     Events.register(st, utils, {}, {}, Comms)
     mq.event = realEvent
@@ -69,6 +70,19 @@ function M.run(TH, MockMQ)
     TH.assert_eq(st.timers.readBuffs, 0, 'I died: next buff pass is not throttled')
     TH.assert_eq(sent[1] and sent[1].msgType, 'DIED', 'I died: the group is told')
     TH.assert_eq(sent[1] and sent[1].spawnID, 100, 'I died: with my spawn ID')
+
+    -- I buffed after reviving, then get rezzed: those buffs are gone too.
+    seed()
+    st.session.iAmDead = false
+    TH.assert_not_nil(onRezzed, 'Rezzed handler registered')
+    if onRezzed then onRezzed() end
+    TH.assert_false(st.session.iAmDead, 'I got rezzed: not dead')
+    TH.assert_eq(st.buffs.slotTimers[1][0], 0, 'I got rezzed: my timer cleared, entry 1')
+    TH.assert_eq(st.buffs.slotTimers[2][0], 0, 'I got rezzed: my timer cleared, entry 2')
+    TH.assert_eq(st.buffs.slotTimers[1][1], 9e9, 'I got rezzed: the others keep their timers')
+    TH.assert_eq(st.timers.readBuffs, 0, 'I got rezzed: next buff pass is not throttled')
+    TH.assert_eq(sent[1] and sent[1].msgType, 'DIED', 'I got rezzed: the group drops its timers for me')
+    TH.assert_eq(sent[1] and sent[1].spawnID, 100, 'I got rezzed: with my spawn ID')
 
     -- A group member dies.
     seed()

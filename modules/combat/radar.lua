@@ -160,8 +160,11 @@ end
 -- mode 'pull': no-op (returns without mutating state); pull searches are in pull/search.lua.
 -- Sets state.combat.mobCount; sets state.combat.aggroTargetID to closest living hater.
 local function mobRadar(mode, radius)
-    -- DMZ guard: no combat in non-instance DMZ zones
+    -- DMZ guard: no combat in non-instance DMZ zones. Forget the last fight: the mob
+    -- that killed me would otherwise keep me from buffing after a revive there.
     if _state.misc.dmz and not mq.TLO.Me.InInstance() then
+        _state.combat.mobCount      = 0
+        _state.combat.aggroTargetID = ''
         return
     end
 
