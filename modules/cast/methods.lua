@@ -452,6 +452,9 @@ local function castDisc(whatDisc, sentFrom)
     end
 
     local timeout = os.clock() + waitSec
+    -- Not in the mac: stop trying once the game says another disc is running.
+    Events.doCastEvents()
+    state.cast.discInUse = false
 
     while mq.TLO.Me.CombatAbilityReady(whatDisc)() and os.clock() < timeout do
         if (mq.TLO.Me.Casting.ID() or 0) ~= 0 then return 'CAST_NO_RESULT' end
@@ -485,7 +488,10 @@ local function castDisc(whatDisc, sentFrom)
         local t = os.clock() + 1.0
         while os.clock() < t and mq.TLO.Me.CombatAbilityReady(whatDisc)() do
             mq.delay(50)
+            Events.doCastEvents()
+            if state.cast.discInUse then break end
         end
+        if state.cast.discInUse then break end
     end
 
     -- Not in the mac: still ready after the retries means it never fired.

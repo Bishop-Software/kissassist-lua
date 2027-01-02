@@ -141,6 +141,7 @@ local State = {
 
     cast = {
         status           = 'IDLE',  -- IDLE/CASTING/SUCCESS/FIZZLE/INTERRUPT/RESIST/TIMEOUT
+        discInUse        = false,  -- the game refused a disc: another one is running
         castReturn       = 'CAST_CANCELLED',
         castResult       = '',
         castCheck        = '',

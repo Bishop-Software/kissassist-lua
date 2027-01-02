@@ -12,6 +12,7 @@ function M.run(TH, MockMQ)
     local Cast = require('modules.cast')
 
     local DISC = 'Reflexive Rebuttal Rk. II'
+    local recast = 0.2
     local firesOnDisc  -- true: /disc puts it on cooldown; false: it stays ready
     local function seed(fires)
         MockMQ.reset()
@@ -28,7 +29,7 @@ function M.run(TH, MockMQ)
                 TargetType     = function() return 'Single' end,
                 Duration       = { TotalSeconds = function() return 0 end },
                 DurationWindow = function() return false end,
-                RecastTime     = { TotalSeconds = function() return 0.2 end },
+                RecastTime     = { TotalSeconds = function() return recast end },
                 MyCastTime     = function() return 0 end,
             }
         end)
@@ -72,6 +73,43 @@ function M.run(TH, MockMQ)
     seed(false)
     TH.assert_eq(Cast.castDisc(DISC, 'Regenother'), 'CAST_NO_RESULT', 'non-bard: still ready -> CAST_NO_RESULT')
     TH.assert_true(MockMQ.cmdCalled('/disc 6'), 'non-bard: /disc was tried')
+
+    -- Another disc is running: the game says so, and the disc isn't tried again.
+    local Events = require('modules.control.events')
+    local mq = require('mq')
+    local realEvent, realDrain, realClock, onInUse = mq.event, Events.doCastEvents, os.clock, nil
+    mq.event = function(_, pattern, cb)
+        if pattern == 'You are already using a discipline!' then onInUse = cb end
+    end
+    Events.register(state, { debug = function() end }, {}, {}, nil)
+    mq.event = realEvent
+    TH.assert_not_nil(onInUse, 'in use: handler registered')
+    local now, refuse = 0, true
+    recast = 450
+    local function tries()
+        local n = 0
+        for _, c in ipairs(MockMQ.calls()) do if c:find('^/disc') then n = n + 1 end end
+        return n
+    end
+    local answered = 0
+    ---@diagnostic disable-next-line: duplicate-set-field
+    Events.doCastEvents = function()
+        if refuse and onInUse and tries() > answered then answered = tries(); onInUse() end
+    end
+    os.clock = function() now = now + 0.05; return now end  -- luacheck: ignore 122
+    seed(false)
+    state.cast.discInUse = true  -- left over from an earlier disc
+    TH.assert_eq(Cast.castDisc(DISC, 'dps'), 'CAST_NO_RESULT', 'in use: CAST_NO_RESULT')
+    TH.assert_eq(tries(), 1, 'in use: tried once')
+    TH.assert_true(now < 1, 'in use: no waiting for the retries')
+
+    -- An old refusal doesn't stop the next disc.
+    refuse = false
+    seed(true)
+    state.cast.discInUse = true
+    TH.assert_eq(Cast.castDisc(DISC, 'dps'), 'CAST_SUCCESS', 'after a refusal: the next disc fires')
+    os.clock = realClock  -- luacheck: ignore 122
+    Events.doCastEvents = realDrain
 
     TH.unload('modules.cast')
 end

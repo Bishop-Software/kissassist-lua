@@ -27,6 +27,11 @@ end
 local state, utils, charm, _comms
 
 -- CAST_BEGIN: optimistic — assume success until a failure event fires
+-- Me.ActiveDisc lags a disc that just started, so castDisc needs the game's answer.
+local function onDiscInUse()
+    state.cast.discInUse = true
+end
+
 local function onCastBegin(_, _)
     utils.debug('cast', 'CAST_BEGIN')
     state.cast.castReturn = 'CAST_SUCCESS'
@@ -613,6 +618,7 @@ end
 -- Lua's 60-upvalue-per-function limit. Each entry: { name, pattern, handler }.
 local EVENT_DEFS = {
     -- 2.1: Cast results
+    { 'CAST_DISCINUSE',    'You are already using a discipline!',                                             onDiscInUse   },
     { 'CAST_BEGIN',        'You begin casting #1#',                                                           onCastBegin   },
     { 'CAST_BEGIN',        'You begin singing #1#',                                                            onCastBegin   },
     { 'CAST_BEGIN',        'Your #1# begins to glow.',                                                        onCastBegin   },
