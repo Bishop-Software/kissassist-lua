@@ -1,6 +1,7 @@
 -- tests/unit/test_info.lua
 -- The lines /kactl check, /kactl info aggro and /kactl info zone print
 -- (modules/control/info.lua), and Config > Info showing the same ones (#378).
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

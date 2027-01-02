@@ -582,7 +582,8 @@ end
 
 -- Cast on my pet: AAs that target it, and mage spells that buff me through it (mac:4656)
 local function castOnPet(e)
-    if e.timers[0] > os.clock() or onMe(e.buff) or (mq.TLO.Me.Pet.Buff(e.buff).ID() or 0) ~= 0 then return SKIP end
+    -- Pet.Buff by name is the buff's slot number, not a spell: it has no .ID
+    if e.timers[0] > os.clock() or onMe(e.buff) or (mq.TLO.Me.Pet.Buff(e.buff)() or 0) ~= 0 then return SKIP end
     local result = _cast.castWhat(e.spell, mq.TLO.Me.Pet.ID(), 'Buffs')
     if result == 'CAST_SUCCESS' or result == 'CAST_HASBUFF' then
         e.timers[0] = os.clock() + spellOrBuffDur(e.buff)
@@ -801,7 +802,7 @@ function Check.checkBuffs(forceGroup)
 
     local savedTargetID = mq.TLO.Target.ID() or 0
     for i, slot in ipairs(_state.buffs.buffsArray) do  -- mac:4207
-        local result = SKIP
+        local result = SKIP ---@type string?
         if slot then result = checkEntry(i, slot, forceGroup or false) end
         if result == STOP then return end
         -- Only re-target when the target actually changed

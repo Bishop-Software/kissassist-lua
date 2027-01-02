@@ -2,6 +2,7 @@
 -- The pet module (#488): summoning and looking after the pet (Sub DoPetStuff, mac:5211), and
 -- handing it toys (PetToys, GiveTo, DestroyBag, mac:5587-6031), run against a small world
 -- with bags, a cursor and a trade window.
+---@diagnostic disable: duplicate-set-field, need-check-nil
 local M = {}
 
 function M.run(TH, MockMQ)

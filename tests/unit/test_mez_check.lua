@@ -2,6 +2,7 @@
 -- Which mob gets mezzed, and when (#505): Mez.check with its radar (Sub DoMezStuff and
 -- MezRadar, mac:7191-7437), the AE mez (mac:7441), Mez.aeCheck and Mez.breakMez, run against
 -- a small world of mobs with a clock.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

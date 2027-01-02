@@ -1,6 +1,7 @@
 -- tests/unit/test_healing_cures.lua
 -- Sub CheckCures (mac:12596-12785) and WriteDebuffs (mac:12569): who gets cured, with
 -- which spell, and when nothing is cast (#488).
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 function M.run(TH, MockMQ)

@@ -1,6 +1,7 @@
 -- tests/unit/test_comms_server.lua
 -- Actor broadcasts reach characters on other servers too (#458): every message
 -- carries the sender's server, and one from another server is ignored.
+---@diagnostic disable: need-check-nil
 local M = {}
 
 function M.run(TH, MockMQ)

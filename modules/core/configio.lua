@@ -279,7 +279,7 @@ local function prepare(job)
     end
     local plan, why = ConfigIO.plan(job.source, job.sections)
     why = why or conflicting(plan, job.force)
-    if why then return nil, why end
+    if why or not plan then return nil, why end
     _config.save()  -- the backup has what this session changed
     local ok, err = ConfigIO.copyFile(_config.path(), backupPath())
     if not ok then return nil, 'no backup, nothing imported: ' .. tostring(err) end
@@ -319,7 +319,7 @@ function ConfigIO.runPending()
     _config.scanIni('all')
     if job.undo then
         printf('\agImport: \awthe config from before the import is back')
-    else
+    elseif plan then
         printf('\agImport: \awimported from %s (/kactl import undo puts the old config back)', job.source.name)
         for _, s in ipairs(plan.sections) do
             if s == 'StartupCommands' then printf('\awStartupCommands run at the next start.') end
