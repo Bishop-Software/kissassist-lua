@@ -190,7 +190,8 @@ function M.run(TH, MockMQ)
         eq(pass(), '', 'Shield' .. tag .. ': blocked: wait'); now = now + 61
         eq(pass(), 'Shield@1', 'Shield' .. tag .. ': a minute')
     end
-    eq(buffs('Shield', nil, function() spells.Shield.lands = false end), '', "a self buff that won't stack")
+    eq(buffs('Shield', nil, function() spells.Shield.lands = 0 end), '', "a self buff that won't stack")
+    eq(buffs('Shield', nil, function() spells.Shield.lands = 3 end), 'Shield@1', 'a self buff that lands in slot 3')
     eq(buffs('Focus|Me', GROUP), 'Focus@1', '|Me: only me')
     eq(buffs('Shield', nil, function() spells['Shield Rk. II'] = { tt = 'Self' } end), 'Shield Rk. II@1', 'the rank I own')
     eq(buffs('${Worn}|Me', nil, function() MockMQ.set('parse:${Worn}', 'Charm') end), 'Charm@1', 'a MacroQuest variable')
@@ -398,7 +399,12 @@ function M.run(TH, MockMQ)
     end
     with('CAST_HASBUFF', 'Haste|MA', GROUP, away()); eq(wait(1, 7), 300, '|MA outside the group: already on, time left unknown')
     with('CAST_HASBUFF', 'Focus', GROUP); eq(wait(1, 2), 600, 'a member has it, time left unknown')
-    with('CAST_HASBUFF', 'Focus'); eq(wait(1, 0), 600, 'without a group: I have it already')
+    for _, r in ipairs({ 'CAST_HASBUFF', 'CAST_TAKEHOLD' }) do
+        with(r, 'Focus'); eq(pass(), '', 'without a group, ' .. r .. ': waits'); now = now + 59; eq(pass(), '', r .. ': still waits')
+        now = now + 1; eq(pass(), 'Focus@1', 'without a group, ' .. r .. ': a minute')
+    end
+    buffs('Focus'); eq(pass(), '', 'without a group: not while it is on'); on.Focus = nil; eq(pass(), 'Focus@1', 'without a group: again once it is gone')
+    eq(with('CAST_COMPONENTS', 'Focus', GROUP), 'Focus@102', 'no components: the other members are not tried')
     for _, name in ipairs({ 'Pact', 'Drum' }) do
         local function both() me.pet = 7; drum()(); spells.Pact.dur, spells.Drumbeat = 120, { dur = 120 } end
         with('CAST_HASBUFF', name, nil, both); eq(wait(1, 0), 120, name .. ': has it already, waits')
@@ -515,7 +521,7 @@ function M.run(TH, MockMQ)
     eq(buffs('Focus', { { 'MAG' }, { 'WAR' } }, pets(function() s.onCast = function(_, id) result = id == 101 and 'CAST_HASBUFF' or nil end end)),
         'Focus@102 Focus@101 Focus@301 Focus@1', 'the pet gets it when its owner has it already')
     buffs('Focus', { { 'MAG' }, { 'WAR' } }, pets(function() s.onCast = function(_, id) result = id == 301 and 'CAST_COMPONENTS' or nil end end))
-    eq(entry(), 'NULL', 'no components left for a pet: turned off')
+    eq(entry(), 'NULL', 'no components left for a pet: turned off'); eq(table.concat(casts, ' '), 'Focus@102 Focus@101 Focus@301', 'and nobody after it is tried')
     buffs('Focus', { { 'MAG' }, { 'WAR' } }, pets(function() me.gem = 1; s.onCast = function(_, id) if id == 101 then me.readyAt = now + 2 end end end))
     eq(now, 1002, 'waits for the gem before the pet')
     buffs('Focus|Dual|Speed', { { 'MAG' }, { 'WAR' } }, pets(function() me.gem = 1; s.onCast = function(_, id) me.readyAt = id == 101 and now + 60 or 0 end end))
@@ -531,6 +537,16 @@ function M.run(TH, MockMQ)
     eq(buffs('Food|Summon|Bread|3', nil, bread(function() n = 0; s.onCast = function() n = n + 1; if n == 1 then me.cursor = 9; items.Bread.count = 1 end end end)),
         'Food@1 Food@1', '|Summon: nothing came the second time')
     eq(entry(), 'NULL', '|Summon: turned off')
+    eq(buffs({ 'Food|Summon|Bread|3', 'Shield' }, nil, bread(function() n = 0; s.onCast = function() n = n + 1; if n > 20 then result = 'CAST_FIZZLE' end end end)), 'Food@1 Shield@1',
+        '|Summon: nothing came at all: stop')
+    eq(entry(), 'Food|Summon|Bread|3', '|Summon: nothing came at all: kept for the next pass')
+    eq(buffs('Food|Summon|Bread|3', nil, bread(function() s.onCast = function() items.Bread.count = items.Bread.count + 1 end end)), 'Food@1 Food@1 Food@1',
+        '|Summon: straight into the bags')
+    eq(entry(), 'Food|Summon|Bread|3', '|Summon: straight into the bags: kept')
+    eq(buffs('Food|Summon|Bread|3', nil, bread(function()
+        s.onCast = function() if items.Bread.count == 0 then me.cursor = 9 end; items.Bread.count = items.Bread.count + 1 end
+    end)), 'Food@1 Food@1 Food@1', '|Summon: one on the cursor, the rest straight into the bags')
+    eq(entry(), 'Food|Summon|Bread|3', '|Summon: one on the cursor, the rest straight into the bags: kept')
     eq(buffs('Food|Summon|Bread|9', nil, bread(function() s.onCast = function() me.cursor = 9 end end)), string.rep('Food@1 ', 5) .. 'Food@1',
         '|Summon: another item than the entry says, 6 at most')
 
