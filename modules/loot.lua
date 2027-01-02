@@ -4,7 +4,7 @@
 -- kissassist starts the looter named by [General] LootWith and lets it loot,
 -- fights included; turning LootOn off pauses it. Switching LootWith stops the
 -- old looter if kissassist started it (#403). The looter itself is not changed:
--- each one is a provider in modules/loot/ (see lua_script.lua for the
+-- each one is a provider in modules/loot/ (see luascript.lua for the
 -- interface; plugin.lua builds them for MQ plugins), listed in PROVIDERS below.
 -- The bridge checks the looter is running before every command, so it is silent
 -- when the looter isn't installed, was stopped, or exited at startup.
@@ -17,6 +17,7 @@ local Loot = {}
 local PROVIDERS = {
     lootly         = 'modules.loot.lootly',
     mq2lootmanager = 'modules.loot.mq2lootmanager',
+    yalm           = 'modules.loot.yalm',
 }
 
 local _state

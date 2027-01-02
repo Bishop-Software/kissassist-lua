@@ -142,6 +142,15 @@ function M.run(TH, MockMQ)
     eq(radar({ [10] = { x = 20 } }, function() MockMQ.set('TLO.Me.Combat', true) end), '1 10', 'radar: unless we are attacking')
     eq(radar({ [10] = { x = 20 }, [11] = { x = 30 } }, function() MockMQ.set('TLO.Me.Combat', true); target = 11 end), '1 11',
         'radar: then our target first')
+    local function diedToMob(inInstance)
+        return function()
+            s.misc.dmz, s.combat.mobCount, s.combat.aggroTargetID = true, 3, '99'
+            MockMQ.set('TLO.Me.InInstance', inInstance)
+        end
+    end
+    eq(radar({}, diedToMob(false)), '0 ', 'radar: a no-fight zone forgets the mob that killed me')
+    eq(radar({ [10] = { x = 20, slot = 2 } }, diedToMob(true)), '1 10', 'radar: an instance of one is scanned')
+    MockMQ.set('TLO.Me.InInstance', false)
 
     -- ── ValidateTarget ───────────────────────────────────────────────────────
     local function valid(mob, change, role)

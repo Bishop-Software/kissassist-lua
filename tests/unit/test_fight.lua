@@ -2,6 +2,7 @@
 -- The fight itself: Sub Combat (mac:1036), CombatPet (mac:2056), AggroCheck (mac:2373) and
 -- FeignAggroCheck (mac:14525), run against a small world with its own clock (#488).
 -- AE, named burn, avoided mobs and forced targets have their own suites.
+---@diagnostic disable: duplicate-set-field, redundant-parameter
 local M = {}
 
 function M.run(TH, MockMQ)

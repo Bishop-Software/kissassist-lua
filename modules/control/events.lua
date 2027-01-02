@@ -74,8 +74,10 @@ local function onTakehold(line)
     end
 end
 
-local function onImmune(_, _)
-    utils.debug('cast', 'CAST_IMMUNE')
+-- A mob immune to the memory blur part of a mez is still mezzed by it (not in the mac).
+local function onImmune(line)
+    utils.debug('cast', 'CAST_IMMUNE: ' .. tostring(line))
+    if string.find(line or '', 'memory blur portion', 1, true) then return end
     state.cast.castReturn = 'CAST_IMMUNE'
 end
 
@@ -264,6 +266,18 @@ local function onMissing()
     state.combat.missingComponent = true
 end
 
+-- My buffs are gone: drop my rebuff timers, and have the group drop theirs for me.
+local function buffsGone()
+    require('modules.buffs').memberDied()
+    if _comms then _comms.broadcast('DIED', { spawnID = mq.TLO.Me.ID() }) end
+end
+
+-- A rez strips the buffs cast since I revived.
+local function onRezzed()
+    utils.debug('combat', 'Rezzed')
+    buffsGone()
+end
+
 local function onImDead()
     utils.debug('combat', 'ImDead')
     if state.session.iAmDead then return end
@@ -271,9 +285,7 @@ local function onImDead()
     state.combat.eventFlag = true
     state.session.iAmDead  = true
     state.combat.forcedTargetID = 0  -- /kactl target ends when I die (#364)
-    -- My buffs are gone: drop my rebuff timers, and have the group drop theirs for me.
-    require('modules.buffs').memberDied()
-    if _comms then _comms.broadcast('DIED', { spawnID = mq.TLO.Me.ID() }) end
+    buffsGone()
     -- Bard twist stop in M8 (bard.lua); CombatReset in M4 (combat.lua)
 end
 
@@ -679,6 +691,7 @@ local EVENT_DEFS = {
     { 'ImDead',        '#*#Returning to Bind Location#*#',               onImDead     },
     { 'ImDead',        'You died.',                                       onImDead     },
     { 'ImDead',        'You have been slain by#*#',                       onImDead     },
+    { 'Rezzed',        'You are being resurrected...',                    onRezzed     },
     { 'Zoned',         'LOADING, PLEASE WAIT#*#',                         onZoned      },
     { 'Zoned',         'You have entered#*#',                             onZoned      },
     { 'Joined',        '#1# has joined the group.',                       onJoined     },

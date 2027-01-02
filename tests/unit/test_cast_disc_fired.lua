@@ -8,7 +8,7 @@ local M = {}
 function M.run(TH, MockMQ)
     TH.setSuite('test_cast_disc_fired')
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
     local Cast = require('modules.cast')
 
     local DISC = 'Reflexive Rebuttal Rk. II'
@@ -73,7 +73,7 @@ function M.run(TH, MockMQ)
     TH.assert_eq(Cast.castDisc(DISC, 'Regenother'), 'CAST_NO_RESULT', 'non-bard: still ready -> CAST_NO_RESULT')
     TH.assert_true(MockMQ.cmdCalled('/disc 6'), 'non-bard: /disc was tried')
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
 end
 
 return M

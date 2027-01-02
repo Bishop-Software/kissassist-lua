@@ -2,6 +2,7 @@
 -- The pet module (#488): summoning and looking after the pet (Sub DoPetStuff, mac:5211), and
 -- handing it toys (PetToys, GiveTo, DestroyBag, mac:5587-6031), run against a small world
 -- with bags, a cursor and a trade window.
+---@diagnostic disable: duplicate-set-field, need-check-nil
 local M = {}
 
 function M.run(TH, MockMQ)
@@ -14,6 +15,7 @@ function M.run(TH, MockMQ)
 
     local ME, PET = 1, 7
     local s, me, pet, packs, cursor, trade, given, destroyed, casts, makes, results, book, rejects, target, now, ids
+    local moves = {}  -- who asked to walk back to camp
     local realCmd, realCmdf, realDelay, realTime = MockMQ.cmd, MockMQ.cmdf, MockMQ.delay, MockMQ.gettime
 
     local function val(v) return function() return v end end
@@ -148,7 +150,7 @@ function M.run(TH, MockMQ)
                 return r
             end,
             castMemSpell = function(name) casts[#casts + 1] = 'mem ' .. name end,
-        }, { checkPetBuffs = function() casts[#casts + 1] = 'petbuffs' end }, { doWeMove = function() end })
+        }, { checkPetBuffs = function() casts[#casts + 1] = 'petbuffs' end }, { doWeMove = function(_, from) moves[#moves + 1] = from end })
         if change then change() end
     end
     local function care(role, change)
@@ -173,6 +175,8 @@ function M.run(TH, MockMQ)
     eq(care('assist', function() gone(); me.mana = 99 end), 'petbuffs', 'no pet and too little mana: not summoned')
     eq(care('assist', function() gone(); results = { 'CAST_FIZZLE', 'CAST_INTERRUPTED' } end), 'Summon Pet Summon Pet Summon Pet petbuffs', 'summoning: tried again')
     eq(care('assist', function() gone(); results = { 'CAST_COMPONENTS' } end), 'Summon Pet', 'summoning: missing components')
+    eq(care('assist', function() gone(); book, me.mana = {}, 1000000 end), 'petbuffs', 'PetSpell is not in my book: not summoned')
+    eq(care('assist', function() gone(); s.movement.campZone = 6 end), 'Summon Pet petbuffs', 'another zone than the old camp, ReturnToCamp off: summoned')
     care('assist', function() pet.name = 'Me`s familiar' end); yes(called('/pet get lost'), 'a familiar is sent away')
     -- PetSpell as an item (the mage epic): clicked when ready, once a pass
     local function epic() gone(); s.pet.spell, me.ready, me.mana = 'Epic Staff', 'Epic Staff', 0 end
@@ -186,6 +190,8 @@ function M.run(TH, MockMQ)
     yes(called('/exchange "Staff" mainhand') and called('/exchange "Sword" mainhand'), 'PetFocus: put on, and back after')
     care('assist', function() focus('Staff|mainhand')(); me.worn = 'Staff' end); no(MockMQ.cmdMatched('/exchange'), 'PetFocus: worn already')
     eq(care('assist', focus('Staff|buff|Power')), 'Staff Summon Pet petbuffs', 'PetFocus: a buff first')
+    no(MockMQ.cmdMatched('/exchange'), 'PetFocus: a buff swaps nothing')
+    care('assist', focus('Staff|null')); no(MockMQ.cmdMatched('/exchange'), 'PetFocus: no slot, no swap')
     eq(care('assist', function() focus('Staff|buff|Power')(); me.buff = 'Power' end), 'Summon Pet petbuffs', 'PetFocus: has the buff')
     -- Suspended pets
     local function suspend(count, held) return function() gone(); s.pet.suspend, s.pet.totCount, s.pet.suspendState = true, count, held end end
@@ -202,6 +208,14 @@ function M.run(TH, MockMQ)
     no(blind, 'PetSuspend: never suspends without a pet')
     eq(care('assist', function() watched(); s.pet.spell, me.ready, results = 'Epic Staff', 'Epic Staff', { 'CAST_INTERRUPTED' } end), 'Epic Staff petbuffs', 'PetSuspend: an item is tried once a pass')
     care('assist', function() suspend(0, false)(); me.noAA = true end); no(s.pet.suspend, 'PetSuspend: off without the AA')
+    eq(care('assist', function() suspend(0, false)(); results = { 'CAST_COMPONENTS' } end), 'Summon Pet', 'PetSuspend: missing components')
+    eq(care('assist', suspend(2, false)), 'petbuffs', 'PetSuspend: has both already')
+    -- The focus item comes off again in every case
+    care('assist', function() focus('Staff|mainhand')(); suspend(0, false)(); me.noAA = true end)
+    yes(called('/exchange "Staff" mainhand') and called('/exchange "Sword" mainhand'), 'PetFocus with PetSuspend: put on, and back after')
+    care('assist', function() focus('Staff|mainhand')(); results = { 'CAST_COMPONENTS' } end)
+    yes(called('/exchange "Sword" mainhand'), 'PetFocus: back after missing components')
+    eq(care('assist', suspend(0, true)), 'petbuffs', 'PetSuspend: one is suspended, none summoned')
 
     -- ── Stance, hold, focus and taunt ────────────────────────────────────────
     for _, role in ipairs({ 'puller', 'pullertank', 'pettank', 'pullerpettank' }) do
@@ -220,6 +234,7 @@ function M.run(TH, MockMQ)
     yes(called('/pet hold on') and called('/pet focus on'), 'hold and focus: turned on'); eq(s.pet.holdOn + s.pet.focusOn, 4, 'hold and focus: once')
     care('assist', function() s.pet.holdOn, s.pet.focusOn = 2, 2 end); no(called('/pet hold on'), 'hold: not again')
     care('assist', function() gone(); s.pet.holdOn = 2 end); yes(called('/pet hold on'), 'hold: again for a new pet')
+    care('assist', function() gone(); s.pet.focusOn = 2 end); yes(called('/pet focus on'), 'focus: again for a new pet')
     local function gem() s.cast.miscGem, s.cast.miscGemRemem, s.cast.reMemMiscSpell, me.gem = 8, 1, 'Slow', 'Summon Pet' end
     eq(care('assist', gem), 'petbuffs mem Slow', 'the spare gem gets its spell back')
     eq(care('assist', function() gem(); me.gem = 'Slow' end), 'petbuffs', 'the spare gem still has it')
@@ -257,6 +272,14 @@ function M.run(TH, MockMQ)
     eq(got({ 'Weapons' }), 'Summoned: Axe, Summoned: Axe, Summoned: Bow', 'toys from a bag: all of it when none are listed')
     eq(got({ 'Sword|Summoned: Sword|Summoned: Sword' }), 'Summoned: Sword, Summoned: Sword', 'a toy on the cursor: cast once for each')
     eq(#casts, 2, 'a toy on the cursor: two casts')
+    eq(got({ 'Belt|Club|Club' }, function() makes.Belt = function() return item('Club') end end), 'Club', 'a toy not named Summoned: no second cast')
+    eq(#casts, 1, 'a toy not named Summoned: one cast')
+    eq(got({ 'Weapons|' }), '', 'an empty item field: nothing from the bag')
+    got({ 'Weapons' }); eq(s.pet.toysGave, 'Gobaner|Weapons:AllContents', 'a whole bag is remembered')
+    yes(called('/nomodkey /itemnotify pack2 rightmouseup'), 'the bag is opened')
+    got({ 'Sword|Summoned: Sword' }, function() me.window = 'InventoryWindow' end); no(called('/keypress inventory'), 'my inventory was open: left open')
+    got({ 'Sword|Summoned: Sword' }, function() makes.Sword = function() me.window = 'InventoryWindow'; return item('Summoned: Sword') end end)
+    yes(called('/keypress inventory'), 'my inventory opened for the toys: closed again')
     eq(got({ 'Weapons|Summoned: Axe', 'Sword|Summoned: Sword' }), 'Summoned: Axe, Summoned: Sword', 'two entries')
     eq(got({ 'Sword|Summoned: Sword|cond1' }), 'Summoned: Sword', 'a true condition'); eq(got({ 'Sword|Summoned: Sword|cond9' }), '', 'a false condition')
     eq(got({ 'Other|Summoned: Sword', 'NULL', '' }), '', 'a spell I do not have')
@@ -314,6 +337,22 @@ function M.run(TH, MockMQ)
     eq(pass(60), 'Summoned: Axe, Summoned: Sword', 'and then no more')
     setup('assist', toys({ 'Sword|Summoned: Sword|Summoned: Sword' }, function() results = { 'CAST_SUCCESS', 'CAST_INTERRUPTED' } end)); pass(0)
     eq(pass(60), 'Summoned: Sword, Summoned: Sword', 'the second of two failed: tried again'); eq(pass(60), 'Summoned: Sword, Summoned: Sword', 'and only that one')
+    -- A spell that made nothing: the rest of the list is still given, and it is tried again
+    local function nothing() end
+    setup('assist', toys({ 'Sword|Summoned: Sword', 'Weapons|Summoned: Axe' }, function() makes.Sword = nothing end))
+    eq(pass(0), 'Summoned: Axe', 'a spell that made nothing: the others are given')
+    makes.Sword = function() return item('Summoned: Sword') end
+    eq(pass(60), 'Summoned: Axe, Summoned: Sword', 'a spell that made nothing: tried again after a minute')
+    local function swords() local n = 0; for _, c in ipairs(casts) do if c == 'Sword' then n = n + 1 end end return n end
+    setup('assist', toys({ 'Sword|Summoned: Sword' }, function() makes.Sword = nothing end))
+    for _ = 1, 6 do pass(61) end; eq(swords(), 3, 'a spell that never makes anything: three times')
+    gone(); pass(61); eq(swords(), 4, 'and again for a new pet')
+    setup('assist', toys({ 'Sword|Summoned: Sword|Summoned: Sword' }, function()
+        local n, make = 0, makes.Sword; makes.Sword = function() n = n + 1; if n ~= 2 then return make() end end
+    end)); pass(0)
+    eq(pass(60), 'Summoned: Sword, Summoned: Sword', 'the second of two made nothing: tried again')
+    setup('assist', toys({ 'Sword|Summoned: Sword' }, function() makes.Sword = function() packs[1].items[2] = item('Summoned: Sword') end end))
+    eq(pass(0), 'Summoned: Sword', 'a toy that went straight into my bags: given')
     setup('assist', toys({ 'Weapons|Summoned: Axe', 'Sword|Summoned: Sword|cond9' })); pass(0)
     cursor, me.free = item('Bread', { norent = false }), 0
     eq(pass(60), 'Summoned: Axe', 'a condition that stays false'); yes(s.pet.toysOn, 'a condition that stays false: nothing is started')
@@ -323,6 +362,11 @@ function M.run(TH, MockMQ)
     eq(pass(60), 'Summoned: Muzzle, Summoned: Muzzle', "toys for someone else's pet: mine doesn't get them again")
     package.loaded['modules.core.cond'].eval = real
     care('assist', function() toys({ 'Sword|Summoned: Sword' })(); s.pet.toysOn = false end); eq(#given, 0, 'PetToysOn off')
+    care('assist', function() toys({ 'Sword|Summoned: Sword' })(); suspend(0, false)(); me.noAA = true end); eq(#given, 1, 'PetSuspend: a new pet gets its toys')
+    moves = {}
+    got({ 'Sword|Summoned: Sword' }); eq(#moves, 0, 'ReturnToCamp off: no walk after the toys')
+    got({ 'Sword|Summoned: Sword' }, function() s.movement.returnToCamp = true end)
+    eq(moves[1], 'PetToys', 'ReturnToCamp on: back to camp after the toys')
 
     MockMQ.cmd, MockMQ.cmdf, MockMQ.delay, MockMQ.gettime = realCmd, realCmdf, realDelay, realTime
 end

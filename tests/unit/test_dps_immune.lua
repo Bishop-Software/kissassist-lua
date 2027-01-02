@@ -41,6 +41,7 @@ local function seedTLOs(MockMQ, s)
             HasSPA = function() return function() return false end end,
         }
     end)
+    MockMQ.set('TLO.Me.ID', 7)
     MockMQ.set('TLO.Me.SpellReady', function() return function() return true end end)
     -- Self-buff skip probe for 'me' entries: Me.Buff(x).ID() / Me.Song(x).ID()
     local noBuff = function() return { ID = function() return nil end } end
@@ -51,7 +52,7 @@ end
 function M.run(TH, MockMQ)
     TH.setSuite('test_dps_immune')
 
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
     local Cast = require('modules.cast')
     local utils = { debug = function() end }
 
@@ -89,7 +90,7 @@ function M.run(TH, MockMQ)
         "'me' entries are never marked immune")
 
     Cast.castWhat = realCastWhat
-    package.loaded['modules.cast'] = nil
+    TH.unload('modules.cast')
 end
 
 return M

@@ -5,9 +5,6 @@
 -- Unit tests run with a programmable mock injected into package.loaded['mq'],
 -- so the modules under test get the mock instead of the real MacroQuest mq module.
 -- After each test file the real mq is restored.
---
--- The live suite (tests/live.lua) isn't run here: it needs kissassist running on
--- the character. Run it with /lua run kissassist-lua/tests/live.
 
 -- MQ2Lua only searches this script's own folder and lua/, so add the repo root.
 local root = debug.getinfo(1, 'S').source:match('^@(.*)[/\\]tests[/\\][^/\\]*$')
@@ -42,14 +39,13 @@ local TH     = require('tests.test_helpers')
 
 -- Clear module cache entries before a test that needs a fresh require.
 local function clearCache(names)
-    for _, n in ipairs(names) do
-        package.loaded[n] = nil
-    end
+    for _, n in ipairs(names) do TH.unload(n) end
 end
 
 -- Unit test descriptors.
 -- useMock:      inject MockMQ into package.loaded['mq'] before requiring the test file.
 -- clearModules: modules to evict from package.loaded so they re-require with the mock.
+--               The files in a module's folder go with it (modules.cast -> modules.cast.*).
 local unitTests = {
     {
         name         = 'test_state',
@@ -374,6 +370,12 @@ local unitTests = {
         path         = 'tests.unit.test_bard_pause_medley',
         useMock      = true,
         clearModules = { 'modules.bard', 'modules.core.config' },
+    },
+    {
+        name         = 'test_dps_rotation',
+        path         = 'tests.unit.test_dps_rotation',
+        useMock      = true,
+        clearModules = { 'modules.cast', 'modules.core.config', 'modules.core.state', 'modules.combat.settings' },
     },
     {
         name         = 'test_dps_immune',
@@ -738,8 +740,8 @@ local unitTests = {
         name         = 'test_loot_lootly',
         path         = 'tests.unit.test_loot_lootly',
         useMock      = true,
-        clearModules = { 'modules.loot', 'modules.loot.lootly', 'modules.loot.lua_script',
-                         'modules.loot.mq2lootmanager', 'modules.loot.plugin',
+        clearModules = { 'modules.loot', 'modules.loot.lootly', 'modules.loot.luascript',
+                         'modules.loot.mq2lootmanager', 'modules.loot.plugin', 'modules.loot.yalm',
                          'modules.core.config', 'modules.combat',
                          'modules.combat.settings', 'modules.combat.util', 'modules.combat.abilities',
                          'modules.combat.radar', 'modules.combat.targeting', 'modules.combat.fight' },

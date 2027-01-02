@@ -1,6 +1,6 @@
 # KissAssist Lua — Test Suite
 
-**Unit tests** (pure Lua, no active character needed) cover almost everything. A short **live suite**, run in-game next to kissassist, covers what the mock can't show.
+**Unit tests** (pure Lua, no active character needed) are the only automated tests. What the mock can't show is checked by hand in game ([below](#what-cannot-be-automated)).
 
 The tests are not in the release zip. Run them from a git checkout.
 
@@ -106,6 +106,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_comms_chat_relay.lua` | #243: guild/fellowship chat relay over actors (GuildChat / FellowshipChat; mac Event_GUEQBC / Event_FSEQBC, mac:11589-11607), gated by [General] ChatRelay 1 guild / 2 fellowship / 3 both |
 | `unit/test_config_scan_ini.lua` | #243: /kisscheck runs the mac's INI spell-name check (ScanIni mac:12972-13088) |
 | `unit/test_dps_gates.lua` | `Cast.combatCast`: what keeps a `[DPS]` entry from being cast (mob HP, DPSSkip, conditions, its timer) and how long it waits afterwards (duration, DAMod, `once` / `maonce`, DPSInterval); `Cast.doBurn` targets and conditions |
+| `unit/test_dps_rotation.lua` | `modules/cast/dps.lua` in a small fake fight with its own clock: my DoT already on the mob, Manual Target Swapping, mash, attack off for self buffs, Feign Death entries, item and AA timers, resists and interrupts, target changes during the list, weaves, burn and tribute |
 | `unit/test_gap14_small.lua` | Gap 14 small items: Cast.stopMoving (mac StopMoving, mac:10025) and BeforeAttack command |
 | `unit/test_gothit.lua` | Event_GotHit's response: pet tanks, MoveWhenHit, a puller hit while waiting |
 | `unit/test_group_pet_buffs.lua` | #333 item 4: BuffsOn=2 also buffs group members' pets, checked over DanNet (mac:4579-4610) |
@@ -121,7 +122,7 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_info.lua` | The lines of `/kactl check` and `/kactl info`, and the Config > Info tab that shows them (#378) |
 | `unit/test_ui_charm_posse.lua` | The charmed pet line with Set Charmed / Reset, and Add Target to Posse (#381) |
 | `unit/test_heals_mode_ui.lua` | Healing tab Heals dropdown, modes 0-4 (#358) |
-| `unit/test_loot_lootly.lua` | #391: the Lootly bridge in modules/loot.lua |
+| `unit/test_loot_lootly.lua` | #391: the looter bridge in modules/loot.lua, with Lootly, MQ2LootManager and YALM |
 | `unit/test_memmyspells_bard.lua` | #333 item 5: /memmyspells stops a bard's songs before memming (mac:14182 CastBardCheck 0) and restarts the medley afterwards (mac:14221-14224) |
 | `unit/test_mez_announce.lua` | Mez results are announced to the group (#389) |
 | `unit/test_mez_immune.lua` | The per-zone MezImmune list (#322); AE mez leaves out mobs that can't be mezzed |
@@ -143,19 +144,19 @@ Suites run in the order listed in `tests/run_tests.lua`. **A new `unit/test_*.lu
 | `unit/test_tank_combat.lua` | A tank between fights, and an offtank taking over (#333) |
 | `unit/test_targeting.lua` | #488: Assist, GetCombatTarget, CombatTargetCheck, ValidateTarget and the XTarget radar: who the main assist fights, and who the others assist |
 | `unit/test_fight.lua` | #488: the fight loop (when it starts and ends, the first engage, each round), CombatPet and AggroCheck |
-| `unit/test_check_buffs.lua` | #488: `Buffs.checkBuffs`: when a pass runs, what each kind of `[Buffs]` entry casts and on whom, and the wait before it is cast again |
+| `unit/test_check_buffs.lua` | #488: `Buffs.checkBuffs`: when a pass runs, what each kind of `[Buffs]` entry casts and on whom, the wait before it is cast again, what a failed cast does to the entry, when one entry is skipped and when the whole pass stops, waiting for a gem, and group pets |
 | `unit/test_pet.lua` | #488: `Pet.doPetStuff` (summoning, focus item, suspended pets, stance, hold and taunt) and `Pet.petToys` with bags, a cursor and a trade window |
 | `unit/test_mez_check.lua` | #505: `Mez.check`: which mob is mezzed and when (limits, immune mobs, the main assist, failed casts), the AE mez, `Mez.aeCheck` and `Mez.breakMez` |
 | `unit/test_adds_and_start.lua` | #505: `Combat.checkForCombat`: when a fight starts, the waits for the main assist and for the mob, an offtank taking over, getting into line of sight; `Combat.checkForAdds` |
 | `unit/test_pull_approach.lua` | #505: carrying out a pull (`Execute.executePull`): when the puller stops, gives up or tries again on the way, pulling with a spell, melee, bow or pet, and waiting in camp for the mob |
 | `unit/test_chase.lua` | #505: `Movement.doWeChase`: when to follow, with and without a mesh, the leash, mobs about, and when to stop |
-| `unit/test_buff_requests.lua` | #505: buffs and pet toys other characters ask for, casting for mana, and telling the others which buffs are up (`Buffs.writeBuffs` and the pet and mercenary versions) |
+| `unit/test_buff_requests.lua` | #505: buffs and pet toys other characters ask for, buffs on my own pet, mounts, casting for mana, and telling the others which buffs are up (`Buffs.writeBuffs` and the pet and mercenary versions) |
 | `unit/test_casting.lua` | #505: `Cast.castWhat` and what it calls: which kind of ability, readiness, target, invisible / sitting / moving, retries, cutting a cast short, pulls, AAs and items, memorizing into the misc gems and back, the buff stacking check, bards |
 | `unit/test_window.lua` | #488: the KissAssist window. Draws every tab with a strict stand-in ImGui, then uses every control once with the real Control and config: no errors, commands accepted, settings kept after the config is loaded again |
 | `unit/test_weave.lua` | `\|weave` DPS entries (#296) |
 | `unit/test_configio.lua` | `/kactl import` (#198): sources, section choice, merge, the condition check, missing abilities, backup, waiting for the main loop's next pass, a fight or a changed setting in between, the old config back after an error, undo |
 | `unit/test_spell_ranks.lua` | Spells written without their rank are found in the spellbook: `Utils.bookSlot`, pet buffs, the mez debuff spell |
-| `unit/test_event_args.lua` | Chat events: "You have entered" lines that are not zoning are skipped, the take-hold check reads the line, and no handler reads a capture its pattern does not have |
+| `unit/test_event_args.lua` | Chat events: "You have entered" lines that are not zoning are skipped, the take-hold check reads the line, a mob immune only to a mez's memory blur counts as mezzed, and no handler reads a capture its pattern does not have |
 | `unit/test_saved_note.lua` | Combat tab Melee panel, drawn with a stand-in ImGui: the note beside a setting that is off now but saved as on, and Auto-Acquire Targets locked for a non-MA |
 | `unit/test_ui_import.lua` | Import tab (#198), drawn with a stand-in ImGui: picking a character, section ticks, preview, when Import is allowed, undo's confirmation, the commands it queues |
 | `unit/test_ui_api.lua` | The GUI uses the control API only (#363 phase 3c): scans every `modules/ui/*.lua` for `Config.set` / `Config.save` and for `mq.cmd`/`mq.cmdf` other than a plugin's own command (`/medley`); a new file in `modules/ui/` must be added to its `FILES` list. Every setting a tab saves can also be saved with `/kactl set ... save` |
@@ -174,35 +175,7 @@ Counts change as tests are added; the runner prints the current total.
 
 ### Coverage
 
-The `coverage` job on each PR runs the unit tests with [LuaCov](https://github.com/lunarmodules/luacov) and shows the lines run per file in its summary, lowest first. The `coverage-report` download shows every file with the lines that never ran marked `***0`. It is for information only and has no minimum. A covered line ran; it doesn't mean that a test checked the result. The live suite isn't counted.
-
----
-
-## Live Suite
-
-`live.lua` is a script of its own that runs in-game **next to a running kissassist**. It sends `/kactl` commands and checks the results through `${KissAssist}`, the saved config and the INI files. It can't see kissassist's `State`, since each Lua script has its own. Run it before a release.
-
-Start kissassist normally and, out of combat, run:
-
-```text
-/lua run kissassist-lua/tests/live
-```
-
-Run it on one character at a time: characters share `KissAssist_Info.ini`. It pauses kissassist while it runs and refuses to start in combat. A config chosen with the `ini` argument isn't found.
-
-It covers:
-
-- MacroQuest runs the `/kactl` commands, and its parser reads `${KissAssist}` and its `Paused`, `State`, `Hold`, `Target`, `Mode` and `LastResult` members
-- `/kactl check` and `/kactl info` finish with live values
-- The mac aliases are in `MacroQuest.ini`; the delete list is gone, `/ktdismount` is kept (skipped with `MacCommands` off, the default)
-- The window title is the parsed `WinTitleText`
-- The Origin AA, CastingWindow and Companion's Discipline lookups resolve
-- With a pet and PetHoldOn, the pet is really on hold
-- `/kactl list burn|ignore add` then `remove` of a made-up name updates `KissAssist_Info.ini`
-
-Unit tests cover the rest: `test_stuck_gems`, `test_startup`, `test_kactl`, `test_named_burn` and `test_utils`.
-
-Pause, hold and the forced target are put back, also after an error. The pet is left on hold if PetHoldOn. The count varies with class and surroundings.
+The `coverage` job on each PR runs the unit tests with [LuaCov](https://github.com/lunarmodules/luacov) and shows the lines run per file in its summary, lowest first. The `coverage-report` download shows every file with the lines that never ran marked `***0`. It is for information only and has no minimum. A covered line ran; it doesn't mean that a test checked the result.
 
 ---
 
@@ -212,7 +185,7 @@ Pause, hold and the forced target are put back, also after an error. The pet is 
 | --- | --- |
 | `tests/run_tests.lua` | Unit test runner — runs the suites in its explicit list (register new `unit/test_*.lua` files there) |
 | `tests/mock_mq.lua` | Programmable fake `mq` module: stubbed TLO, `cmd`, `parse`, `event`, `bind`, `delay`. No `DataType` / `AddTopLevelObject`; `test_tlo` adds fakes and removes them again |
-| `tests/test_helpers.lua` | Assert utilities used by the unit tests and the live suite: `assert_eq`, `assert_true`, `assert_false`, `assert_near`, `assert_raises`, `printSummary` |
+| `tests/test_helpers.lua` | Assert utilities used by the unit tests: `assert_eq`, `assert_true`, `assert_false`, `assert_near`, `assert_raises`, `printSummary` |
 
 ---
 
@@ -221,6 +194,7 @@ Pause, hold and the forced target are put back, also after an error. The pet is 
 The following require live combat, group members, or specific game states and remain manual per the test plan:
 
 - Combat behavior (rotations firing on real mobs, aggro, target switching)
+- MacroQuest itself: running the `/kactl` commands, reading `${KissAssist}`, writing `MacroQuest.ini` and `KissAssist_Info.ini`, the window title and pet hold
 - Heals and cures (characters taking damage)
 - Buffs (group members present, buff bar inspection)
 - Pulling and movement (mobs, pathing, stuck recovery)

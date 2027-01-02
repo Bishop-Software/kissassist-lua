@@ -3,6 +3,7 @@
 -- picks the target, Combat.checkForAdds (mac:2333) and getting into line of sight (mac:627).
 -- Assist, target picking and the fight itself are stand-ins that write down their name; they
 -- have tests of their own.
+---@diagnostic disable: duplicate-set-field
 local M = {}
 
 local CLEAR = { 'modules.combat', 'modules.combat.util', 'modules.combat.settings', 'modules.combat.abilities',

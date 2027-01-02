@@ -149,6 +149,9 @@ function M.run(TH, MockMQ)
     blocked('hovering', function() MockMQ.set('TLO.Me.Hovering', true) end)
     blocked('invisible with no aggro', function() MockMQ.set('TLO.Me.Invis', true) end)
     blocked('in a no-combat zone', function() state.misc.dmz = true end)
+    setup(); corpses.Pal, state.misc.dmz = { id = 3, dist = 20 }, true
+    MockMQ.set('TLO.Me.InInstance', true)
+    eq(run(), 'Rez@3:RezCheckG', 'in an instance of a no-combat zone: rezzes')
     setup(); corpses.Pal, state.heal.autoRezOn = { id = 3, dist = 20 }, 2
     eq(run(), 'Rez@3:RezCheckG', 'AutoRezOn=2 without aggro: rezzes')
 

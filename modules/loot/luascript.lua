@@ -1,4 +1,4 @@
--- modules/loot/lua_script.lua — builds a loot provider for a looter that is a
+-- modules/loot/luascript.lua — builds a loot provider for a looter that is a
 -- Lua script under lua/<script> and is switched on and off by slash commands.
 --
 -- A provider is the table modules/loot.lua drives:
@@ -27,9 +27,11 @@ function LuaScript.new(opts)
         return true
     end
 
+    -- A paused script counts: it is still there to be resumed (YALM's pause).
     function p.isRunning()
         local s = mq.TLO.Lua.Script(opts.script)
-        return s ~= nil and s.Status() == 'RUNNING'
+        local status = s and s.Status()
+        return status == 'RUNNING' or status == 'PAUSED'
     end
 
     function p.start()  mq.cmd('/lua run ' .. opts.script) end

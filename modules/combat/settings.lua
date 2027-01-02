@@ -255,6 +255,7 @@ function Settings.load(state, utils)
     -- Burn flags
     _state.combat.burnOn        = (Config.get('Burn', 'BurnOn', '1') ~= '0')
     _state.combat.burnAllNamed  = tonumber(Config.get('Burn',    'BurnAllNamed',  '0')) or 0
+    _state.combat.useTribute    = Config.get('Burn', 'UseTribute', '0') == '1'
     _state.combat.autoBurnTimer   = tonumber(Config.get('General', 'AutoBurnTimer',   '0')) or 0
     _state.combat.losBeforeCombat = Config.get('General', 'LOSBeforeCombat', '0') == '1'
 

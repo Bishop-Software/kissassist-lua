@@ -181,6 +181,40 @@ function M.run(TH, MockMQ)
     Loot.shutdown()
     TH.assert_eq(cmds()[4], '/squelch /lootmanager pause off', 'LootManager: shutdown while paused -> unpaused')
 
+    -- ── YALM (paused by MacroQuest, so its status is PAUSED) ────────────
+    MockMQ.reset()
+    local scriptStatus = 'EXITED'
+    MockMQ.set('TLO.Lua.Script', function(name)
+        return { Status = function() return name == 'yalm' and scriptStatus or 'EXITED' end }
+    end)
+    local stubRunning = Loot.isRunning
+    local Yalm = require('modules.loot.yalm')
+    ---@diagnostic disable-next-line: duplicate-set-field
+    Loot.isRunning = function() return Yalm.isRunning() end
+    installed = true
+    state = { loot = { on = 1 }, combat = { combatStart = false } }
+    Loot.init(state, 'YALM')
+    TH.assert_eq(Loot.providerName(), 'YALM', 'LootWith=YALM selects it')
+    Loot.tick()
+    TH.assert_eq(cmds()[1], '/lua run yalm', 'YALM: not running -> started')
+    scriptStatus = 'RUNNING'
+    Loot.tick()
+    TH.assert_eq(cmds()[2], '/squelch /lua pause --off yalm', 'YALM: running -> not paused')
+    state.loot.on = 0
+    Loot.tick()
+    TH.assert_eq(cmds()[3], '/squelch /lua pause --on yalm', 'YALM: LootOn off -> paused')
+    scriptStatus = 'PAUSED'
+    Loot.tick()
+    TH.assert_eq(count(), 3, 'YALM: still paused -> nothing sent')
+    state.loot.on = 1
+    Loot.tick()
+    TH.assert_eq(cmds()[4], '/squelch /lua pause --off yalm', 'YALM: LootOn on -> resumed, not started again')
+    state.loot.on = 0
+    Loot.tick()
+    Loot.shutdown()
+    TH.assert_eq(cmds()[6], '/squelch /lua pause --off yalm', 'YALM: shutdown while paused -> resumed')
+    Loot.isRunning = stubRunning
+
     -- ── live switch (LootWith from the GUI or /kactl set) ────────────────────
     printed = {}
     printf = function(fmt, ...) printed[#printed + 1] = string.format(fmt, ...) end  -- luacheck: ignore 121
@@ -279,7 +313,7 @@ function M.run(TH, MockMQ)
     TH.assert_true(st.installed and st.running and st.managed, 'status: installed, running, managed')
     TH.assert_eq(st.sent, 'on', 'status: sent on')
     local keys = Loot.providerKeys()
-    TH.assert_eq(table.concat(keys, ','), 'lootly,mq2lootmanager', 'providerKeys: sorted')
+    TH.assert_eq(table.concat(keys, ','), 'lootly,mq2lootmanager,yalm', 'providerKeys: sorted')
     TH.assert_eq(Loot.providerName('mq2lootmanager'), 'MQ2LootManager', 'providerName(key)')
     TH.assert_true(Loot.providerDesc('lootly') ~= '', 'providerDesc: set')
 

@@ -1,6 +1,6 @@
 -- tests/unit/test_buff_requests.lua
 -- #505: buffs other characters ask for (Buffs.checkBegforBuffs, mac:13200), pet toys they ask
--- for (checkBegforPetBuffs, mac:13308), casting for mana (castMana, mac:13893) and telling the
+-- for (checkBegforPetBuffs, mac:13308), buffs on my own pet, mounts, casting for mana (castMana, mac:13893) and telling the
 -- others which buffs are up (writeBuffs, writeBuffsPet and writeBuffsMerc).
 local M = {}
 
@@ -41,7 +41,7 @@ function M.run(TH, MockMQ)
         MockMQ.set('TLO.Me.Buff', function(n)
             return { ID = val(n == 'Revival Sickness' and w.sick and 9 or nil), Name = val(w.buffs[n]) }
         end)
-        MockMQ.set('TLO.Me.ShortBuff', function(n) return { Name = val(w.shorts[n]) } end)
+        MockMQ.set('TLO.Me.Song', function(n) return { Name = val(w.shorts[n]) } end)
         MockMQ.set('TLO.Me.BlockedBuff', function(n) return { Name = val(w.blocked[n]) } end)
         MockMQ.set('TLO.Me.PetBuff', function(n) return { Name = val(w.petBuffs[n]) } end)
         MockMQ.set('TLO.Me.BlockedPetBuff', function(n) return { Name = val(w.petBlocked[n]) } end)
@@ -85,7 +85,8 @@ function M.run(TH, MockMQ)
                 local r = w.results[#casts] or w.results[spell] or 'CAST_SUCCESS'
                 return type(r) == 'function' and r() or r
             end }, {},
-            { broadcast = function(kind, data) sent[#sent + 1] = kind; w.data = data end, broadcastBuffState = function() sent[#sent + 1] = 'STATE' end })
+            { broadcast = function(kind, data) sent[#sent + 1] = kind; w.data = data end, broadcastBuffState = function() sent[#sent + 1] = 'STATE' end },
+            { eval = function(n) return n ~= 9 end })   -- Cond9 is false
         s.misc.redguides, s.pet.toysOn = true, true
         if change then change() end
     end
@@ -313,6 +314,37 @@ function M.run(TH, MockMQ)
         end
         eq(s.timers.writeBuffsPet, 1030, 'the pet again in 30 seconds')
         eq(writePet(function() w.petBlocked = {}; w.ini['21'] = { Day = '5', Hour = '13', Zone = '77', Buffs = 'x' } end), ini(21, 'Buffs', '"Haste|Regen|"'), 'only its buffs when it is in the file already')
+
+        -- ── Buffs on my own pet, and mounts ────────────────────────────────────
+        local function pet(entries)
+            setup(function()
+                s.pet.on, s.buffs.petBuffsOn, s.buffs.petBuffsArray = true, true, entries
+                MockMQ.set('TLO.FindItem', function() return { ID = val(0) } end)
+            end)
+            Buffs.checkPetBuffs()
+            return cast()
+        end
+        eq(pet({ { name = 'Haste', condNo = 9 }, { name = 'Group Haste', condNo = 1 } }), 'Group Haste@21', 'a pet buff whose condition is false is skipped')
+        eq(pet({ { name = 'pettoys|begfor' } }), '', 'asking for pet toys casts nothing')
+        eq(table.concat(sent, ' '), 'PETTOYS', 'it goes to the other characters')
+        yes(s.buffs.kaPetBegActive, 'and is remembered')
+        Buffs.checkPetBuffs()
+        now = now + 61; Buffs.checkPetBuffs()
+        eq(#sent, 1, 'not asked again a minute later')
+        now = now + 61; Buffs.checkPetBuffs()
+        eq(#sent, 2, 'but after 90 seconds it is')
+
+        local function mount(change)
+            setup(function()
+                s.misc.mountOn, s.buffs.buffsArray = true, { { name = 'Horse|Mount', condNo = 9 }, { name = 'Cat|Mount', condNo = 1 } }
+                MockMQ.set('TLO.Zone.Outdoor', val(true))
+                if change then change() end
+            end)
+            Buffs.castMount()
+            return cast()
+        end
+        eq(mount(), 'Cat@1', 'a mount whose condition is false is skipped')
+        eq(mount(function() s.misc.mountOn = false end), '', 'no mount with MountOn off')
 
         -- My mercenary
         local function writeMerc(change)

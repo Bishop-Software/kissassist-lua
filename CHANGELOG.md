@@ -2,6 +2,58 @@
 
 Each release has a `## x.y.z` section here. It becomes the release notes on GitHub.
 
+## 0.9.4
+
+Fixes for buffs after a rez, mez, rezzing, the DPS list and pet toys, and YALM as a new looter choice.
+
+To update, stop the script on every character, extract `kissassist-lua-0.9.4.zip` into MacroQuest's `lua` folder over the old version, and start it again. Your settings are kept.
+
+**Check `UseTribute`:** it was saved but never loaded. If you have it on, burns will now turn tribute on. Turn it off if you don't want that.
+
+### Death and rez
+
+- After a rez, your own buffs and the group's buffs on you are cast again.
+- A character that died with a mob on it buffs again after reviving in the Guild Lobby or another no-combat zone. Before, it could stay without buffs until you restarted the script.
+- Rezzing works in instances of no-combat zones.
+
+### Mez
+
+- A mob that is only immune to the memory blur part of a mez counts as mezzed. Before, it was reported as immune and not mezzed again, and the group didn't hold its AEs near it.
+
+### Buffs
+
+- A buff that is blocked or won't stack is skipped or waits a minute, instead of being tried on every pass.
+- A buff with missing components is turned off after the first try, not once for every group member.
+- A `Summon` entry stops when nothing arrives, and tries again later.
+- Buffs in the song window are shared with your other characters, so they aren't recast while they are up.
+
+### DPS list
+
+- `DPSOn` 2 waits for the global cooldown instead of skipping the entry.
+- A spell that doesn't take hold waits before it is tried again.
+- An entry for a group member, pet or main assist that isn't there is skipped. Before, it could be cast on your current target.
+- Tribute you turned on by hand is no longer switched off after a burn.
+
+### Pets
+
+- Fixed an error when your pet already had a buff that was cast on it.
+- A pet toy that wasn't made no longer stops the rest of the list, and is tried again after a minute, up to 3 times per pet.
+- The pet focus item is always swapped back after summoning.
+
+### Looting
+
+- `LootWith` has a new choice, `yalm`, for YALM (Yet Another Loot Manager). It's in the Looter dropdown on the Loot tab too. Run YALM once by hand first: its first run may install two Lua packages and build its item database.
+- Turning `LootOn` back on resumes a looter you paused with `/lua pause`.
+
+### Window
+
+- The status panel shows how much is left in your power source.
+- Long camp locations and zone names fit, and the camp's zone is only shown when you're in another one.
+
+### Under the hood
+
+- The casting, buff, healing and pet code was split into smaller files. Apart from the fixes above it should work as before; please report anything that doesn't.
+
 ## 0.9.3
 
 More fixes for the beta, in casting, mez, burns, buff requests, pulling and chasing. If you have a healer, please update: in 0.9.2 a cast that should go on, such as a rez or a mez, can be cancelled because someone needs a heal.
