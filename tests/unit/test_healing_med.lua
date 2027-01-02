@@ -27,7 +27,9 @@ function M.run(TH, MockMQ)
             singleHealPoint = 0, singleHealPointMA = 0, singleHealPointRange = 0,
         },
     }
-    Heal.init(state, { debug = function() end }, {}, {}, {}, {})
+    local moves = {}
+    local movement = { doWeMove = function(_, from) moves[#moves + 1] = from end }
+    Heal.init(state, { debug = function() end }, {}, {}, movement, {})
     local h = state.heal
     TH.assert_eq(h.medStat, 'Mana', 'cleric meds on mana')
 
@@ -122,6 +124,20 @@ function M.run(TH, MockMQ)
     hp = 100
     Heal.doWeMed()
     TH.assert_false(h.medding, 'puller at full HP: no med')
+
+    -- With ReturnToCamp on, an HP med away from camp walks back first.
+    TH.assert_eq(#moves, 0, 'ReturnToCamp off: HP med stays put')
+    MockMQ.set('TLO.Me.X', 10)
+    MockMQ.set('TLO.Me.Y', 10)
+    state.movement = { returnToCamp = true, campX = 15, campY = 15 }
+    hp = 40
+    Heal.doWeMed()
+    TH.assert_true(h.medHP, 'HP med at camp starts')
+    TH.assert_eq(#moves, 0, 'HP med within 15 of camp: no walk')
+    h.medding, h.medHP = false, false
+    state.movement.campX = 100
+    Heal.doWeMed()
+    TH.assert_eq(moves[1], 'dowemed', 'HP med away from camp: walks back to camp')
 
     package.loaded['modules.healing'] = nil
     package.loaded['modules.core.config']  = nil

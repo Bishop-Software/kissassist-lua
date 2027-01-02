@@ -40,7 +40,9 @@ function M.run(TH, MockMQ)
         end,
     }
     local comms = { announce = function(msg) said[#said + 1] = msg end }
-    Heal.init(state, { debug = function() end }, cast, {}, {}, comms)
+    local condOk = false
+    local cond = { eval = function() return condOk end }
+    Heal.init(state, { debug = function() end }, cast, cond, {}, comms)
     local h = state.heal
     h.healsArray = {
         { name = 'Mend Bones|60|pet',  condNo = 0 },
@@ -93,6 +95,17 @@ function M.run(TH, MockMQ)
     Heal.doPetMedStuff()
     TH.assert_true(h.petMedding, 'pet at 90%: still held (MedStop 100)')
     TH.assert_eq(#casts, 1, 'pet at 90%: heals again')
+
+    -- A condition that isn't met skips the entry; the next one up is cast.
+    reset()
+    h.healsArray[2].condNo = 3
+    Heal.doPetMedStuff()
+    TH.assert_eq(casts[1], 'Mend Bones@77', 'condition not met: the next heal up is cast')
+    reset()
+    condOk = true
+    Heal.doPetMedStuff()
+    TH.assert_eq(casts[1], 'Renew Bones@77', 'condition met: cast')
+    h.healsArray[2].condNo = 0
 
     -- Out of range: still held, nothing cast.
     reset()
