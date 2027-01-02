@@ -1,5 +1,6 @@
 local mq = require('mq')
 local Helpers = require('modules.core.helpers')
+local Files = require('modules.core.files')
 
 local Config = {}
 
@@ -1076,21 +1077,11 @@ end
 -- (e.g. "ServerName_CharName.ini" in mq.configDir).  Returns nil, nil if
 -- not found.  Used by bard.lua to locate the [MQ2Medley-*] sections.
 function Config.findMQCharIni()
-    local charName  = Helpers.ownName(mq.TLO.Me.CleanName())
-    local configWin = mq.configDir:gsub('/', '\\')
-    local handle = io.popen(string.format('dir /b "%s\\*_%s.ini" 2>nul', configWin, charName))
-    if not handle then return nil, nil end
-    local mqIniPath, mqIniFile
-    for line in handle:lines() do
-        line = line:match('^%s*(.-)%s*$')
-        if line ~= '' and not line:lower():find('kissassist') then
-            mqIniPath = mq.configDir .. '/' .. line
-            mqIniFile = line
-            break
-        end
+    local charName = Helpers.ownName(mq.TLO.Me.CleanName())
+    for _, file in ipairs(Files.list(mq.configDir, string.format('*_%s.ini', charName))) do
+        if not file:lower():find('kissassist') then return mq.configDir .. '/' .. file, file end
     end
-    handle:close()
-    return mqIniPath, mqIniFile
+    return nil, nil
 end
 
 return Config

@@ -4,7 +4,8 @@
 -- Whole sections are copied, into this character's file only; a source file is never
 -- changed. The command checks and queues an import; the main loop runs it between passes
 -- (ConfigIO.runPending) and loads it into the running session (modules/core/reload.lua).
-local mq = require('mq')
+local mq    = require('mq')
+local Files = require('modules.core.files')
 
 local ConfigIO = {}
 
@@ -48,15 +49,7 @@ function ConfigIO.parseName(file)
     return name, class, stem
 end
 
--- The files in a folder that match a pattern.
-function ConfigIO.listDir(dir, pattern)
-    local files = {}
-    local handle = io.popen(string.format('dir /b "%s\\%s" 2>nul', dir:gsub('/', '\\'), pattern))
-    if not handle then return files end
-    for line in handle:lines() do files[#files + 1] = line:match('^%s*(.-)%s*$') end
-    handle:close()
-    return files
-end
+ConfigIO.listDir = Files.list  -- replaced in tests
 
 local function myStem() return (_state.session.iniFileName or ''):match('^(.-)%.') or '' end
 
