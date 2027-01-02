@@ -74,6 +74,7 @@ local function summonStuff(spellName, itemName, minCount)
             return 'CAST_NOT_READY'
         end
         if (mq.TLO.Cursor.ID() or 0) ~= 0 then mq.cmd('/autoinventory') end
+        local before = mq.TLO.FindItemCount('=' .. itemName)() or 0
         local result = _cast.castWhat(spellName, mq.TLO.Me.ID(), 'buffs-nomem')
         if result == 'CAST_SUCCESS' then
             local t = os.clock() + 5
@@ -81,9 +82,13 @@ local function summonStuff(spellName, itemName, minCount)
             if (mq.TLO.Cursor.ID() or 0) ~= 0 then
                 mq.cmd('/autoinventory')
                 attempts = attempts + 1
+            elseif (mq.TLO.FindItemCount('=' .. itemName)() or 0) > before then
+                attempts = attempts + 1  -- went straight into a bag
             elseif attempts > 0 then
                 printf('\aw[KA] Summon %s failed - check reagents/timer', itemName)
                 return 'CAST_COMPONENTS'
+            else
+                break  -- nothing came: try again next pass (the mac keeps casting)
             end
         elseif result == 'CAST_COMPONENTS' then
             return 'CAST_COMPONENTS'
@@ -537,10 +542,10 @@ function Check.checkBuffs(forceGroup)
             local buffID   = mq.TLO.Me.Buff(buffToCheck).ID() or 0
             local songID   = mq.TLO.Me.Song(buffToCheck).ID() or 0
             local willLand = mq.TLO.Spell(buffToCheck).WillLand()
-            -- Skip if active; skip if WillLand explicitly returns false (blocked/won't stack).
+            -- Skip if active; skip if WillLand is 0 (blocked/won't stack; else it's the slot).
             -- nil means unknown (disc/AA/non-standard) — treat as "try anyway" so |me isn't
             -- required for every self-only spell whose WillLand TLO is unreliable.
-            if buffID ~= 0 or songID ~= 0 or willLand == false then goto continue end
+            if buffID ~= 0 or songID ~= 0 or willLand == 0 then goto continue end
 
             if timers_i[0] > os.clock() then goto continue end
 
@@ -672,7 +677,7 @@ function Check.checkBuffs(forceGroup)
                     elseif result == 'CAST_COMPONENTS' then
                         mq.cmd(string.format('/echo You are missing components. Turning off %s.', spellToCast))
                         _state.buffs.buffsArray[i].name = 'NULL'
-                        goto jcontinue
+                        break  -- nobody else can get it either (the mac tries them all)
                     elseif result == 'CAST_TAKEHOLD' then
                         timers_i[j] = os.clock() + spellOrBuffDur(buffToCheck)
                         groupDone = groupCast
@@ -708,7 +713,7 @@ function Check.checkBuffs(forceGroup)
                             elseif petResult == 'CAST_COMPONENTS' then
                                 mq.cmd(string.format('/echo You are missing components. Turning off %s.', spellToCast))
                                 _state.buffs.buffsArray[i].name = 'NULL'
-                                goto jcontinue
+                                break
                             end
                         end
                     end
@@ -738,16 +743,16 @@ function Check.checkBuffs(forceGroup)
                     local sID = mq.TLO.Me.Song(buffToCheck).ID() or 0
                     if bID ~= 0 or sID ~= 0 then goto continue end
                 end
-                if not CLASS_FILTER_TAGS[p2] then
+                if not CLASS_FILTER_TAGS[p2] and timers_i[0] <= os.clock() then
                     mq.doevents()
                     local result = _cast.castWhat(spellToCast, mq.TLO.Me.ID(), 'buffs-nomem')
                     if result == 'CAST_SUCCESS' then
-                        timers_i[0] = os.clock() + spellOrBuffDur(buffToCheck)
+                        -- No timer: the buff check above recasts it as soon as it's gone
                         mq.doevents()
                         _state.timers.writeBuffs = 0
                         Buffs.writeBuffs()
-                    elseif result == 'CAST_HASBUFF' then
-                        timers_i[0] = os.clock() + spellOrBuffDur(buffToCheck)
+                    elseif result == 'CAST_HASBUFF' or result == 'CAST_TAKEHOLD' then
+                        timers_i[0] = os.clock() + 60  -- blocked by another buff; look again in a minute
                     elseif result == 'CAST_COMPONENTS' then
                         mq.cmd(string.format('/echo You are missing components. Turning off %s.', spellToCast))
                         _state.buffs.buffsArray[i].name = 'NULL'
